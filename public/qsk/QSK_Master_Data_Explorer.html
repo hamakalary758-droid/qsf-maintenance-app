@@ -9605,7 +9605,7 @@
             }
 
             const cols = { plantCol: -1, level2Col: -1, level3Col: -1, flCol: -1, equipCol, matCol };
-            const confident = equipCol !== -1 && matCol !== -1 && plantCol !== -1;
+            const confident = equipCol !== -1 && plantCol !== -1;
 
             if (confident) {
                 cols.plantCol = plantCol;
@@ -9637,26 +9637,62 @@
         }
 
         // Scans rightward from equipCol to detect additional columns containing equipment or material IDs.
+        // Skips text/description columns (e.g. column K) and stops after a reasonable gap of consecutive non-depth
+        // columns. Also ignores superior-equipment reference columns (e.g. AR, AT, AV, AX) whose IDs are all
+        // duplicates/repeats of IDs already seen in columns to their left.
         function detectEquipmentDepthColumns(grid, equipCol) {
             if (!grid || equipCol === -1 || equipCol === undefined) return [];
             const numCols = grid.reduce((m, row) => Math.max(m, row ? row.length : 0), 0);
             const depthCols = [];
+
+            // Track all IDs seen up through equipCol so we can recognize repeat/superior columns
+            const seenIds = new Set();
+            for (let c = 0; c <= equipCol; c++) {
+                for (let r = 0; r < grid.length; r++) {
+                    const row = grid[r];
+                    if (!row || row[c] === undefined || row[c] === null) continue;
+                    const v = row[c].toString().trim();
+                    if (v && (isEquipIdPattern(v) || isMatIdPattern(v))) {
+                        seenIds.add(v);
+                    }
+                }
+            }
+
+            const MAX_GAP = 3;
+            let gap = 0;
+
             for (let c = equipCol + 1; c < numCols; c++) {
                 let count = 0;
+                let newCount = 0;
+                const colIds = [];
+
                 for (let r = 0; r < grid.length; r++) {
                     const row = grid[r];
                     if (!row || row[c] === undefined || row[c] === null) continue;
                     const v = row[c].toString().trim();
                     if (v && (isEquipIdPattern(v) || isMatIdPattern(v))) {
                         count++;
+                        colIds.push(v);
+                        if (!seenIds.has(v)) {
+                            newCount++;
+                        }
                     }
                 }
-                if (count > 0) {
+
+                if (count > 0 && newCount > 0) {
                     depthCols.push(c);
+                    for (let i = 0; i < colIds.length; i++) {
+                        seenIds.add(colIds[i]);
+                    }
+                    gap = 0;
                 } else {
-                    break;
+                    gap++;
+                    if (gap >= MAX_GAP) {
+                        break;
+                    }
                 }
             }
+
             return depthCols;
         }
 
@@ -9848,7 +9884,7 @@
 
             // Determines the deepest hierarchy level present in an imported row (material/equipment/FL).
             function getDeepestLevel(row) {
-                if (cleanVal(row[cols.matCol])) return 'material';
+                if (cols.matCol !== -1 && cleanVal(row[cols.matCol])) return 'material';
                 if (cleanVal(row[cols.equipCol])) return 'equipment';
                 // Fix #3: cols.equipDepthCols (confident-layout path only) can contain additional
                 // equipment/material depth columns to the right of matCol/equipCol (e.g. Level 3, Level 4...).
@@ -9875,7 +9911,7 @@
                     level3Val = cleanVal(row[cols.level3Col]),
                     flVal = cleanVal(row[cols.flCol]),
                     equipVal = cleanVal(row[cols.equipCol]),
-                    matVal = cleanVal(row[cols.matCol]);
+                    matVal = cols.matCol !== -1 ? cleanVal(row[cols.matCol]) : '';
                 // Descriptions are located dynamically (nearest text to the right of each ID
                 // cell) when column auto-detection succeeded; otherwise read from the legacy
                 // fixed description columns.
@@ -9888,7 +9924,7 @@
                     flDesc = descAt(cols.flCol, cols.flDescCol),
                     equipDesc = descAt(cols.equipCol, cols.equipDescCol),
                     equipDescForFL = useDynamicDesc ? flDesc : cleanVal(row[cols.equipDescForFLCol]),
-                    matDesc = descAt(cols.matCol, cols.matDescCol);
+                    matDesc = cols.matCol !== -1 ? descAt(cols.matCol, cols.matDescCol) : '';
                 const depthColHasVal = cols.equipDepthCols ? cols.equipDepthCols.some(c => cleanVal(row[c])) : false;
                 if (!plantVal && !level2Val && !level3Val && !flVal && !equipVal && !matVal && !depthColHasVal) continue;
                 const deepest = getDeepestLevel(row);
@@ -10031,12 +10067,14 @@
                 'Level 2': cols.level2Col !== -1 ? colLetter(cols.level2Col) : '(not present)',
                 'Level 3': cols.level3Col !== -1 ? colLetter(cols.level3Col) : '(not present)',
                 'Level 4 / FL': cols.flCol !== -1 ? colLetter(cols.flCol) : '(not present)',
-                'Equipment ID': colLetter(cols.equipCol),
-                'Material ID': colLetter(cols.matCol)
+                'Equipment ID': cols.equipCol !== -1 ? colLetter(cols.equipCol) : '(not present)',
+                'Material ID': cols.matCol !== -1 ? colLetter(cols.matCol) : '(not present)'
             };
             if (!useDynamicDesc) {
                 mapping['Equipment Description'] = colLetter(cols.equipDescCol);
-                mapping['Material Description'] = colLetter(cols.matDescCol);
+                if (cols.matCol !== -1) {
+                    mapping['Material Description'] = colLetter(cols.matDescCol);
+                }
             } else {
                 mapping['Descriptions'] = 'auto-detected per row (text following each code)';
             }
