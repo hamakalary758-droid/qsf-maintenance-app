@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qsf-shell-v2';
+const CACHE_NAME = 'qsf-shell-v3';
 
 const PRECACHE_URLS = [
   '/',
@@ -12,7 +12,8 @@ const PRECACHE_URLS = [
   '/qsk/qsk-spellcheck-data.js',
   '/qsk/qsk-spellcheck.js',
   '/qsk/xlsx.full.min.js',
-  '/qsk/exceljs.min.js'
+  '/qsk/exceljs.min.js',
+  '/diesel/Diesel_Tank_Report_v5.html'
 ];
 
 // Install event: pre-cache static app shell

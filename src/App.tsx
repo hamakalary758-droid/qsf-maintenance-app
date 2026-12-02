@@ -18,6 +18,7 @@ import { useTheme } from './hooks/useTheme';
 import { showToast } from './utils/toastBus';
 import { reportsBus } from './utils/reportsBus';
 import { Navbar } from './components/Navbar';
+import { Home } from './components/Home';
 import { PhaseTracker } from './components/PhaseTracker';
 import { SetupGuide } from './components/SetupGuide';
 import { ReportHistory } from './components/ReportHistory';
@@ -34,7 +35,10 @@ import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, AlertTriangle, X,
 export default function App() {
   const { theme, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<AppTab>('new-report');
-  const [isQskView, setIsQskView] = useState<boolean>(false);
+  const [activeView, setActiveView] = useState<'home' | 'qsf' | 'qsk' | 'diesel'>('home');
+  const isHomeView = activeView === 'home';
+  const isQskView = activeView === 'qsk';
+  const isDieselView = activeView === 'diesel';
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [reports, setReports] = useState<MaintenanceReport[]>([]);
   const [isLoadingReports, setIsLoadingReports] = useState<boolean>(false);
@@ -476,14 +480,19 @@ export default function App() {
       {/* Navbar Header */}
       <Navbar
         activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          setActiveView('qsf');
+        }}
         reportCount={reports.length}
         reports={reports}
         theme={theme}
         onToggleTheme={toggleTheme}
         onAutoFill={prefillSampleData}
         isQskView={isQskView}
-        onToggleQskView={() => setIsQskView(prev => !prev)}
+        isDieselView={isDieselView}
+        isHomeView={isHomeView}
+        onBackToHome={() => setActiveView('home')}
         geminiApiKey={geminiApiKey}
         onGeminiApiKeyChange={setGeminiApiKey}
         onConflictResolved={async () => {
@@ -496,10 +505,19 @@ export default function App() {
         }}
       />
 
+      {/* Home Screen */}
+      {isHomeView && (
+        <Home
+          onSelectQsf={() => setActiveView('qsf')}
+          onSelectQsk={() => setActiveView('qsk')}
+          onSelectDiesel={() => setActiveView('diesel')}
+        />
+      )}
+
       {/* Main Content Area — QSF (normal tabbed content) */}
       <main
         className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6"
-        style={{ display: isQskView ? 'none' : undefined }}
+        style={{ display: activeView === 'qsf' ? undefined : 'none' }}
       >
         
         {/* Error Banner */}
@@ -696,6 +714,20 @@ export default function App() {
           id="qsk-content-iframe"
           src="/qsk/QSK_Master_Data_Explorer.html"
           title="QSK Master Data Explorer"
+          className="flex-1 w-full border-0"
+          style={{ minHeight: 'calc(100dvh - 130px)' }}
+        />
+      </main>
+
+      {/* Main Content Area — Fuel report (embedded, unmodified app, kept mounted so its state persists across toggles) */}
+      <main
+        className="flex-1 w-full flex flex-col"
+        style={{ display: isDieselView ? undefined : 'none' }}
+      >
+        <iframe
+          id="diesel-content-iframe"
+          src="/diesel/Diesel_Tank_Report_v5.html"
+          title="Fuel report"
           className="flex-1 w-full border-0"
           style={{ minHeight: 'calc(100dvh - 130px)' }}
         />

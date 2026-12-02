@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { AppTab, MaintenanceReport } from '../types';
-import { Wrench, History, Shield, CheckSquare, Plus, Wifi, WifiOff, Menu, Bell, Sparkles, RefreshCw, AlertTriangle, CheckCircle2, RotateCcw, X, Key, Eye, EyeOff, BarChart3, ChevronDown, Sun, Globe, Sparkle, Sliders, ArrowRight, UploadCloud, FileDown } from 'lucide-react';
+import { Wrench, History, Shield, CheckSquare, Plus, Wifi, WifiOff, Menu, Bell, Sparkles, RefreshCw, AlertTriangle, CheckCircle2, RotateCcw, X, Key, Eye, EyeOff, BarChart3, ChevronDown, Sun, Globe, Sparkle, Sliders, ArrowRight, ArrowLeft, UploadCloud, FileDown } from 'lucide-react';
 import { subscribeToSyncStatus, processSyncQueue, SyncStatusInfo } from '../offline/syncQueue';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ConflictResolver } from './ConflictResolver';
@@ -14,7 +14,9 @@ interface NavbarProps {
   onToggleTheme: () => void;
   onAutoFill: () => void;
   isQskView: boolean;
-  onToggleQskView: () => void;
+  isDieselView?: boolean;
+  isHomeView?: boolean;
+  onBackToHome?: () => void;
   geminiApiKey?: string;
   onGeminiApiKeyChange?: (key: string) => void;
   onConflictResolved?: () => void;
@@ -85,7 +87,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleTheme,
   onAutoFill,
   isQskView,
-  onToggleQskView,
+  isDieselView = false,
+  isHomeView = false,
+  onBackToHome,
   geminiApiKey: propGeminiApiKey,
   onGeminiApiKeyChange,
   onConflictResolved
@@ -149,14 +153,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const sendToQskIframe = (data: { type: string; [key: string]: any }) => {
     const message = { source: 'qsf-settings', ...data };
-    const iframes = document.querySelectorAll('iframe');
-    iframes.forEach((iframe) => {
-      try {
-        iframe.contentWindow?.postMessage(message, window.location.origin);
-      } catch {
-        // ignore
-      }
-    });
+    const iframe = document.getElementById('qsk-content-iframe') as HTMLIFrameElement | null;
+    try {
+      iframe?.contentWindow?.postMessage(message, window.location.origin);
+    } catch {
+      // ignore
+    }
   };
 
   const handleToggleTheme = () => {
@@ -462,7 +464,18 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
         
         {/* Brand */}
-        <div className="flex items-center space-x-2.5">
+        <div className="flex items-center space-x-2.5 min-w-0">
+          {!isHomeView && onBackToHome && (
+            <button
+              type="button"
+              onClick={onBackToHome}
+              aria-label="Back to Home"
+              className="flex items-center space-x-1 px-2 py-1.5 rounded-lg border border-[var(--panel-border)] bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-0)] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 rtl:rotate-180" />
+              <span>Home</span>
+            </button>
+          )}
           <input
             type="file"
             ref={logoInputRef}
@@ -497,12 +510,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Wrench className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
             )}
           </div>
-          <h1 className="font-semibold text-sm text-[var(--text-0)]">
-            {isQskView ? 'QSK master data explorer' : 'QSF maintenance'}
+          <h1 className="font-semibold text-sm text-[var(--text-0)] truncate">
+            {isHomeView ? 'QSF maintenance' : isQskView ? 'Master data explorer' : isDieselView ? 'Fuel report' : 'Shutdown reporter'}
           </h1>
         </div>
 
         {/* Status & Menu */}
+        {!isHomeView && (
         <div className="flex items-center space-x-3.5">
           {/* Overdue bell */}
           <button
@@ -527,21 +541,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Review Conflict ({syncInfo.conflictCount})</span>
             </button>
           )}
-
-          {/* QSK view toggle */}
-          <button
-            onClick={onToggleQskView}
-            aria-label={isQskView ? 'Switch back to QSF maintenance' : 'Switch to QSK master data explorer'}
-            title={isQskView ? 'Back to QSF maintenance' : 'Open QSK master data explorer'}
-            className="flex items-center space-x-1 text-[var(--text-1)] hover:text-[var(--text-0)] transition-colors"
-          >
-            <span className="text-[10px] font-semibold uppercase tracking-wide hidden sm:inline">
-              {isQskView ? 'QSF' : 'QSK'}
-            </span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform duration-200 ${isQskView ? 'rotate-180' : ''}`}
-            />
-          </button>
 
           {/* Sync status dot */}
           <button
@@ -978,10 +977,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
         </div>
+        )}
       </div>
 
       {/* Main Tab Navigation Bar */}
-      {!isQskView && (
+      {!isQskView && !isDieselView && !isHomeView && (
         <div className="bg-slate-950/80 backdrop-blur-md border-t border-slate-800/80 px-4">
           <div className="max-w-7xl mx-auto flex items-center space-x-1 overflow-x-auto py-1 scrollbar-none">
             {[
