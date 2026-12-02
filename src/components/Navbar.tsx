@@ -516,9 +516,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Status & Menu */}
-        {!isHomeView && (
         <div className="flex items-center space-x-3.5">
           {/* Overdue bell */}
+          {!isHomeView && !isQskView && !isDieselView && (
           <button
             onClick={() => onSelectTab('history')}
             aria-label={overdueActionsCount > 0 ? `${overdueActionsCount} overdue corrective actions` : 'No overdue actions'}
@@ -529,9 +529,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="absolute -top-0.5 -right-0.5 rtl:-right-auto rtl:-left-0.5 w-2 h-2 bg-rose-500 rounded-full" />
             )}
           </button>
+          )}
 
           {/* Sync Conflict Badge / Action */}
-          {syncInfo.conflictCount > 0 && (
+          {!isHomeView && syncInfo.conflictCount > 0 && (
             <button
               onClick={() => setIsConflictModalOpen(true)}
               className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border bg-amber-500/20 text-amber-300 border-amber-500/60 hover:bg-amber-500/30 transition-all cursor-pointer shadow-sm animate-pulse"
@@ -543,6 +544,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           {/* Sync status dot */}
+          {!isHomeView && (
           <button
             onClick={() => setIsSyncModalOpen(true)}
             aria-label={`Sync status: ${syncInfo.state}`}
@@ -562,6 +564,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }`}
             />
           </button>
+          )}
 
           {/* Settings Menu */}
           <div className="relative" ref={dropdownRef}>
@@ -836,6 +839,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
 
                 {/* 4. AI Assistant Accordion */}
+                {!isHomeView && (
+                <>
                 <div className="border border-[var(--panel-border)] rounded-lg overflow-hidden bg-[var(--panel)]">
                   <button
                     type="button"
@@ -973,11 +978,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   )}
                 </div>
+                </>
+                )}
               </div>
             )}
           </div>
         </div>
-        )}
       </div>
 
       {/* Main Tab Navigation Bar */}
