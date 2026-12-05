@@ -4,6 +4,7 @@ import { Wrench, History, Shield, CheckSquare, Plus, Wifi, WifiOff, Menu, Bell, 
 import { subscribeToSyncStatus, processSyncQueue, SyncStatusInfo } from '../offline/syncQueue';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ConflictResolver } from './ConflictResolver';
+import { BottomBar } from './BottomBar';
 
 interface NavbarProps {
   activeTab: AppTab;
@@ -460,6 +461,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
+    <>
     <header className="bg-[var(--panel-solid)] border-b border-[var(--panel-border)] text-[var(--text-0)] sticky top-0 z-40 shadow-lg">
       <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
         
@@ -986,9 +988,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Main Tab Navigation Bar */}
+      {/* Main Tab Navigation Bar (Desktop >= 640px) */}
       {!isQskView && !isDieselView && !isHomeView && (
-        <div className="bg-slate-950/80 backdrop-blur-md border-t border-slate-800/80 px-4">
+        <div className="hidden sm:block bg-slate-950/80 backdrop-blur-md border-t border-slate-800/80 px-4">
           <div className="max-w-7xl mx-auto flex items-center space-x-1 overflow-x-auto py-1 scrollbar-none">
             {[
               { id: 'new-report' as const, label: t('nav.newFieldReport'), icon: Plus },
@@ -1145,6 +1147,21 @@ export const Navbar: React.FC<NavbarProps> = ({
         onResolved={onConflictResolved}
       />
     </header>
+
+    {/* Mobile Floating Bottom Tab Bar (< 640px) */}
+    {!isQskView && !isDieselView && !isHomeView && (
+      <BottomBar
+        ariaLabel="Shutdown reporter navigation"
+        tabs={[
+          { id: 'new-report', label: 'New', icon: Plus },
+          { id: 'history', label: 'History', icon: History, badge: reportCount },
+          { id: 'dashboard', label: 'Dashboard', icon: BarChart3 }
+        ]}
+        activeId={activeTab}
+        onSelect={onSelectTab}
+      />
+    )}
+    </>
   );
 };
 

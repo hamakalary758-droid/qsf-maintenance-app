@@ -1,3 +1,6 @@
 @import url("/qsk/qsk-themes.css");
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+* { -webkit-tap-highlight-color: transparent; }
+button:focus:not(:focus-visible) { outline: none; }

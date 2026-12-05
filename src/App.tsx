@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MaintenanceReport, AppTab } from './types';
 import {
   getReportsFromStorage,
@@ -19,6 +19,7 @@ import { showToast } from './utils/toastBus';
 import { reportsBus } from './utils/reportsBus';
 import { Navbar } from './components/Navbar';
 import { Home } from './components/Home';
+import { BottomBar } from './components/BottomBar';
 import { PhaseTracker } from './components/PhaseTracker';
 import { SetupGuide } from './components/SetupGuide';
 import { ReportHistory } from './components/ReportHistory';
@@ -30,7 +31,9 @@ import { PhotoCaptureStep } from './components/ReportForm/PhotoCaptureStep';
 import { ReviewScreen } from './components/ReviewScreen';
 import { Dashboard } from './components/Dashboard';
 import { EquipmentTemplate } from './constants/equipmentTemplates';
-import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package } from 'lucide-react';
+
+type QskRibbonTab = 'home' | 'templatechecker' | 'materialchecker';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
@@ -39,6 +42,8 @@ export default function App() {
   const isHomeView = activeView === 'home';
   const isQskView = activeView === 'qsk';
   const isDieselView = activeView === 'diesel';
+  const [activeQskTab, setActiveQskTab] = useState<QskRibbonTab>('home');
+  const qskObserverRef = useRef<MutationObserver | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [reports, setReports] = useState<MaintenanceReport[]>([]);
   const [isLoadingReports, setIsLoadingReports] = useState<boolean>(false);
@@ -201,6 +206,94 @@ export default function App() {
       window.removeEventListener('message', handleMessage);
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      qskObserverRef.current?.disconnect();
+    };
+  }, []);
+
+  const syncActiveQskTab = (doc: Document) => {
+    try {
+      const activeBtn = doc.querySelector('[data-ribbon-tab][aria-selected="true"]');
+      const tabAttr = activeBtn?.getAttribute('data-ribbon-tab');
+      if (tabAttr === 'home' || tabAttr === 'templatechecker' || tabAttr === 'materialchecker') {
+        setActiveQskTab(tabAttr);
+      }
+    } catch {
+      // Ignore errors reading iframe DOM
+    }
+  };
+
+  const handleQskIframeLoad = (e: React.SyntheticEvent<HTMLIFrameElement>) => {
+    try {
+      const doc = e.currentTarget.contentDocument;
+      if (!doc) return;
+
+      if (doc.head) {
+        const style = doc.createElement('style');
+        style.textContent =
+          '* { -webkit-tap-highlight-color: transparent !important; }\n' +
+          'button:focus:not(:focus-visible) { outline: none; }\n' +
+          '@media (max-width: 639px) {\n' +
+          '  .ribbon-tabs, [data-ribbon-tab] { display: none !important; }\n' +
+          '  #app { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }\n' +
+          '}';
+        doc.head.appendChild(style);
+      }
+
+      qskObserverRef.current?.disconnect();
+      syncActiveQskTab(doc);
+
+      const target = doc.querySelector('.ribbon-tabs') || doc.body;
+      if (target) {
+        const observer = new MutationObserver(() => {
+          try {
+            syncActiveQskTab(doc);
+          } catch {
+            // Ignore observer errors
+          }
+        });
+        observer.observe(target, {
+          attributes: true,
+          attributeFilter: ['aria-selected'],
+          subtree: true
+        });
+        qskObserverRef.current = observer;
+      }
+    } catch {
+      // Ignore inaccessible iframe document errors
+    }
+  };
+
+  const handleSelectQskTab = (tabId: QskRibbonTab) => {
+    setActiveQskTab(tabId);
+    try {
+      const iframe = document.getElementById('qsk-content-iframe') as HTMLIFrameElement | null;
+      const btn = iframe?.contentDocument?.querySelector(
+        `button[data-ribbon-tab="${tabId}"]`
+      ) as HTMLButtonElement | null;
+      btn?.click();
+    } catch {
+      // Ignore inaccessible iframe document errors
+    }
+  };
+
+  const handleIframeLoad = (e: React.SyntheticEvent<HTMLIFrameElement>) => {
+    try {
+      const iframe = e.currentTarget;
+      const doc = iframe.contentDocument;
+      if (doc?.head) {
+        const style = doc.createElement('style');
+        style.textContent =
+          '* { -webkit-tap-highlight-color: transparent !important; }\n' +
+          'button:focus:not(:focus-visible) { outline: none; }';
+        doc.head.appendChild(style);
+      }
+    } catch {
+      // Ignore inaccessible iframe document errors
+    }
+  };
 
   const handleUpdateReportData = (updates: Partial<MaintenanceReport>) => {
     const updated = { ...reportData, ...updates };
@@ -516,7 +609,7 @@ export default function App() {
 
       {/* Main Content Area — QSF (normal tabbed content) */}
       <main
-        className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6"
+        className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6"
         style={{ display: activeView === 'qsf' ? undefined : 'none' }}
       >
         
@@ -559,7 +652,7 @@ export default function App() {
 
         {/* TAB 1: NEW REPORT FORM WIZARD */}
         {activeTab === 'new-report' && (
-          <div className="space-y-4 pb-24 sm:pb-0">
+          <div className="space-y-4 pb-16 sm:pb-0">
             
             {/* Form Wizard Step Bar */}
             <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-3 shadow-sm">
@@ -634,7 +727,7 @@ export default function App() {
             </div>
 
             {/* Wizard Navigation Footer Buttons */}
-            <div className="flex items-center justify-between bg-[var(--panel-solid)] border-t border-[var(--panel-border)] sm:border sm:rounded-2xl shadow-sm fixed bottom-0 left-0 right-0 z-40 p-3.5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:static sm:z-auto sm:pb-3.5">
+            <div className="flex items-center justify-between bg-[var(--panel-solid)] border-y border-[var(--panel-border)] sm:border sm:rounded-2xl shadow-sm fixed bottom-[calc(14px+58px+10px+env(safe-area-inset-bottom))] left-0 right-0 z-40 p-3.5 sm:static sm:bottom-auto sm:z-auto">
               <button
                 onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
                 disabled={currentStepIndex === 0}
@@ -714,10 +807,26 @@ export default function App() {
           id="qsk-content-iframe"
           src="/qsk/QSK_Master_Data_Explorer.html"
           title="QSK Master Data Explorer"
+          onLoad={handleQskIframeLoad}
           className="flex-1 w-full border-0"
           style={{ minHeight: 'calc(100dvh - 130px)' }}
         />
       </main>
+
+      {/* Mobile Floating Bottom Tab Bar — Master Data Explorer (< 640px) */}
+      {isQskView && (
+        <BottomBar
+          ariaLabel="Master data explorer navigation"
+          tabs={[
+            { id: 'home', label: 'Home', icon: HomeIcon },
+            { id: 'templatechecker', label: 'Templates', icon: ClipboardCheck },
+            { id: 'materialchecker', label: 'Materials', icon: Package }
+          ]}
+          activeId={activeQskTab}
+          onSelect={handleSelectQskTab}
+          highlightClassName="bg-blue-600"
+        />
+      )}
 
       {/* Main Content Area — Fuel report (embedded, unmodified app, kept mounted so its state persists across toggles) */}
       <main
@@ -728,6 +837,7 @@ export default function App() {
           id="diesel-content-iframe"
           src="/diesel/Diesel_Tank_Report_v5.html"
           title="Fuel report"
+          onLoad={handleIframeLoad}
           className="flex-1 w-full border-0"
           style={{ minHeight: 'calc(100dvh - 130px)' }}
         />

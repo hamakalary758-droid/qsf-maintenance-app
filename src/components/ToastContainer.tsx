@@ -14,7 +14,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
     <div
       aria-live="polite"
       aria-atomic="true"
-      className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 sm:bottom-6 z-[9999] flex flex-col gap-2.5 max-w-md w-full pointer-events-none"
+      className="fixed bottom-[calc(14px+58px+14px+env(safe-area-inset-bottom))] inset-x-4 sm:inset-x-auto sm:right-6 sm:bottom-6 z-[9999] flex flex-col gap-2.5 max-w-md w-full pointer-events-none"
     >
       {toasts.map((toast) => {
         const isError = toast.type === 'error';
