@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2, Smartphone, Wrench, Shield, Camera, FileCheck, Download, Sparkles, Clock, Check, Pencil } from 'lucide-react';
+import { Button } from './Button';
 
 interface PhaseTrackerProps {
   onSelectTab: (tab: any) => void;
@@ -160,23 +161,23 @@ export const PhaseTracker: React.FC<PhaseTrackerProps> = ({ onSelectTab }) => {
 
   return (
     <div className="space-y-6 pb-12">
-      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] rounded-xl p-5 shadow-lg border border-[var(--panel-border)]">
+      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 shadow-lg border border-[var(--panel-border)]">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <span className="text-xs uppercase tracking-wider text-[var(--accent)] font-semibold">Project Blueprint</span>
             <h2 className="text-xl font-bold tracking-tight text-[var(--text-0)]">Development Phase Status</h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium">
-            <span className="px-2.5 py-1 bg-emerald-500/20 text-emerald-400 font-bold rounded-lg border border-emerald-500/30">
+            <span className="px-2.5 py-1 bg-emerald-500/20 text-emerald-400 font-bold card-inner border border-emerald-500/30">
               {readyCount} Ready
             </span>
-            <span className="px-2.5 py-1 bg-sky-500/20 text-sky-400 font-bold rounded-lg border border-sky-500/30">
+            <span className="px-2.5 py-1 bg-sky-500/20 text-sky-400 font-bold card-inner border border-sky-500/30">
               {testedCount} Tested
             </span>
-            <span className="px-2.5 py-1 bg-amber-500/20 text-amber-400 font-bold rounded-lg border border-amber-500/30">
+            <span className="px-2.5 py-1 bg-amber-500/20 text-amber-400 font-bold card-inner border border-amber-500/30">
               {implementedCount} Implemented
             </span>
-            <span className="px-2.5 py-1 bg-slate-500/20 text-slate-300 font-bold rounded-lg border border-slate-500/30">
+            <span className="px-2.5 py-1 bg-slate-500/20 text-slate-300 font-bold card-inner border border-slate-500/30">
               {designedCount} Designed
             </span>
           </div>
@@ -192,12 +193,12 @@ export const PhaseTracker: React.FC<PhaseTrackerProps> = ({ onSelectTab }) => {
           return (
             <div
               key={idx}
-              className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-xl p-4 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+              className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center space-x-2">
-                    <div className={`p-2 rounded-lg border ${phase.color}`}>
+                    <div className={`p-2 card-inner border ${phase.color}`}>
                       <IconComp className="w-5 h-5" />
                     </div>
                     <div>
@@ -220,13 +221,12 @@ export const PhaseTracker: React.FC<PhaseTrackerProps> = ({ onSelectTab }) => {
                 </ul>
               </div>
 
-              <button
+              <Button
                 onClick={() => onSelectTab(phase.actionTab)}
-                className="mt-3 w-full py-2 px-3 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] text-xs font-medium rounded-lg transition-colors flex items-center justify-center space-x-1"
+                className="mt-3 w-full card-inner bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-medium transition-colors cursor-pointer"
               >
-                <span>View {phase.title}</span>
-                <span className="text-[var(--text-2)]">&rarr;</span>
-              </button>
+                View {phase.title} &rarr;
+              </Button>
             </div>
           );
         })}

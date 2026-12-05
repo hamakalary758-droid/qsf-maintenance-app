@@ -50,8 +50,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
   return (
-    <div className="space-y-6 animate-fadeIn pb-12">
-      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] rounded-xl p-5 border border-[var(--panel-border)] shadow-md">
+    <div className="space-y-6 animate-fadeIn">
+      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">
         <h2 className="text-xl font-bold text-[var(--text-0)] flex items-center gap-2">
           <BarChart3 className="w-5 h-5 text-[var(--accent)]" />
           Maintenance Dashboard
@@ -59,26 +59,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
         <p className="text-xs text-[var(--text-1)] mt-0.5">Summary across all {stats.total} report(s) in history.</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4">
-          <p className="text-xs text-[var(--text-2)] font-semibold">Total Reports</p>
-          <p className="text-3xl font-bold text-[var(--text-0)]">{stats.total}</p>
+      <div className="flex flex-wrap items-stretch gap-[12px]">
+        <div className="w-[126px] max-w-[126px] shrink-0 min-w-0 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-[12px] p-4">
+          <p className="text-xs text-[var(--text-2)] font-semibold break-words">Total Reports</p>
+          <p className="text-3xl font-bold text-[var(--text-0)] break-words">{stats.total}</p>
         </div>
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4">
-          <p className="text-xs text-[var(--text-2)] font-semibold">Most Common Failure Type</p>
-          <p className="text-lg font-bold text-[var(--text-0)]">
+        <div className="w-[126px] max-w-[126px] shrink-0 min-w-0 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-[12px] p-4">
+          <p className="text-xs text-[var(--text-2)] font-semibold break-words">Most Common Failure Type</p>
+          <p className="text-lg font-bold text-[var(--text-0)] break-words">
             {stats.topFailureTypes[0]?.[0] || '—'}
           </p>
-          <p className="text-xs text-[var(--text-2)]">{stats.topFailureTypes[0]?.[1] || 0} occurrence(s)</p>
+          <p className="text-xs text-[var(--text-2)] break-words">{stats.topFailureTypes[0]?.[1] || 0} occurrence(s)</p>
         </div>
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4">
-          <p className="text-xs text-[var(--text-2)] font-semibold">Equipment With Repeat Issues</p>
-          <p className="text-3xl font-bold text-[var(--text-0)]">{stats.repeatEquipment.length}</p>
+        <div className="w-[126px] max-w-[126px] shrink-0 min-w-0 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-[12px] p-4">
+          <p className="text-xs text-[var(--text-2)] font-semibold break-words">Equipment With Repeat Issues</p>
+          <p className="text-3xl font-bold text-[var(--text-0)] break-words">{stats.repeatEquipment.length}</p>
         </div>
       </div>
 
       {/* Part P: Spare Parts Cost Card */}
-      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4">
+      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-3 border-b border-[var(--panel-border)]">
           <h3 className="text-sm font-bold text-[var(--text-0)] flex items-center gap-1.5">
             <DollarSign className="w-4 h-4 text-emerald-500" /> Spare Parts & Materials Cost
@@ -109,7 +109,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
         </div>
       </div>
 
-      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4">
+      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
         <h3 className="text-sm font-bold text-[var(--text-0)] flex items-center gap-1.5 mb-3">
           <AlertCircle className="w-4 h-4 text-amber-500" /> Failure Types Breakdown
         </h3>
@@ -126,7 +126,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
         </div>
       </div>
 
-      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4">
+      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
         <h3 className="text-sm font-bold text-[var(--text-0)] flex items-center gap-1.5 mb-3">
           <Repeat className="w-4 h-4 text-rose-500" /> Equipment With Repeat Issues
         </h3>
@@ -146,7 +146,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
       </div>
 
       {stats.byShutdownSorted.length > 0 && (
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4">
+        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
           <h3 className="text-sm font-bold text-[var(--text-0)] mb-3">Reports Per Shutdown</h3>
           <div className="space-y-1.5">
             {stats.byShutdownSorted.map(([name, count]) => (
@@ -158,6 +158,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
           </div>
         </div>
       )}
+
+      {/* Mobile bottom clearance so bottom cards scroll above the floating bar */}
+      <div className="!mt-0 h-[calc(62px+env(safe-area-inset-bottom))] sm:hidden" aria-hidden="true" />
     </div>
   );
 };

@@ -25,6 +25,7 @@ import {
   resolveConflictKeepMine,
   resolveConflictKeepServer
 } from '../offline/syncQueue';
+import { Button } from './Button';
 
 interface ConflictResolverProps {
   isOpen: boolean;
@@ -161,12 +162,12 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
               <p className="text-xs text-[var(--text-2)] max-w-md">
                 All of your reports are in sync with the cloud database. There are no outstanding version mismatches.
               </p>
-              <button
+              <Button
                 onClick={onClose}
-                className="mt-2 px-5 py-2 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-0)] text-xs font-bold rounded-xl transition-all shadow-sm cursor-pointer"
+                className="mt-2 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-0)] font-bold rounded-xl transition-all shadow-sm cursor-pointer"
               >
                 Back to Reports
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="space-y-6">
@@ -269,19 +270,14 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button
-                            type="button"
+                          <Button
+                            icon={isResolving ? <RefreshCw className="animate-spin" /> : <Check />}
                             onClick={() => handleKeepMine(conflict.localId)}
                             disabled={isResolving}
-                            className="flex-1 py-2 px-3 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow transition-all active:scale-95 flex items-center justify-center space-x-1.5 cursor-pointer"
+                            className="flex-1 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold rounded-xl shadow transition-all active:scale-95 cursor-pointer"
                           >
-                            {isResolving ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Check className="w-3.5 h-3.5" />
-                            )}
-                            <span>Keep My Version</span>
-                          </button>
+                            Keep My Version
+                          </Button>
                         </div>
                       </div>
 
@@ -333,19 +329,14 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button
-                            type="button"
+                          <Button
+                            icon={isResolving ? <RefreshCw className="animate-spin" /> : <Check />}
                             onClick={() => handleKeepServer(conflict.localId)}
                             disabled={isResolving}
-                            className="flex-1 py-2 px-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow transition-all active:scale-95 flex items-center justify-center space-x-1.5 cursor-pointer"
+                            className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold rounded-xl shadow transition-all active:scale-95 cursor-pointer"
                           >
-                            {isResolving ? (
-                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Check className="w-3.5 h-3.5" />
-                            )}
-                            <span>Keep Server Version</span>
-                          </button>
+                            Keep Server Version
+                          </Button>
                         </div>
                       </div>
 
@@ -431,12 +422,12 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
             <HelpCircle className="w-4 h-4 text-[var(--text-2)]" />
             <span>Resolving will immediately update your database and sync queues.</span>
           </div>
-          <button
+          <Button
             onClick={onClose}
-            className="px-5 py-2 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-0)] text-xs font-bold rounded-xl transition-colors cursor-pointer"
+            className="bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-0)] font-bold rounded-xl transition-colors cursor-pointer"
           >
             Close
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -497,12 +488,12 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
               )}
             </div>
             <div className="p-4 border-t border-[var(--panel-border)] flex justify-end">
-              <button
+              <Button
                 onClick={() => setInspectedReport(null)}
-                className="px-4 py-2 bg-[var(--bg-2)] text-[var(--text-0)] rounded-xl text-xs font-bold"
+                className="bg-[var(--bg-2)] text-[var(--text-0)] rounded-xl font-bold cursor-pointer"
               >
                 Close Inspection
-              </button>
+              </Button>
             </div>
           </div>
         </div>

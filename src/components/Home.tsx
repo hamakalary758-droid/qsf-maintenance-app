@@ -19,9 +19,9 @@ export const Home: React.FC<HomeProps> = ({ onSelectQsf, onSelectQsk, onSelectDi
         <button
           type="button"
           onClick={onSelectQsf}
-          className="group w-full rounded-[16px] p-4 sm:p-5 border text-left rtl:text-right flex items-center gap-4 transition-all active:scale-[0.99] cursor-pointer shadow-sm bg-amber-50/90 hover:bg-amber-100/80 border-amber-200 dark:bg-amber-950/35 dark:hover:bg-amber-950/55 dark:border-amber-700/50"
+          className="group w-full card-shell [--card-gap:16px] sm:[--card-gap:20px] p-4 sm:p-5 border text-left rtl:text-right flex items-center gap-4 transition-all active:scale-[0.99] cursor-pointer shadow-sm bg-amber-50/90 hover:bg-amber-100/80 border-amber-200 dark:bg-amber-950/35 dark:hover:bg-amber-950/55 dark:border-amber-700/50"
         >
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white shadow-sm border border-amber-200/80 dark:border-amber-400/20 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 card-inner bg-white shadow-sm border border-amber-200/80 dark:border-amber-400/20 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-6 h-6 sm:w-7 sm:h-7 text-amber-500" />
           </div>
 
@@ -41,9 +41,9 @@ export const Home: React.FC<HomeProps> = ({ onSelectQsf, onSelectQsk, onSelectDi
         <button
           type="button"
           onClick={onSelectQsk}
-          className="group w-full rounded-[16px] p-4 sm:p-5 border text-left rtl:text-right flex items-center gap-4 transition-all active:scale-[0.99] cursor-pointer shadow-sm bg-blue-50/90 hover:bg-blue-100/80 border-blue-200 dark:bg-blue-950/35 dark:hover:bg-blue-950/55 dark:border-blue-700/50"
+          className="group w-full card-shell [--card-gap:16px] sm:[--card-gap:20px] p-4 sm:p-5 border text-left rtl:text-right flex items-center gap-4 transition-all active:scale-[0.99] cursor-pointer shadow-sm bg-blue-50/90 hover:bg-blue-100/80 border-blue-200 dark:bg-blue-950/35 dark:hover:bg-blue-950/55 dark:border-blue-700/50"
         >
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white shadow-sm border border-blue-200/80 dark:border-blue-400/20 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 card-inner bg-white shadow-sm border border-blue-200/80 dark:border-blue-400/20 flex items-center justify-center shrink-0">
             <Database className="w-6 h-6 sm:w-7 sm:h-7 text-blue-600" />
           </div>
 
@@ -63,9 +63,9 @@ export const Home: React.FC<HomeProps> = ({ onSelectQsf, onSelectQsk, onSelectDi
         <button
           type="button"
           onClick={onSelectDiesel}
-          className="group w-full rounded-[16px] p-4 sm:p-5 border text-left rtl:text-right flex items-center gap-4 transition-all active:scale-[0.99] cursor-pointer shadow-sm bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-200 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55 dark:border-emerald-700/50"
+          className="group w-full card-shell [--card-gap:16px] sm:[--card-gap:20px] p-4 sm:p-5 border text-left rtl:text-right flex items-center gap-4 transition-all active:scale-[0.99] cursor-pointer shadow-sm bg-emerald-50/90 hover:bg-emerald-100/80 border-emerald-200 dark:bg-emerald-950/35 dark:hover:bg-emerald-950/55 dark:border-emerald-700/50"
         >
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white shadow-sm border border-emerald-200/80 dark:border-emerald-400/20 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 card-inner bg-white shadow-sm border border-emerald-200/80 dark:border-emerald-400/20 flex items-center justify-center shrink-0">
             <Fuel className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-600" />
           </div>
 

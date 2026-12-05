@@ -3,6 +3,7 @@ import { MaintenanceReport } from '../types';
 import { ValidationError } from '../utils/validation';
 import { FileCheck, Edit2, AlertTriangle, CheckCircle2, DollarSign, Camera, FileText, FileSpreadsheet, FileBox, Info, ListChecks, GitBranch, FileSignature, AlertCircle, ArrowRight } from 'lucide-react';
 import { exportReportToExcel, exportReportToPDF, exportReportToWord, getReportIdentifier } from '../utils/exports';
+import { Button } from './Button';
 
 interface ReviewScreenProps {
   reportData: Partial<MaintenanceReport>;
@@ -34,10 +35,10 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
     <div className="space-y-6 animate-fadeIn pb-12">
       
       {/* Banner */}
-      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] rounded-xl p-5 border border-[var(--panel-border)] shadow-md">
-        <div className="flex items-center justify-between mb-2">
+      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <div className="flex items-center space-x-2">
-            <div className="p-2 bg-amber-500/20 text-amber-400 rounded-lg">
+            <div className="p-2 bg-amber-500/20 text-amber-400 card-inner">
               <FileCheck className="w-5 h-5" />
             </div>
             <div>
@@ -45,13 +46,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
               <h2 className="text-lg font-bold text-[var(--text-0)]">Review Report Before Finalizing</h2>
             </div>
           </div>
-          <button
+          <Button
+            icon={<CheckCircle2 />}
             onClick={onFinalize}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg shadow-lg transition-transform active:scale-95 flex items-center space-x-1"
+            className="card-inner bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-lg transition-transform active:scale-95"
           >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Finalize & Save Report</span>
-          </button>
+            Finalize & Save Report
+          </Button>
         </div>
         <p className="text-xs text-[var(--text-1)]">
           Verify all maintenance facts, 5W+1H responses, root cause logic, spare parts, and photos below. Click any section&apos;s edit button to adjust inputs.
@@ -74,27 +75,26 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
             {validationErrors.map((err, idx) => (
               <div
                 key={`val-err-top-${idx}`}
-                className="flex items-center justify-between bg-[var(--panel-solid)] border border-rose-200 dark:border-rose-800/80 rounded-lg p-2.5 text-xs text-[var(--text-0)] shadow-2xs"
+                className="flex flex-wrap items-center justify-between gap-2 bg-[var(--panel-solid)] border border-rose-200 dark:border-rose-800/80 rounded-lg p-2.5 text-xs text-[var(--text-0)] shadow-2xs"
               >
                 <div className="flex items-center space-x-2">
                   <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
                   <span className="font-medium">{err.message}</span>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  icon={<ArrowRight className="rtl:rotate-180" />}
                   onClick={() => onEditSection(err.stepIndex)}
-                  className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/50 dark:hover:bg-rose-900 text-rose-800 dark:text-rose-200 font-bold text-[11px] rounded-md transition-colors flex items-center space-x-1 shrink-0 cursor-pointer"
+                  className="bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/50 dark:hover:bg-rose-900 text-rose-800 dark:text-rose-200 font-bold rounded-md transition-colors shrink-0 cursor-pointer"
                 >
-                  <span>Fix in {sectionStepNames[err.stepIndex] || `Step ${err.stepIndex + 1}`}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
+                  {`Fix in ${sectionStepNames[err.stepIndex] || `Step ${err.stepIndex + 1}`}`}
+                </Button>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      <div id="review-report-printable" className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl space-y-6 shadow-sm overflow-hidden">
+      <div id="review-report-printable" className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:20px] space-y-6 shadow-sm overflow-hidden">
         
         {/* Header Block with Colored Band */}
         <div className="p-5 bg-[var(--accent)] text-white flex flex-wrap justify-between items-start gap-4">
@@ -108,7 +108,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
             <p className="text-xs text-white/80 mt-0.5">{r.shutdownName || 'Shutdown Event'}</p>
           </div>
 
-          <div className="text-right text-xs space-y-1 bg-white/10 dark:bg-black/20 p-2.5 rounded-xl border border-white/10 backdrop-blur-xs">
+          <div className="text-right text-xs space-y-1 bg-white/10 dark:bg-black/20 p-2.5 card-inner border border-white/10 backdrop-blur-xs">
             <div><span className="text-white/70">Date:</span> <strong className="text-white ml-1">{r.date || 'N/A'}</strong></div>
             <div><span className="text-white/70">Technician:</span> <strong className="text-white ml-1">{r.technicianName || 'N/A'} ({r.technicianId || 'N/A'})</strong></div>
             <div><span className="text-white/70">Type:</span> <strong className="text-amber-300 ml-1 font-bold">{r.failureType || 'Mechanical'}</strong></div>
@@ -117,7 +117,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
         {/* Section 1: General Info */}
         <div className="space-y-2 px-5">
-          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 rounded-lg border border-[var(--accent)]/20">
+          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 card-inner border border-[var(--accent)]/20">
             <div className="flex items-center space-x-1.5">
               <Info className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <h3 className="font-bold text-xs text-[var(--text-0)]">1. Basic Equipment & Location Info</h3>
@@ -131,7 +131,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
             </button>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-[var(--panel)] p-3 rounded-lg border border-[var(--panel-border)]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-[var(--panel)] p-3 card-inner border border-[var(--panel-border)]">
             <div><span className="text-[var(--text-2)] block text-[10px]">Equipment Code</span><strong className="text-[var(--text-0)] font-mono">{r.equipmentCode || 'N/A'}</strong></div>
             <div><span className="text-[var(--text-2)] block text-[10px]">Plant Area</span><strong className="text-[var(--text-0)]">{r.location || 'N/A'}</strong></div>
             <div><span className="text-[var(--text-2)] block text-[10px]">Failure Classification</span><strong className="text-[var(--text-0)]">{r.failureType || 'N/A'}</strong></div>
@@ -140,7 +140,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
         {/* Section 2: 5W+1H */}
         <div className="space-y-2 px-5">
-          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 rounded-lg border border-[var(--accent)]/20">
+          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 card-inner border border-[var(--accent)]/20">
             <div className="flex items-center space-x-1.5">
               <ListChecks className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <h3 className="font-bold text-xs text-[var(--text-0)]">2. 5W + 1H Methodical Breakdown</h3>
@@ -155,27 +155,27 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <div className="p-2.5 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <div className="p-2.5 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <span className="font-bold text-[var(--accent)] text-[10px] uppercase block">WHAT</span>
               <p className="text-[var(--text-0)] mt-0.5">{fiveW.what || 'Not recorded'}</p>
             </div>
-            <div className="p-2.5 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <div className="p-2.5 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <span className="font-bold text-[var(--accent)] text-[10px] uppercase block">WHEN</span>
               <p className="text-[var(--text-0)] mt-0.5">{fiveW.when || 'Not recorded'}</p>
             </div>
-            <div className="p-2.5 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <div className="p-2.5 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <span className="font-bold text-[var(--accent)] text-[10px] uppercase block">WHERE</span>
               <p className="text-[var(--text-0)] mt-0.5">{fiveW.where || 'Not recorded'}</p>
             </div>
-            <div className="p-2.5 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <div className="p-2.5 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <span className="font-bold text-[var(--accent)] text-[10px] uppercase block">WHO</span>
               <p className="text-[var(--text-0)] mt-0.5">{fiveW.who || 'Not recorded'}</p>
             </div>
-            <div className="p-2.5 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <div className="p-2.5 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <span className="font-bold text-[var(--accent)] text-[10px] uppercase block">WHICH</span>
               <p className="text-[var(--text-0)] mt-0.5">{fiveW.which || 'Not recorded'}</p>
             </div>
-            <div className="p-2.5 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <div className="p-2.5 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <span className="font-bold text-[var(--accent)] text-[10px] uppercase block">HOW</span>
               <p className="text-[var(--text-0)] mt-0.5">{fiveW.how || 'Not recorded'}</p>
             </div>
@@ -184,7 +184,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
         {/* Section 3: 5-Why Timeline */}
         <div className="space-y-2 px-5">
-          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 rounded-lg border border-[var(--accent)]/20">
+          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 card-inner border border-[var(--accent)]/20">
             <div className="flex items-center space-x-1.5">
               <GitBranch className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <h3 className="font-bold text-xs text-[var(--text-0)]">3. 5-Why Root Cause Flow</h3>
@@ -241,7 +241,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
             {/* Why 5 - Terminal Root Cause Node */}
             <div className="relative">
               <div className="absolute -left-[20px] top-3.5 w-3 h-3 rounded-full bg-rose-500 ring-4 ring-white dark:ring-slate-900" />
-              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-xl border border-rose-300 dark:border-rose-800 font-medium text-rose-900 dark:text-rose-200 text-xs">
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 card-inner border border-rose-300 dark:border-rose-800 font-medium text-rose-900 dark:text-rose-200 text-xs">
                 <span className="font-extrabold text-rose-700 dark:text-rose-400 mr-2 uppercase block sm:inline">Why #5 (Root Cause):</span>
                 <span>{fiveWhy.why5 || 'N/A'}</span>
               </div>
@@ -251,7 +251,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
         {/* Section 4: Actions & Parts */}
         <div className="space-y-2 px-5">
-          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 rounded-lg border border-[var(--accent)]/20">
+          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 card-inner border border-[var(--accent)]/20">
             <div className="flex items-center space-x-1.5">
               <DollarSign className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <h3 className="font-bold text-xs text-[var(--text-0)]">4. Actions & Spare Parts</h3>
@@ -267,14 +267,14 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             {/* Actions Table */}
-            <div className="border border-[var(--panel-border)] rounded-xl p-3 bg-[var(--panel)]">
+            <div className="border border-[var(--panel-border)] card-inner p-3 bg-[var(--panel)]">
               <span className="font-bold text-[var(--text-0)] block mb-2">Corrective Action Items</span>
               {actions.length === 0 ? (
                 <p className="text-[var(--text-2)] italic">No actions logged</p>
               ) : (
                 <ul className="space-y-1.5">
                   {actions.map((a, idx) => (
-                    <li key={a.id || idx} className="p-2 bg-[var(--panel-solid)] rounded border border-[var(--panel-border)] flex justify-between items-center text-[11px]">
+                    <li key={a.id || idx} className="p-2 bg-[var(--panel-solid)] card-inner border border-[var(--panel-border)] flex justify-between items-center text-[11px]">
                       <div>
                         <p className="font-medium text-[var(--text-0)]">{a.action}</p>
                         <span className="text-[10px] text-[var(--text-2)]">Assigned: {a.assignee}</span>
@@ -289,7 +289,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
             </div>
 
             {/* Spare Parts Table */}
-            <div className="border border-[var(--panel-border)] rounded-xl p-3 bg-[var(--panel)]">
+            <div className="border border-[var(--panel-border)] card-inner p-3 bg-[var(--panel)]">
               <div className="flex justify-between items-center mb-2">
                 <span className="font-bold text-[var(--text-0)]">Spare Parts Inventory</span>
                 <span className="font-mono font-bold text-emerald-600">${totalPartCost.toFixed(2)}</span>
@@ -299,7 +299,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
               ) : (
                 <ul className="space-y-1.5">
                   {parts.map((p, idx) => (
-                    <li key={p.id || idx} className="p-2 bg-[var(--panel-solid)] rounded border border-[var(--panel-border)] flex justify-between items-center text-[11px]">
+                    <li key={p.id || idx} className="p-2 bg-[var(--panel-solid)] card-inner border border-[var(--panel-border)] flex justify-between items-center text-[11px]">
                       <div>
                         <p className="font-medium text-[var(--text-0)]">{p.partName}</p>
                         <span className="text-[10px] font-mono text-[var(--text-2)]">{p.partNumber} ({p.quantity}x)</span>
@@ -316,7 +316,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
         {/* Section 5: Photos */}
         {photos.length > 0 && (
           <div className="space-y-2 px-5">
-            <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 rounded-lg border border-[var(--accent)]/20">
+            <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 card-inner border border-[var(--accent)]/20">
               <div className="flex items-center space-x-1.5">
                 <Camera className="w-4 h-4 text-[var(--accent)] shrink-0" />
                 <h3 className="font-bold text-xs text-[var(--text-0)]">5. Attached Inspection Photos & Annotations ({photos.length})</h3>
@@ -332,7 +332,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {photos.map((ph, idx) => (
-                <div key={ph.id || idx} className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden bg-slate-900 shadow-sm">
+                <div key={ph.id || idx} className="border border-slate-200 dark:border-slate-700 card-inner overflow-hidden bg-slate-900 shadow-sm">
                   <div className="bg-slate-950 p-1 flex justify-center items-center">
                     <img
                       src={ph.url}
@@ -354,13 +354,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
         {/* Section 6: Sign-off & Approval */}
         <div className="space-y-2 px-5 pb-5">
-          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 rounded-lg border border-[var(--accent)]/20">
+          <div className="flex items-center justify-between bg-[var(--accent-dim)] p-2.5 card-inner border border-[var(--accent)]/20">
             <div className="flex items-center space-x-1.5">
               <FileSignature className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <h3 className="font-bold text-xs text-[var(--text-0)]">6. Sign-off & Approval</h3>
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 p-4 bg-[var(--panel)] rounded-lg border border-[var(--panel-border)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 p-4 bg-[var(--panel)] card-inner border border-[var(--panel-border)]">
             <div>
               <div className="border-b border-[var(--panel-border-strong)] h-10 mb-1" />
               <p className="text-xs text-[var(--text-2)]">Maintenance Technician</p>
@@ -386,43 +386,43 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
       )}
 
       {/* Export Bar & Finalize Action */}
-      <div className="bg-[var(--panel-solid)] p-4 rounded-xl border border-[var(--panel-border)] flex flex-wrap items-center justify-between gap-3 text-[var(--text-0)]">
+      <div className="bg-[var(--panel-solid)] p-4 card-shell [--card-gap:16px] border border-[var(--panel-border)] flex flex-wrap items-center justify-between gap-3 text-[var(--text-0)]">
         <div>
           <span className="text-xs text-[var(--accent)] font-bold uppercase block">Ready to Commit</span>
           <p className="text-xs text-[var(--text-1)]">Save to history or export instantly to Excel, PDF, or Word</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            icon={<FileSpreadsheet />}
             onClick={() => { void exportReportToExcel(r as MaintenanceReport); }}
-            className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-lg flex items-center space-x-1 cursor-pointer"
+            className="card-inner bg-emerald-700 hover:bg-emerald-600 text-white font-bold cursor-pointer"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>Excel</span>
-          </button>
+            Excel
+          </Button>
 
-          <button
+          <Button
+            icon={<FileText />}
             onClick={() => exportReportToPDF('review-report-printable', getReportIdentifier(r as MaintenanceReport))}
-            className="px-3 py-1.5 bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs rounded-lg flex items-center space-x-1 cursor-pointer"
+            className="card-inner bg-rose-700 hover:bg-rose-600 text-white font-bold cursor-pointer"
           >
-            <FileText className="w-3.5 h-3.5" />
-            <span>PDF</span>
-          </button>
+            PDF
+          </Button>
 
-          <button
+          <Button
+            icon={<FileBox />}
             onClick={() => { void exportReportToWord(r as MaintenanceReport); }}
-            className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white font-bold text-xs rounded-lg flex items-center space-x-1 cursor-pointer"
+            className="card-inner bg-blue-700 hover:bg-blue-600 text-white font-bold cursor-pointer"
           >
-            <FileBox className="w-3.5 h-3.5" />
-            <span>Word</span>
-          </button>
+            Word
+          </Button>
 
-          <button
+          <Button
             onClick={onFinalize}
-            className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs rounded-lg shadow-md transition-all active:scale-95 cursor-pointer"
+            className="card-inner bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow-md transition-all active:scale-95 cursor-pointer"
           >
             Finalize Report &rarr;
-          </button>
+          </Button>
         </div>
       </div>
     </div>

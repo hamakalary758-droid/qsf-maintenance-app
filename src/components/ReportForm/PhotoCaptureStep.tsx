@@ -86,7 +86,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
 
   return (
     <div className="space-y-4 animate-fadeIn">
-      <div className="bg-purple-50 border border-purple-200 rounded-xl p-3.5 text-xs text-purple-900 flex items-start justify-between">
+      <div className="bg-purple-50 border border-purple-200 card-shell [--card-gap:14px] p-3.5 text-xs text-purple-900 flex items-start justify-between">
         <div className="flex items-start space-x-2">
           <Camera className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
           <div>
@@ -116,7 +116,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
       {/* Camera / Upload Input Buttons */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {/* Direct Camera Capture */}
-        <label className="flex items-center justify-center space-x-2 bg-purple-600 hover:bg-purple-700 text-white font-bold p-3.5 rounded-xl cursor-pointer shadow-md transition-all active:scale-95 text-xs">
+        <label className="flex items-center justify-center space-x-2 bg-purple-600 hover:bg-purple-700 text-white font-bold p-3.5 rounded-xl card-inner-mobile-only cursor-pointer shadow-md transition-all active:scale-95 text-xs">
           <Camera className="w-5 h-5" />
           <span>Take Photo with Phone Camera</span>
           <input
@@ -129,7 +129,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
         </label>
 
         {/* Gallery File Upload */}
-        <label className="flex items-center justify-center space-x-2 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-0)] font-bold p-3.5 rounded-xl cursor-pointer shadow-md transition-all active:scale-95 text-xs border border-[var(--panel-border)]">
+        <label className="flex items-center justify-center space-x-2 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-0)] font-bold p-3.5 rounded-xl card-inner-mobile-only cursor-pointer shadow-md transition-all active:scale-95 text-xs border border-[var(--panel-border)]">
           <ImageIcon className="w-5 h-5 text-[var(--accent)]" />
           <span>Choose Photos from Gallery</span>
           <input
@@ -144,7 +144,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
 
       {/* Photos Grid Display */}
       {photos.length === 0 ? (
-        <div className="p-8 border-2 border-dashed border-[var(--panel-border)] bg-[var(--panel)] rounded-2xl text-center space-y-2">
+        <div className="p-8 border-2 border-dashed border-[var(--panel-border)] bg-[var(--panel)] card-shell [--card-gap:32px] text-center space-y-2">
           <Camera className="w-8 h-8 text-[var(--text-2)] mx-auto" />
           <p className="text-xs font-semibold text-[var(--text-1)]">No photos attached yet</p>
           <p className="text-[11px] text-[var(--text-2)]">
@@ -154,7 +154,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
           {photos.map((ph, idx) => (
-            <div key={ph.id} className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-xl overflow-hidden shadow-sm flex flex-col justify-between">
+            <div key={ph.id} className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:8px] overflow-hidden shadow-sm flex flex-col justify-between">
               <div className="relative aspect-video bg-slate-900 group">
                 <img
                   src={ph.url}
@@ -163,7 +163,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
                 />
 
                 {/* Annotation Overlay Badge */}
-                <div className="absolute top-2 left-2 bg-slate-950/70 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 rounded-md font-mono border border-slate-700">
+                <div className="absolute top-2 left-2 bg-slate-950/70 backdrop-blur-xs text-white text-[10px] px-2 py-0.5 card-inner font-mono border border-slate-700">
                   Photo #{idx + 1}
                 </div>
 
@@ -171,14 +171,14 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
                 <div className="absolute top-2 right-2 flex items-center space-x-1">
                   <button
                     onClick={() => setEditingPhoto(ph)}
-                    className="p-1.5 bg-sky-600 text-white rounded-lg shadow-md hover:bg-sky-500 transition-colors"
+                    className="p-1.5 bg-sky-600 text-white card-inner shadow-md hover:bg-sky-500 transition-colors"
                     title="Crop & Highlight photo"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => removePhoto(ph.id)}
-                    className="p-1.5 bg-rose-600 text-white rounded-lg shadow-md hover:bg-rose-500 transition-colors"
+                    className="p-1.5 bg-rose-600 text-white card-inner shadow-md hover:bg-rose-500 transition-colors"
                     title="Remove photo"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -197,7 +197,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
                     });
                   }}
                   placeholder="Caption / defect note..."
-                  className="w-full text-xs font-medium text-[var(--text-0)] bg-[var(--bg-1)] border border-[var(--panel-border)] rounded px-2 py-1 focus:bg-[var(--panel-solid)] focus:outline-none"
+                  className="w-full text-xs font-medium text-[var(--text-0)] bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner px-2 py-1 focus:bg-[var(--panel-solid)] focus:outline-none"
                 />
 
                 <div className="flex items-center justify-between text-[10px] text-[var(--text-2)]">

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MaintenanceReport, FiveWhy } from '../../types';
 import { ArrowDown, HelpCircle, Sparkles, AlertTriangle, CheckCircle2, Loader2, Check, X } from 'lucide-react';
+import { Button } from '../Button';
 
 interface FiveWhyStepProps {
   reportData: Partial<MaintenanceReport>;
@@ -234,7 +235,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
   return (
     <div className="space-y-4 animate-fadeIn">
       {/* Header Info & Trigger Button */}
-      <div className="bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 rounded-xl p-3.5 text-xs text-purple-900 dark:text-purple-200 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
+      <div className="bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 card-shell [--card-gap:14px] p-3.5 text-xs text-purple-900 dark:text-purple-200 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
         <div className="flex items-start space-x-2">
           <HelpCircle className="w-4 h-4 text-purple-600 dark:text-purple-400 flex-shrink-0 mt-0.5" />
           <div>
@@ -245,29 +246,19 @@ WHY5: <Systemic, design, quality, or management root cause>`;
           </div>
         </div>
 
-        <button
-          type="button"
+        <Button
+          icon={isGenerating ? <Loader2 className="animate-spin" /> : <Sparkles />}
           onClick={generateAI5Why}
           disabled={isGenerating || isNA}
-          className="flex-shrink-0 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-lg transition-colors flex items-center space-x-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="card-inner flex-shrink-0 bg-purple-600 hover:bg-purple-700 text-white font-bold transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           title={isNA ? '5-Why is marked as Not Applicable' : 'Auto-suggest 5-Why breakdown based on current report data'}
         >
-          {isGenerating ? (
-            <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Analyzing...</span>
-            </>
-          ) : (
-            <>
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>AI 5-Why Helper</span>
-            </>
-          )}
-        </button>
+          {isGenerating ? 'Analyzing...' : 'AI 5-Why Helper'}
+        </Button>
       </div>
 
       {/* Not Applicable Toggle Card */}
-      <div className="bg-[var(--panel)] border border-[var(--panel-border)] rounded-xl p-3 flex items-center justify-between gap-3">
+      <div className="bg-[var(--panel)] border border-[var(--panel-border)] card-shell [--card-gap:12px] p-3 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-2.5">
           <input
             id="fivewhy-na-toggle"
@@ -288,7 +279,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
       </div>
 
       {isNA ? (
-        <div className="p-4 bg-[var(--panel)] border border-dashed border-[var(--panel-border)] rounded-xl text-center space-y-1 py-6">
+        <div className="p-4 bg-[var(--panel)] border border-dashed border-[var(--panel-border)] card-shell [--card-gap:16px] text-center space-y-1 py-6">
           <p className="text-xs font-semibold text-[var(--text-1)]">
             5-Why Root Cause Analysis is marked as <strong className="text-purple-600 dark:text-purple-400">Not Applicable</strong>.
           </p>
@@ -317,7 +308,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
 
           {/* AI Suggested Analysis Review Box */}
           {aiSuggestions && (
-            <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border-2 border-dashed border-purple-300 dark:border-purple-700 rounded-xl space-y-3 animate-fadeIn">
+            <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border-2 border-dashed border-purple-300 dark:border-purple-700 card-shell [--card-gap:16px] space-y-3 animate-fadeIn">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
@@ -348,7 +339,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
                   return (
                     <div
                       key={`suggestion-${step.key}`}
-                      className={`p-2.5 rounded-lg border text-xs flex items-start justify-between gap-3 transition-colors ${
+                      className={`p-2.5 card-inner border text-xs flex items-start justify-between gap-3 transition-colors ${
                         isApplied
                           ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-[var(--text-1)]'
                           : 'bg-[var(--panel-solid)] border-purple-200 dark:border-purple-800/60 text-[var(--text-0)] shadow-xs'
@@ -361,28 +352,18 @@ WHY5: <Systemic, design, quality, or management root cause>`;
                         <p className="text-xs leading-relaxed font-sans">{suggestedText}</p>
                       </div>
 
-                      <button
-                        type="button"
+                      <Button
+                        icon={<Check />}
                         onClick={() => handleAcceptSuggestion(step.key, suggestedText)}
                         disabled={isApplied}
-                        className={`flex items-center space-x-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition-all shrink-0 cursor-pointer ${
+                        className={`card-inner font-bold transition-all shrink-0 cursor-pointer ${
                           isApplied
-                            ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 cursor-default'
+                            ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-300 dark:ring-emerald-700 cursor-default'
                             : 'bg-purple-600 hover:bg-purple-700 text-white shadow-xs hover:shadow'
                         }`}
                       >
-                        {isApplied ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Applied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Accept</span>
-                          </>
-                        )}
-                      </button>
+                        {isApplied ? 'Applied' : 'Accept'}
+                      </Button>
                     </div>
                   );
                 })}
@@ -400,7 +381,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
               return (
                 <React.Fragment key={step.key}>
                   <div
-                    className={`p-3.5 rounded-xl border transition-all ${
+                    className={`p-3.5 card-shell [--card-gap:14px] border transition-all ${
                       isSkipped
                         ? 'opacity-60 bg-[var(--panel)] border-dashed border-[var(--panel-border)]'
                         : hasGarbage
@@ -454,7 +435,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
                       disabled={isSkipped}
                       onChange={(e) => updateWhy(step.key, e.target.value)}
                       placeholder={isSkipped ? 'Marked as not needed / skipped' : `e.g. Why did it happen? ${step.prompt}...`}
-                      className={`w-full p-2.5 text-xs rounded-lg border focus:outline-none focus:ring-2 resize-none disabled:cursor-not-allowed disabled:bg-[var(--bg-2)] disabled:text-[var(--text-2)] ${
+                      className={`w-full p-2.5 text-xs card-inner border focus:outline-none focus:ring-2 resize-none disabled:cursor-not-allowed disabled:bg-[var(--bg-2)] disabled:text-[var(--text-2)] ${
                         hasGarbage
                           ? 'bg-[var(--panel-solid)] border-rose-400 dark:border-rose-700 text-rose-900 dark:text-rose-200 focus:ring-rose-500'
                           : isRootCause

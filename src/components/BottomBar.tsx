@@ -30,21 +30,21 @@ export function BottomBar<T extends string>({
   return (
     <nav
       aria-label={ariaLabel}
-      className="sm:hidden fixed left-[12px] right-[12px] bottom-[calc(14px+env(safe-area-inset-bottom))] h-[58px] rounded-[29px] bg-slate-900 shadow-[0_8px_24px_rgba(15,23,42,0.35)] ring-1 ring-white/10 p-[6px] z-40"
+      className="sm:hidden fixed left-1/2 -translate-x-1/2 bottom-[calc(14px+env(safe-area-inset-bottom))] h-[48px] w-fit rounded-full bg-slate-900 shadow-[0_8px_24px_rgba(15,23,42,0.35)] ring-1 ring-white/10 p-[6px] z-40"
     >
-      <div className="relative grid grid-cols-3 h-[46px] w-full">
-        {/* Sliding active highlight */}
+      <div className="relative flex items-center gap-[17px] h-[36px] w-fit">
+        {/* Sliding active highlight circle */}
         <div
           aria-hidden="true"
-          className={`absolute top-0 start-0 w-1/3 h-[46px] rounded-[23px] ${highlightClassName} shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none pointer-events-none ${
+          className={`absolute top-0 start-0 w-[36px] h-[36px] rounded-full ${highlightClassName} shadow-sm transition-transform duration-300 ease-out motion-reduce:transition-none pointer-events-none ${
             activeIndex === -1 ? 'opacity-0' : 'opacity-100'
           }`}
           style={{
             transform: `translateX(${
               activeIndex >= 0
-                ? (dir === 'rtl' ? -activeIndex : activeIndex) * 100
+                ? (dir === 'rtl' ? -activeIndex : activeIndex) * 53
                 : 0
-            }%)`
+            }px)`
           }}
         />
 
@@ -55,8 +55,9 @@ export function BottomBar<T extends string>({
             <button
               key={tab.id}
               type="button"
+              aria-label={tab.label}
               onClick={() => onSelect(tab.id)}
-              className={`relative z-10 h-[46px] rounded-[23px] flex flex-col items-center justify-center gap-1 transition-colors duration-300 motion-reduce:transition-none cursor-pointer ${
+              className={`relative z-10 w-[36px] h-[36px] shrink-0 rounded-full flex items-center justify-center transition-colors duration-300 motion-reduce:transition-none cursor-pointer ${
                 isActive ? 'text-white' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -74,9 +75,6 @@ export function BottomBar<T extends string>({
                   </span>
                 )}
               </div>
-              <span className="text-[11px] font-semibold leading-none tracking-tight">
-                {tab.label}
-              </span>
             </button>
           );
         })}

@@ -79,7 +79,7 @@ export const FiveWOneHStep: React.FC<FiveWOneHStepProps> = ({ reportData, onChan
 
   return (
     <div className="space-y-4 animate-fadeIn">
-      <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-xs text-indigo-900 flex items-start space-x-2">
+      <div className="bg-indigo-50 border border-indigo-200 rounded-xl card-inner-mobile-only p-3.5 text-xs text-indigo-900 flex items-start space-x-2">
         <HelpCircle className="w-4 h-4 text-indigo-600 flex-shrink-0 mt-0.5" />
         <div>
           <strong className="font-bold">5W + 1H Methodical Analysis</strong>
@@ -95,7 +95,7 @@ export const FiveWOneHStep: React.FC<FiveWOneHStepProps> = ({ reportData, onChan
           return (
             <div
               key={f.key}
-              className={`bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-xl p-3 shadow-sm border-l-4 ${f.color} flex flex-col justify-between`}
+              className={`bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] p-3 shadow-sm border-l-4 ${f.color} flex flex-col justify-between`}
             >
               <div>
                 <div className="flex items-center space-x-1.5 mb-1">
@@ -111,7 +111,7 @@ export const FiveWOneHStep: React.FC<FiveWOneHStepProps> = ({ reportData, onChan
                   value={fiveWOneH[f.key]}
                   onChange={(e) => updateField(f.key, e.target.value)}
                   placeholder={f.placeholder}
-                  className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded-lg p-2 text-xs text-[var(--text-0)] focus:outline-none focus:bg-[var(--panel-solid)] focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent resize-none"
+                  className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-2 text-xs text-[var(--text-0)] focus:outline-none focus:bg-[var(--panel-solid)] focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent resize-none"
                 />
               </div>
             </div>

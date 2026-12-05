@@ -18,6 +18,7 @@ import { useTheme } from './hooks/useTheme';
 import { showToast } from './utils/toastBus';
 import { reportsBus } from './utils/reportsBus';
 import { Navbar } from './components/Navbar';
+import { Button } from './components/Button';
 import { Home } from './components/Home';
 import { BottomBar } from './components/BottomBar';
 import { PhaseTracker } from './components/PhaseTracker';
@@ -31,12 +32,14 @@ import { PhotoCaptureStep } from './components/ReportForm/PhotoCaptureStep';
 import { ReviewScreen } from './components/ReviewScreen';
 import { Dashboard } from './components/Dashboard';
 import { EquipmentTemplate } from './constants/equipmentTemplates';
-import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package } from 'lucide-react';
+import { useLanguage } from './contexts/LanguageContext';
+import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package, Plus, History, BarChart3 } from 'lucide-react';
 
 type QskRibbonTab = 'home' | 'templatechecker' | 'materialchecker';
 
 export default function App() {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<AppTab>('new-report');
   const [activeView, setActiveView] = useState<'home' | 'qsf' | 'qsk' | 'diesel'>('home');
   const isHomeView = activeView === 'home';
@@ -608,10 +611,48 @@ export default function App() {
       )}
 
       {/* Main Content Area — QSF (normal tabbed content) */}
-      <main
-        className="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6"
+      <div
+        className="flex-1 w-full flex"
         style={{ display: activeView === 'qsf' ? undefined : 'none' }}
       >
+        {activeTab === 'dashboard' && (
+          <aside
+            aria-label="Dashboard navigation"
+            className="hidden sm:flex flex-col items-center w-[56px] shrink-0 py-4 gap-2 bg-[var(--panel-solid)] border-e border-[var(--panel-border)]"
+          >
+            {[
+              { id: 'new-report' as const, label: t('nav.newFieldReport'), icon: Plus },
+              { id: 'history' as const, label: t('history.title'), icon: History },
+              { id: 'dashboard' as const, label: t('nav.dashboard'), icon: BarChart3 }
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={item.label}
+                  title={item.label}
+                  onClick={() => setActiveTab(item.id)}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-[var(--accent)] text-white shadow-sm'
+                      : 'text-[var(--text-2)] hover:bg-[var(--bg-2)] hover:text-[var(--text-0)]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                </button>
+              );
+            })}
+          </aside>
+        )}
+        <main
+          className={
+            activeTab === 'dashboard'
+              ? 'flex-1 min-w-0 max-w-5xl w-full mx-auto p-[16px] space-y-6'
+              : 'flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6'
+          }
+        >
         
         {/* Error Banner */}
         {errorMsg && (
@@ -655,7 +696,7 @@ export default function App() {
           <div className="space-y-4 pb-16 sm:pb-0">
             
             {/* Form Wizard Step Bar */}
-            <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-3 shadow-sm">
+            <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] p-3 shadow-sm">
               <div className="flex items-center justify-between mb-3 px-1">
                 <div className="flex items-center space-x-2">
                   <span className="font-extrabold text-xs text-[var(--accent)] uppercase tracking-wider">
@@ -663,19 +704,18 @@ export default function App() {
                   </span>
                   <span className="text-xs text-[var(--text-2)]">({currentStepIndex + 1} of {formStepTitles.length})</span>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  icon={<Trash2 />}
                   onClick={handleDiscardDraft}
-                  className="flex items-center space-x-1 text-xs font-semibold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                  className="card-inner font-semibold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
                   title="Discard this draft and start fresh"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Discard</span>
-                </button>
+                  Discard
+                </Button>
               </div>
 
               {/* Progress Steps Pills */}
-              <div className="grid grid-cols-6 gap-1 bg-[var(--bg-2)] p-1 rounded-xl">
+              <div className="grid grid-cols-6 gap-1 bg-[var(--bg-2)] p-1 card-inner">
                 {formStepTitles.map((title, idx) => {
                   const isActive = currentStepIndex === idx;
                   const isDone = currentStepIndex > idx;
@@ -700,7 +740,7 @@ export default function App() {
             </div>
 
             {/* Active Step Form Component */}
-            <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4 sm:p-6 shadow-sm">
+            <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] sm:[--card-gap:24px] p-4 sm:p-6 shadow-sm">
               {currentStepIndex === 0 && (
                 <BasicInfoStep reportData={reportData} onChange={handleUpdateReportData} />
               )}
@@ -727,46 +767,37 @@ export default function App() {
             </div>
 
             {/* Wizard Navigation Footer Buttons */}
-            <div className="flex items-center justify-between bg-[var(--panel-solid)] border-y border-[var(--panel-border)] sm:border sm:rounded-2xl shadow-sm fixed bottom-[calc(14px+58px+10px+env(safe-area-inset-bottom))] left-0 right-0 z-40 p-3.5 sm:static sm:bottom-auto sm:z-auto">
-              <button
+            <div className="flex items-center justify-between gap-2 bg-[var(--panel-solid)] border-y border-[var(--panel-border)] sm:border max-sm:rounded-none card-shell [--card-gap:14px] shadow-sm fixed bottom-[calc(14px+48px+10px+env(safe-area-inset-bottom))] left-0 right-0 z-40 p-3.5 sm:static sm:bottom-auto sm:z-auto">
+              <Button
+                icon={<ChevronLeft className="rtl:rotate-180" />}
                 onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
                 disabled={currentStepIndex === 0}
-                className="py-2 px-4 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-bold text-xs rounded-xl disabled:opacity-40 transition-colors flex items-center space-x-1"
+                className="card-inner bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-bold disabled:opacity-40 transition-colors"
               >
-                <ChevronLeft className="w-4 h-4" />
-                <span>Previous Step</span>
-              </button>
+                Previous Step
+              </Button>
 
               <div className="text-[11px] text-[var(--text-2)] font-medium hidden sm:block">
                 Auto-Saved to Local Storage Cache
               </div>
 
               {currentStepIndex < formStepTitles.length - 1 ? (
-                <button
+                <Button
+                  icon={<ChevronRight className="rtl:rotate-180" />}
                   onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
-                  className="py-2 px-5 bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center space-x-1"
+                  className="card-inner bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold shadow-md transition-all active:scale-95"
                 >
-                  <span>Next Step</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                  Next Step
+                </Button>
               ) : (
-                <button
+                <Button
+                  icon={isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
                   onClick={handleFinalizeReport}
                   disabled={isSaving}
-                  className="py-2 px-5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center space-x-1.5"
+                  className="card-inner bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold shadow-md transition-all active:scale-95"
                 >
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Saving to Supabase...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Finalize & Save</span>
-                    </>
-                  )}
-                </button>
+                  {isSaving ? 'Saving to Supabase...' : 'Finalize & Save'}
+                </Button>
               )}
             </div>
           </div>
@@ -796,7 +827,8 @@ export default function App() {
         {activeTab === 'phase-checklist' && (
           <PhaseTracker onSelectTab={(tab) => setActiveTab(tab)} />
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Main Content Area — QSK Master Data Explorer (embedded, unmodified app, kept mounted so its session persists across toggles) */}
       <main
@@ -868,21 +900,19 @@ export default function App() {
             </div>
 
             <div className="flex items-center justify-end space-x-2 pt-3 border-t border-[var(--panel-border)]">
-              <button
-                type="button"
+              <Button
                 onClick={() => setShowDiscardModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-[var(--text-1)] hover:bg-[var(--bg-2)] rounded-xl transition-colors cursor-pointer"
+                className="font-semibold text-[var(--text-1)] hover:bg-[var(--bg-2)] rounded-xl transition-colors cursor-pointer"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                icon={<Trash2 />}
                 onClick={handleConfirmDiscard}
-                className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl shadow-sm hover:shadow transition-all flex items-center space-x-1.5 cursor-pointer"
+                className="font-bold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 rounded-xl shadow-sm hover:shadow transition-all cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Yes, Discard Draft</span>
-              </button>
+                Yes, Discard Draft
+              </Button>
             </div>
           </div>
         </div>

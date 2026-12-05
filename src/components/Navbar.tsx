@@ -5,6 +5,8 @@ import { subscribeToSyncStatus, processSyncQueue, SyncStatusInfo } from '../offl
 import { useLanguage } from '../contexts/LanguageContext';
 import { ConflictResolver } from './ConflictResolver';
 import { BottomBar } from './BottomBar';
+import { Button } from './Button';
+import { SideMenuItem } from './SideMenuItem';
 
 interface NavbarProps {
   activeTab: AppTab;
@@ -317,6 +319,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      if ((event.target as Element)?.closest?.('[data-side-menu="true"]')) return;
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsSettingsOpen(false);
       }
@@ -584,7 +587,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {isSettingsOpen && (
-              <div className="absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 w-72 sm:w-80 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-xl shadow-xl p-3 z-50 text-[var(--text-0)] animate-in fade-in-50 zoom-in-95 duration-100 space-y-2">
+              <div
+                data-settings-dropdown="true"
+                className="absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 w-72 sm:w-80 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-xl shadow-xl p-3 z-50 text-[var(--text-0)] animate-in fade-in-50 zoom-in-95 duration-100 space-y-2"
+              >
                 {/* 1. Appearance Accordion */}
                 <div className="border border-[var(--panel-border)] rounded-lg overflow-hidden bg-[var(--panel)]">
                   <button
@@ -706,28 +712,18 @@ export const Navbar: React.FC<NavbarProps> = ({
                         </div>
                       </div>
 
-                      {/* Language Switcher */}
-                      <div className="flex items-center justify-between px-1 py-1 pt-1.5 border-t border-[var(--panel-border)]/60">
-                        <span className="text-xs font-semibold text-[var(--text-0)]">
-                          {t('nav.language')}
-                        </span>
-                        <div className="flex items-center space-x-1 rtl:space-x-reverse bg-[var(--bg-2)] p-0.5 rounded-lg border border-[var(--panel-border)]">
-                          {(['en', 'ar', 'ckb'] as const).map((lang) => (
-                            <button
-                              key={lang}
-                              type="button"
-                              onClick={() => handleLanguageChange(lang)}
-                              className={`px-2 py-0.5 text-[11px] font-semibold rounded-md transition-all ${
-                                locale === lang
-                                  ? 'bg-[var(--accent)] text-white shadow-xs'
-                                  : 'text-[var(--text-1)] hover:text-[var(--text-0)]'
-                              }`}
-                            >
-                              {lang.toUpperCase()}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+                      {/* Language Side Menu Item */}
+                      <SideMenuItem
+                        label={t('nav.language')}
+                        currentValueLabel={locale.toUpperCase()}
+                        menuAriaLabel={t('nav.language')}
+                        options={(['en', 'ar', 'ckb'] as const).map((lang) => ({
+                          id: lang,
+                          label: lang.toUpperCase(),
+                          active: locale === lang,
+                          onSelect: () => handleLanguageChange(lang)
+                        }))}
+                      />
                     </div>
                   )}
                 </div>
@@ -991,7 +987,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Main Tab Navigation Bar (Desktop >= 640px) */}
       {!isQskView && !isDieselView && !isHomeView && (
         <div className="hidden sm:block bg-slate-950/80 backdrop-blur-md border-t border-slate-800/80 px-4">
-          <div className="max-w-7xl mx-auto flex items-center space-x-1 overflow-x-auto py-1 scrollbar-none">
+          <div className="max-w-7xl mx-auto flex items-center gap-[8px] overflow-x-auto py-1 scrollbar-none">
             {[
               { id: 'new-report' as const, label: t('nav.newFieldReport'), icon: Plus },
               { id: 'history' as const, label: `${t('history.title')} (${reportCount})`, icon: History },
@@ -1003,7 +999,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   key={tab.id}
                   onClick={() => onSelectTab(tab.id)}
-                  className={`flex items-center space-x-1.5 px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap transition-all ${
+                  className={`flex items-center gap-1.5 h-[32px] px-[12px] text-xs font-semibold rounded-full whitespace-nowrap transition-all ${
                     isActive
                       ? 'bg-[var(--accent)] text-white shadow-sm'
                       : 'text-[var(--text-2)] hover:bg-[var(--bg-2)] hover:text-[var(--text-0)]'
@@ -1077,17 +1073,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <p className="text-[11px] text-amber-700 dark:text-amber-300">
                     Changes were made remotely while this device was offline. You can compare changes and choose which version to keep.
                   </p>
-                  <button
-                    type="button"
+                  <Button
+                    icon={<ArrowRight className="rtl:rotate-180" />}
                     onClick={() => {
                       setIsSyncModalOpen(false);
                       setIsConflictModalOpen(true);
                     }}
-                    className="w-full py-2 px-3 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center justify-center space-x-1.5 shadow-sm cursor-pointer"
+                    className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold transition-colors shadow-sm cursor-pointer"
                   >
-                    <span>Open Conflict Resolver</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                    Open Conflict Resolver
+                  </Button>
                 </div>
               )}
 
@@ -1121,20 +1116,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             <div className="flex items-center justify-end space-x-2">
-              <button
+              <Button
                 onClick={() => setIsSyncModalOpen(false)}
-                className="px-3.5 py-2 text-xs font-semibold text-[var(--text-1)] hover:bg-[var(--bg-2)] rounded-xl transition-colors"
+                className="font-semibold text-[var(--text-1)] hover:bg-[var(--bg-2)] rounded-xl transition-colors"
               >
                 Close
-              </button>
-              <button
+              </Button>
+              <Button
+                icon={<RefreshCw className={syncInfo.state === 'syncing' ? 'animate-spin' : ''} />}
                 onClick={handleManualRetry}
                 disabled={syncInfo.state === 'syncing'}
-                className="px-4 py-2 bg-[var(--accent-2)] hover:bg-[var(--accent)] disabled:opacity-50 text-white font-bold text-xs rounded-xl shadow-md flex items-center space-x-1.5 transition-transform active:scale-95"
+                className="bg-[var(--accent-2)] hover:bg-[var(--accent)] disabled:opacity-50 text-white font-bold rounded-xl shadow-md transition-transform active:scale-95"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${syncInfo.state === 'syncing' ? 'animate-spin' : ''}`} />
-                <span>{t('nav.retrySyncNow')}</span>
-              </button>
+                {t('nav.retrySyncNow')}
+              </Button>
             </div>
           </div>
         </div>

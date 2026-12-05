@@ -5,7 +5,7 @@ export const SetupGuide: React.FC = () => {
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
       {/* Banner */}
-      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] rounded-xl p-5 border border-[var(--panel-border)] shadow-md">
+      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">
         <div className="flex items-center space-x-2 text-[var(--accent)] text-xs font-semibold uppercase tracking-wider mb-1">
           <Shield className="w-4 h-4" />
           <span>Phase 2 — Supabase Free-Tier & Plant Reliability Architecture</span>
@@ -18,9 +18,9 @@ export const SetupGuide: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Guardrail 1: Spending Cap & Zero Cost */}
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4 shadow-sm space-y-3">
+        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4 shadow-sm space-y-3">
           <div className="flex items-center space-x-2 text-emerald-600 font-bold text-sm">
-            <div className="p-2 bg-emerald-50 rounded-lg border border-emerald-200">
+            <div className="p-2 bg-emerald-50 card-inner border border-emerald-200">
               <DollarSign className="w-5 h-5" />
             </div>
             <h3>Step 8: Hard Spending Cap & Free Tier</h3>
@@ -31,7 +31,7 @@ export const SetupGuide: React.FC = () => {
           </p>
 
           <ul className="space-y-2 text-xs">
-            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
               <div>
                 <strong className="text-[var(--text-0)]">500 MB Free PostgreSQL Database</strong>
@@ -39,7 +39,7 @@ export const SetupGuide: React.FC = () => {
               </div>
             </li>
 
-            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
               <div>
                 <strong className="text-[var(--text-0)]">Unlimited API Requests & Operations</strong>
@@ -47,7 +47,7 @@ export const SetupGuide: React.FC = () => {
               </div>
             </li>
 
-            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0 mt-0.5" />
               <div>
                 <strong className="text-[var(--text-0)]">No Credit Card Required ($0 Risk)</strong>
@@ -58,9 +58,9 @@ export const SetupGuide: React.FC = () => {
         </div>
 
         {/* Guardrail 2: Plant Offline Reliability */}
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4 shadow-sm space-y-3">
+        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4 shadow-sm space-y-3">
           <div className="flex items-center space-x-2 text-sky-600 font-bold text-sm">
-            <div className="p-2 bg-sky-50 rounded-lg border border-sky-200">
+            <div className="p-2 bg-sky-50 card-inner border border-sky-200">
               <Smartphone className="w-5 h-5" />
             </div>
             <h3>Plant Floor Offline Reliability</h3>
@@ -71,7 +71,7 @@ export const SetupGuide: React.FC = () => {
           </p>
 
           <ul className="space-y-2 text-xs">
-            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <Zap className="w-4 h-4 text-sky-500 flex-shrink-0 mt-0.5" />
               <div>
                 <strong className="text-[var(--text-0)]">Local Draft Cache</strong>
@@ -79,7 +79,7 @@ export const SetupGuide: React.FC = () => {
               </div>
             </li>
 
-            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <Database className="w-4 h-4 text-sky-500 flex-shrink-0 mt-0.5" />
               <div>
                 <strong className="text-[var(--text-0)]">Graceful Local Fallback</strong>
@@ -87,7 +87,7 @@ export const SetupGuide: React.FC = () => {
               </div>
             </li>
 
-            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] rounded-lg border border-[var(--panel-border)]">
+            <li className="flex items-start space-x-2 p-2 bg-[var(--bg-1)] card-inner border border-[var(--panel-border)]">
               <Lock className="w-4 h-4 text-sky-500 flex-shrink-0 mt-0.5" />
               <div>
                 <strong className="text-[var(--text-0)]">Direct Plant Floor Access</strong>
@@ -99,9 +99,9 @@ export const SetupGuide: React.FC = () => {
       </div>
 
       {/* Guardrail 3: Local-Only Photo Storage & Deletion Warning */}
-      <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 shadow-sm space-y-3">
+      <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 card-shell [--card-gap:16px] p-4 shadow-sm space-y-3">
         <div className="flex items-center space-x-2 text-amber-800 dark:text-amber-300 font-bold text-sm">
-          <div className="p-2 bg-amber-100 dark:bg-amber-900/50 rounded-lg border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300">
+          <div className="p-2 bg-amber-100 dark:bg-amber-900/50 card-inner border border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300">
             <Shield className="w-5 h-5" />
           </div>
           <h3>Local-Only Photo Storage & Device Data Notice</h3>
@@ -112,7 +112,7 @@ export const SetupGuide: React.FC = () => {
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div className="p-3 bg-[var(--panel-solid)] rounded-xl border border-amber-200 dark:border-amber-800/40 space-y-1">
+          <div className="p-3 bg-[var(--panel-solid)] card-inner border border-amber-200 dark:border-amber-800/40 space-y-1">
             <strong className="text-[var(--text-0)] flex items-center space-x-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               <span>Session & Export Inclusion</span>
@@ -122,7 +122,7 @@ export const SetupGuide: React.FC = () => {
             </p>
           </div>
 
-          <div className="p-3 bg-[var(--panel-solid)] rounded-xl border border-rose-200 dark:border-rose-800/40 space-y-1">
+          <div className="p-3 bg-[var(--panel-solid)] card-inner border border-rose-200 dark:border-rose-800/40 space-y-1">
             <strong className="text-rose-700 dark:text-rose-400 flex items-center space-x-1.5">
               <Lock className="w-4 h-4 text-rose-500" />
               <span>Permanent Deletion Warning</span>

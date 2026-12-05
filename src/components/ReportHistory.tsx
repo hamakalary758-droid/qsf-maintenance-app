@@ -4,6 +4,7 @@ import { FAILURE_TYPES } from '../constants/failureTypes';
 import { EQUIPMENT_TEMPLATES, EquipmentTemplate } from '../constants/equipmentTemplates';
 import { Search, Filter, Calendar, MapPin, Wrench, FileSpreadsheet, FileText, FileBox, Archive, Eye, Plus, RotateCcw, AlertTriangle, Copy, Download, ArchiveRestore, X, CheckCircle2 } from 'lucide-react';
 import { exportReportToExcel, exportReportToPDF, exportReportToWord, exportBatchToExcel, exportBatchToWord, exportReportsToCSV } from '../utils/exports';
+import { Button } from './Button';
 
 interface ReportHistoryProps {
   reports: MaintenanceReport[];
@@ -132,31 +133,29 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             </div>
 
             <div className="flex items-center justify-end space-x-2 pt-2 border-t border-[var(--panel-border)]">
-              <button
-                type="button"
+              <Button
                 onClick={() => {
                   setReportToArchive(null);
                   setArchiveReason('');
                 }}
-                className="px-3.5 py-2 text-xs font-semibold text-[var(--text-1)] hover:bg-[var(--bg-2)] rounded-lg transition-colors cursor-pointer"
+                className="font-semibold text-[var(--text-1)] hover:bg-[var(--bg-2)] transition-colors cursor-pointer"
               >
                 Cancel
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                icon={<Archive />}
                 onClick={confirmArchive}
-                className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-lg transition-colors flex items-center space-x-1.5 shadow-sm cursor-pointer"
+                className="bg-amber-600 hover:bg-amber-500 text-white font-bold transition-colors shadow-sm cursor-pointer"
               >
-                <Archive className="w-4 h-4" />
-                <span>Archive Report</span>
-              </button>
+                Archive Report
+              </Button>
             </div>
           </div>
         </div>
       )}
 
       {/* Top Bar */}
-      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] rounded-xl p-5 border border-[var(--panel-border)] shadow-md">
+      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div>
             <span className="text-[10px] text-[var(--accent)] font-bold uppercase tracking-wider">Step 18: Historical Archive</span>
@@ -171,7 +170,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             <button
               onClick={() => exportReportsToCSV(filteredReports)}
               disabled={filteredReports.length === 0}
-              className="p-2 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] disabled:opacity-50 text-[var(--text-1)] hover:text-[var(--text-0)] border border-[var(--panel-border)] rounded-lg transition-colors cursor-pointer flex items-center space-x-1.5 text-xs font-semibold"
+              className="p-2 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] disabled:opacity-50 text-[var(--text-1)] hover:text-[var(--text-0)] border border-[var(--panel-border)] card-inner transition-colors cursor-pointer flex items-center space-x-1.5 text-xs font-semibold"
               title={`Export ${filteredReports.length} filtered report(s) to CSV`}
             >
               <Download className="w-4 h-4 text-[var(--accent)]" />
@@ -196,7 +195,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                   }
                   e.target.value = '';
                 }}
-                className="bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] border border-[var(--panel-border)] rounded-lg px-2.5 py-2 text-xs text-[var(--text-1)] focus:outline-none focus:border-[var(--accent)] font-medium cursor-pointer"
+                className="bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] border border-[var(--panel-border)] card-inner px-2.5 py-2 text-xs text-[var(--text-1)] focus:outline-none focus:border-[var(--accent)] font-medium cursor-pointer"
                 title="Start a new report from a template or blank draft"
               >
                 <option value="" disabled hidden>Quick Start...</option>
@@ -209,13 +208,13 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
               </select>
             </div>
 
-            <button
+            <Button
+              icon={<Plus />}
               onClick={onNewReport}
-              className="px-4 py-2 bg-[var(--accent)] hover:bg-[var(--accent-2)] text-white font-bold text-xs rounded-lg shadow-md transition-transform active:scale-95 flex items-center space-x-1.5 shrink-0 cursor-pointer"
+              className="card-inner bg-[var(--accent)] hover:bg-[var(--accent-2)] text-white font-bold shadow-md transition-transform active:scale-95 shrink-0 cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              <span>New Report</span>
-            </button>
+              New Report
+            </Button>
           </div>
         </div>
 
@@ -266,7 +265,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search equipment, tag, technician, location, notes, or report #..."
-              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] rounded-lg pl-9 pr-3 py-2 text-xs text-[var(--text-0)] placeholder-[var(--text-2)] focus:outline-none focus:border-[var(--accent)]"
+              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner pl-9 pr-3 py-2 text-xs text-[var(--text-0)] placeholder-[var(--text-2)] focus:outline-none focus:border-[var(--accent)]"
             />
           </div>
 
@@ -274,7 +273,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             <select
               value={selectedFailureType}
               onChange={(e) => setSelectedFailureType(e.target.value)}
-              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] rounded-lg px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
+              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
             >
               <option value="ALL">All Failure Classifications</option>
               {FAILURE_TYPES.map((type) => (
@@ -290,7 +289,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] rounded-lg px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
+              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
               title="From date (inclusive)"
               placeholder="From Date"
             />
@@ -301,7 +300,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] rounded-lg px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
+              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
               title="To date (inclusive)"
               placeholder="To Date"
             />
@@ -311,9 +310,9 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
 
       {/* Batch Export by Shutdown Section */}
       {distinctShutdowns.length > 0 && (
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-[var(--accent-dim)] text-[var(--accent)] rounded-xl border border-[var(--accent)]/30">
+            <div className="p-2 bg-[var(--accent-dim)] text-[var(--accent)] card-inner border border-[var(--accent)]/30">
               <FileBox className="w-4 h-4 shrink-0" />
             </div>
             <div>
@@ -330,7 +329,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             <select
               value={activeShutdown}
               onChange={(e) => setSelectedShutdown(e.target.value)}
-              className="bg-[var(--bg-2)] border border-[var(--panel-border)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-0)] font-medium focus:outline-none focus:border-[var(--accent)] max-w-[200px] truncate"
+              className="bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-1.5 text-xs text-[var(--text-0)] font-medium focus:outline-none focus:border-[var(--accent)] max-w-[200px] truncate"
             >
               {distinctShutdowns.map((name) => (
                 <option key={name} value={name}>
@@ -339,7 +338,8 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
               ))}
             </select>
 
-            <button
+            <Button
+              icon={<FileSpreadsheet />}
               onClick={async () => {
                 if (!activeShutdown || shutdownReports.length === 0) return;
                 setIsBatchExporting(true);
@@ -350,14 +350,14 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                 }
               }}
               disabled={isBatchExporting || shutdownReports.length === 0}
-              className="py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
+              className="card-inner bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold shadow-sm transition-colors cursor-pointer"
               title="Export all reports for this shutdown to a single multi-sheet Excel file"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Export Batch (Excel)</span>
-            </button>
+              Export Batch (Excel)
+            </Button>
 
-            <button
+            <Button
+              icon={<FileBox />}
               onClick={async () => {
                 if (!activeShutdown || shutdownReports.length === 0) return;
                 setIsBatchExporting(true);
@@ -368,47 +368,46 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                 }
               }}
               disabled={isBatchExporting || shutdownReports.length === 0}
-              className="py-1.5 px-3 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold text-xs rounded-lg flex items-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
+              className="card-inner bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-bold shadow-sm transition-colors cursor-pointer"
               title="Export all reports for this shutdown to a single concatenated Word document"
             >
-              <FileBox className="w-3.5 h-3.5" />
-              <span>Export Batch (Word)</span>
-            </button>
+              Export Batch (Word)
+            </Button>
           </div>
         </div>
       )}
 
       {/* Reports List */}
       {isLoading ? (
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-10 text-center space-y-3">
+        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:40px] p-10 text-center space-y-3">
           <div className="w-8 h-8 border-4 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-xs text-[var(--text-2)] font-medium">Loading reports from database...</p>
         </div>
       ) : filteredReports.length === 0 ? (
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-10 text-center space-y-3">
+        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:40px] p-10 text-center space-y-3">
           <Wrench className="w-10 h-10 text-[var(--text-2)] mx-auto" />
           <h3 className="text-sm font-bold text-[var(--text-0)]">No Matching Reports Found</h3>
           <p className="text-xs text-[var(--text-2)] max-w-sm mx-auto">
             No reports match your current search criteria. Clear filters or create a new shutdown maintenance report.
           </p>
-          <button
+          <Button
             onClick={() => {
               setSearchTerm('');
               setSelectedFailureType('ALL');
               setDateFrom('');
               setDateTo('');
             }}
-            className="px-3 py-1.5 bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-semibold text-xs rounded-lg"
+            className="bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-semibold cursor-pointer"
           >
             Clear Search Filter
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4">
           {filteredReports.map((r) => (
             <div
               key={r.id}
-              className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl p-4 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
+              className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
             >
               {/* Left Column: Report Meta */}
               <div className="space-y-1.5 flex-1">
@@ -440,7 +439,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                 </h3>
 
                 {r.isArchived && r.archiveReason && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 rounded border border-amber-200 dark:border-amber-800 font-medium">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-1 card-inner border border-amber-200 dark:border-amber-800 font-medium">
                     <strong>Archive Reason:</strong> {r.archiveReason}
                   </p>
                 )}
@@ -458,7 +457,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                 </div>
 
                 {r.fiveWhy?.why5 && (
-                  <p className="text-[11px] text-rose-700 bg-rose-50/60 p-1.5 rounded border border-rose-100 font-medium">
+                  <p className="text-[11px] text-rose-700 bg-rose-50/60 p-1.5 card-inner border border-rose-100 font-medium">
                     <strong className="text-rose-800">Root Cause:</strong> {r.fiveWhy.why5}
                   </p>
                 )}
@@ -467,17 +466,17 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
               {/* Right Column: Actions & Exports */}
               <div className="flex sm:flex-col items-end justify-between sm:justify-center w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-[var(--panel-border)] gap-2">
                 <div className="flex items-center space-x-1.5">
-                  <button
+                  <Button
+                    icon={<Eye />}
                     onClick={() => onSelectReport(r)}
-                    className="py-1.5 px-3 bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold text-xs rounded-lg flex items-center space-x-1 shadow-sm transition-colors cursor-pointer"
+                    className="card-inner bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold shadow-sm transition-colors cursor-pointer"
                   >
-                    <Eye className="w-3.5 h-3.5" />
-                    <span>View / Edit</span>
-                  </button>
+                    View / Edit
+                  </Button>
 
                   <button
                     onClick={() => onDuplicateReport(r)}
-                    className="p-1.5 text-[var(--text-2)] hover:text-[var(--accent)] hover:bg-[var(--accent-dim)] rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-[var(--text-2)] hover:text-[var(--accent)] hover:bg-[var(--accent-dim)] card-inner transition-colors cursor-pointer"
                     title="Duplicate report (prefills equipment, location, and shutdown into new draft)"
                   >
                     <Copy className="w-4 h-4" />
@@ -485,19 +484,19 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
 
                   {r.isArchived ? (
                     onUnarchiveReport && (
-                      <button
+                      <Button
+                        icon={<ArchiveRestore />}
                         onClick={() => onUnarchiveReport(r.id)}
-                        className="py-1.5 px-2.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-colors flex items-center space-x-1 shadow-xs cursor-pointer"
+                        className="card-inner bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-colors shadow-xs cursor-pointer"
                         title="Restore / Unarchive report"
                       >
-                        <ArchiveRestore className="w-3.5 h-3.5" />
-                        <span>Restore</span>
-                      </button>
+                        Restore
+                      </Button>
                     )
                   ) : (
                     <button
                       onClick={() => setReportToArchive(r)}
-                      className="p-1.5 text-[var(--text-2)] hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-lg transition-colors cursor-pointer"
+                      className="p-1.5 text-[var(--text-2)] hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 card-inner transition-colors cursor-pointer"
                       title="Archive report (soft-delete)"
                     >
                       <Archive className="w-4 h-4" />
@@ -509,7 +508,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                 <div className="flex items-center space-x-1 pt-1">
                   <button
                     onClick={() => { void exportReportToExcel(r); }}
-                    className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded border border-emerald-200 transition-colors cursor-pointer"
+                    className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold card-inner border border-emerald-200 transition-colors cursor-pointer"
                     title="Export to Excel spreadsheet"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -517,7 +516,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
 
                   <button
                     onClick={() => exportReportToWord(r)}
-                    className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold rounded border border-blue-200 transition-colors cursor-pointer"
+                    className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold card-inner border border-blue-200 transition-colors cursor-pointer"
                     title="Export to Word document"
                   >
                     <FileBox className="w-3.5 h-3.5" />
@@ -525,7 +524,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
 
                   <button
                     onClick={() => onSelectReport(r)}
-                    className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold rounded border border-rose-200 transition-colors flex items-center space-x-0.5 cursor-pointer"
+                    className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold card-inner border border-rose-200 transition-colors flex items-center space-x-0.5 cursor-pointer"
                     title="Open PDF Review & Export"
                   >
                     <FileText className="w-3.5 h-3.5" />

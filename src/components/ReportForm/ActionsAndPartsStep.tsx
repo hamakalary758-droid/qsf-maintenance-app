@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MaintenanceReport, CorrectiveAction, SparePart } from '../../types';
 import { Plus, Trash2, CheckCircle2, Package, Wrench, DollarSign } from 'lucide-react';
+import { Button } from '../Button';
 
 interface ActionsAndPartsStepProps {
   reportData: Partial<MaintenanceReport>;
@@ -61,7 +62,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
     <div className="space-y-6 animate-fadeIn">
       {/* 1. Corrective Actions Section */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+        <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 card-shell [--card-gap:12px] p-3">
           <div className="flex items-center space-x-2">
             <Wrench className="w-4 h-4 text-emerald-600" />
             <div>
@@ -69,23 +70,23 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
               <p className="text-[10px] text-emerald-700">Immediate and follow-up maintenance repairs</p>
             </div>
           </div>
-          <button
+          <Button
+            icon={<Plus />}
             onClick={addAction}
-            className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg flex items-center space-x-1 shadow-sm transition-colors"
+            className="card-inner bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm transition-colors shrink-0 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Action</span>
-          </button>
+            Add Action
+          </Button>
         </div>
 
         {actions.length === 0 ? (
-          <div className="p-4 bg-[var(--panel)] border border-dashed border-[var(--panel-border)] rounded-xl text-center text-xs text-[var(--text-2)]">
+          <div className="p-4 bg-[var(--panel)] border border-dashed border-[var(--panel-border)] card-shell [--card-gap:16px] text-center text-xs text-[var(--text-2)]">
             No corrective actions added yet. Click &quot;Add Action&quot; to log repair steps.
           </div>
         ) : (
           <div className="space-y-2.5">
             {actions.map((ca, idx) => (
-              <div key={ca.id} className="p-3 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-xl space-y-2 shadow-xs">
+              <div key={ca.id} className="p-3 bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] space-y-2 shadow-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-[var(--text-2)] uppercase">Action #{idx + 1}</span>
                   <button
@@ -102,7 +103,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                   value={ca.action}
                   onChange={(e) => updateAction(ca.id, { action: e.target.value })}
                   placeholder="e.g. Replace worn slurry impeller with chrome alloy replacement"
-                  className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded-lg p-2 text-xs text-[var(--text-0)] focus:outline-none focus:bg-[var(--panel-solid)] focus:ring-2 focus:ring-[var(--accent)]"
+                  className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-2 text-xs text-[var(--text-0)] focus:outline-none focus:bg-[var(--panel-solid)] focus:ring-2 focus:ring-[var(--accent)]"
                 />
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -112,7 +113,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                       type="text"
                       value={ca.assignee}
                       onChange={(e) => updateAction(ca.id, { assignee: e.target.value })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded p-1.5 text-xs text-[var(--text-0)]"
+                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)]"
                     />
                   </div>
 
@@ -121,7 +122,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                     <select
                       value={ca.priority}
                       onChange={(e) => updateAction(ca.id, { priority: e.target.value as any })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded p-1.5 text-xs text-[var(--text-0)] font-medium"
+                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)] font-medium"
                     >
                       <option value="Low">Low</option>
                       <option value="Medium">Medium</option>
@@ -135,7 +136,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                     <select
                       value={ca.status}
                       onChange={(e) => updateAction(ca.id, { status: e.target.value as any })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded p-1.5 text-xs text-[var(--text-0)] font-medium"
+                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)] font-medium"
                     >
                       <option value="Pending">Pending</option>
                       <option value="In Progress">In Progress</option>
@@ -149,7 +150,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                       type="date"
                       value={ca.targetDate}
                       onChange={(e) => updateAction(ca.id, { targetDate: e.target.value })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded p-1.5 text-xs text-[var(--text-0)]"
+                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)]"
                     />
                   </div>
                 </div>
@@ -161,7 +162,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
 
       {/* 2. Spare Parts Section */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between bg-sky-50 border border-sky-200 rounded-xl p-3">
+        <div className="flex items-center justify-between bg-sky-50 border border-sky-200 card-shell [--card-gap:12px] p-3">
           <div className="flex items-center space-x-2">
             <Package className="w-4 h-4 text-sky-600" />
             <div>
@@ -169,23 +170,23 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
               <p className="text-[10px] text-sky-700">Log replacement parts, part numbers, quantities, and cost</p>
             </div>
           </div>
-          <button
+          <Button
+            icon={<Plus />}
             onClick={addSparePart}
-            className="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-lg flex items-center space-x-1 shadow-sm transition-colors"
+            className="card-inner bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-sm transition-colors shrink-0 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Part</span>
-          </button>
+            Add Part
+          </Button>
         </div>
 
         {spareParts.length === 0 ? (
-          <div className="p-4 bg-[var(--panel)] border border-dashed border-[var(--panel-border)] rounded-xl text-center text-xs text-[var(--text-2)]">
+          <div className="p-4 bg-[var(--panel)] border border-dashed border-[var(--panel-border)] card-shell [--card-gap:16px] text-center text-xs text-[var(--text-2)]">
             No spare parts logged. Click &quot;Add Part&quot; to record material usage.
           </div>
         ) : (
           <div className="space-y-2.5">
             {spareParts.map((sp, idx) => (
-              <div key={sp.id} className="p-3 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-xl space-y-2 shadow-xs">
+              <div key={sp.id} className="p-3 bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] space-y-2 shadow-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-[var(--text-2)] uppercase">Part #{idx + 1}</span>
                   <button
@@ -203,14 +204,14 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                     value={sp.partName}
                     onChange={(e) => updateSparePart(sp.id, { partName: e.target.value })}
                     placeholder="Part Name (e.g. Slurry Impeller 280mm)"
-                    className="bg-[var(--bg-1)] border border-[var(--panel-border)] rounded-lg p-2 text-xs text-[var(--text-0)]"
+                    className="bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-2 text-xs text-[var(--text-0)]"
                   />
                   <input
                     type="text"
                     value={sp.partNumber}
                     onChange={(e) => updateSparePart(sp.id, { partNumber: e.target.value })}
                     placeholder="Part # / Tag (e.g. IMP-8802-CR)"
-                    className="bg-[var(--bg-1)] border border-[var(--panel-border)] rounded-lg p-2 text-xs text-[var(--text-0)] font-mono"
+                    className="bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-2 text-xs text-[var(--text-0)] font-mono"
                   />
                 </div>
 
@@ -222,7 +223,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                       min="1"
                       value={sp.quantity}
                       onChange={(e) => updateSparePart(sp.id, { quantity: Math.max(1, Number(e.target.value)) })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded p-1.5 text-xs text-[var(--text-0)]"
+                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)]"
                     />
                   </div>
 
@@ -233,7 +234,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                       min="0"
                       value={sp.unitCost}
                       onChange={(e) => updateSparePart(sp.id, { unitCost: Number(e.target.value) })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded p-1.5 text-xs text-[var(--text-0)]"
+                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)]"
                     />
                   </div>
 
@@ -242,7 +243,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                     <select
                       value={sp.status}
                       onChange={(e) => updateSparePart(sp.id, { status: e.target.value as any })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] rounded p-1.5 text-xs text-[var(--text-0)] font-medium"
+                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)] font-medium"
                     >
                       <option value="In Stock">In Stock</option>
                       <option value="Ordered">Ordered</option>
@@ -255,7 +256,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
             ))}
 
             {/* Total Cost Banner */}
-            <div className="p-3 bg-[var(--panel-solid)] text-[var(--text-0)] rounded-xl flex items-center justify-between text-xs font-bold shadow-sm">
+            <div className="p-3 bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:12px] flex items-center justify-between text-xs font-bold shadow-sm">
               <div className="flex items-center space-x-1.5">
                 <DollarSign className="w-4 h-4 text-emerald-400" />
                 <span>Total Spare Parts Expenditure:</span>
