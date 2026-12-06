@@ -33,7 +33,7 @@ import { ReviewScreen } from './components/ReviewScreen';
 import { Dashboard } from './components/Dashboard';
 import { EquipmentTemplate } from './constants/equipmentTemplates';
 import { useLanguage } from './contexts/LanguageContext';
-import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package, Plus, History, BarChart3 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package, Plus, History, BarChart3 } from 'lucide-react';
 
 type QskRibbonTab = 'home' | 'templatechecker' | 'materialchecker';
 
@@ -693,114 +693,148 @@ export default function App() {
 
         {/* TAB 1: NEW REPORT FORM WIZARD */}
         {activeTab === 'new-report' && (
-          <div className="space-y-4 pb-16 sm:pb-0">
-            
-            {/* Form Wizard Step Bar */}
-            <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] p-3 shadow-sm">
-              <div className="flex items-center justify-between mb-3 px-1">
-                <div className="flex items-center space-x-2">
-                  <span className="font-extrabold text-xs text-[var(--accent)] uppercase tracking-wider">
-                    {formStepTitles[currentStepIndex]}
-                  </span>
-                  <span className="text-xs text-[var(--text-2)]">({currentStepIndex + 1} of {formStepTitles.length})</span>
+          <>
+            <div className="space-y-4 pb-16 sm:pb-0">
+              
+              {/* Form Wizard Step Bar */}
+              <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] p-3 shadow-sm">
+                <div className="flex items-center justify-between mb-3 px-1">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-extrabold text-xs text-[var(--accent)] uppercase tracking-wider">
+                      {formStepTitles[currentStepIndex]}
+                    </span>
+                    <span className="text-xs text-[var(--text-2)]">({currentStepIndex + 1} of {formStepTitles.length})</span>
+                  </div>
+                  <Button
+                    icon={<Trash2 />}
+                    onClick={handleDiscardDraft}
+                    className="card-inner font-semibold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                    title="Discard this draft and start fresh"
+                  >
+                    Discard
+                  </Button>
                 </div>
+
+                {/* Progress Steps Pills */}
+                <div className="grid grid-cols-6 gap-1 bg-[var(--bg-2)] p-1 card-inner">
+                  {formStepTitles.map((title, idx) => {
+                    const isActive = currentStepIndex === idx;
+                    const isDone = currentStepIndex > idx;
+                    return (
+                      <button
+                        key={idx}
+                        onClick={() => setCurrentStepIndex(idx)}
+                        className={`py-1.5 px-1 text-[10px] font-bold rounded-lg text-center truncate transition-all ${
+                          isActive
+                            ? 'bg-[var(--accent)] text-white shadow-sm'
+                            : isDone
+                            ? 'bg-[var(--panel-border-strong)] text-[var(--text-1)] hover:bg-[var(--text-2)]'
+                            : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                        }`}
+                      >
+                        <span className="hidden sm:inline">{title}</span>
+                        <span className="sm:hidden">#{idx + 1}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Active Step Form Component */}
+              <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] sm:[--card-gap:24px] p-4 sm:p-6 shadow-sm">
+                {currentStepIndex === 0 && (
+                  <BasicInfoStep reportData={reportData} onChange={handleUpdateReportData} />
+                )}
+                {currentStepIndex === 1 && (
+                  <FiveWOneHStep reportData={reportData} onChange={handleUpdateReportData} />
+                )}
+                {currentStepIndex === 2 && (
+                  <FiveWhyStep reportData={reportData} onChange={handleUpdateReportData} geminiApiKey={geminiApiKey} />
+                )}
+                {currentStepIndex === 3 && (
+                  <ActionsAndPartsStep reportData={reportData} onChange={handleUpdateReportData} />
+                )}
+                {currentStepIndex === 4 && (
+                  <PhotoCaptureStep reportData={reportData} onChange={handleUpdateReportData} />
+                )}
+                {currentStepIndex === 5 && (
+                  <ReviewScreen
+                    reportData={reportData}
+                    validationErrors={validationErrors}
+                    onEditSection={(idx) => setCurrentStepIndex(idx)}
+                    onFinalize={handleFinalizeReport}
+                  />
+                )}
+              </div>
+
+              {/* Wizard Navigation Footer Buttons — Desktop (>= 640px) Strip */}
+              <div className="hidden sm:flex items-center justify-between gap-2 bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:14px] shadow-sm p-3.5">
                 <Button
-                  icon={<Trash2 />}
-                  onClick={handleDiscardDraft}
-                  className="card-inner font-semibold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                  title="Discard this draft and start fresh"
+                  icon={<ChevronLeft className="rtl:rotate-180" />}
+                  onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+                  disabled={currentStepIndex === 0}
+                  className="card-inner bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-bold disabled:opacity-40 transition-colors"
                 >
-                  Discard
+                  Previous Step
                 </Button>
-              </div>
 
-              {/* Progress Steps Pills */}
-              <div className="grid grid-cols-6 gap-1 bg-[var(--bg-2)] p-1 card-inner">
-                {formStepTitles.map((title, idx) => {
-                  const isActive = currentStepIndex === idx;
-                  const isDone = currentStepIndex > idx;
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => setCurrentStepIndex(idx)}
-                      className={`py-1.5 px-1 text-[10px] font-bold rounded-lg text-center truncate transition-all ${
-                        isActive
-                          ? 'bg-[var(--accent)] text-white shadow-sm'
-                          : isDone
-                          ? 'bg-[var(--panel-border-strong)] text-[var(--text-1)] hover:bg-[var(--text-2)]'
-                          : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
-                      }`}
-                    >
-                      <span className="hidden sm:inline">{title}</span>
-                      <span className="sm:hidden">#{idx + 1}</span>
-                    </button>
-                  );
-                })}
+                <div className="text-[11px] text-[var(--text-2)] font-medium hidden sm:block">
+                  Auto-Saved to Local Storage Cache
+                </div>
+
+                {currentStepIndex < formStepTitles.length - 1 ? (
+                  <Button
+                    icon={<ChevronRight className="rtl:rotate-180" />}
+                    onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
+                    className="card-inner bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold shadow-md transition-all active:scale-95"
+                  >
+                    Next Step
+                  </Button>
+                ) : (
+                  <Button
+                    icon={isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                    onClick={handleFinalizeReport}
+                    disabled={isSaving}
+                    className="card-inner bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold shadow-md transition-all active:scale-95"
+                  >
+                    {isSaving ? 'Saving to Supabase...' : 'Finalize & Save'}
+                  </Button>
+                )}
               </div>
             </div>
 
-            {/* Active Step Form Component */}
-            <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] sm:[--card-gap:24px] p-4 sm:p-6 shadow-sm">
-              {currentStepIndex === 0 && (
-                <BasicInfoStep reportData={reportData} onChange={handleUpdateReportData} />
-              )}
-              {currentStepIndex === 1 && (
-                <FiveWOneHStep reportData={reportData} onChange={handleUpdateReportData} />
-              )}
-              {currentStepIndex === 2 && (
-                <FiveWhyStep reportData={reportData} onChange={handleUpdateReportData} geminiApiKey={geminiApiKey} />
-              )}
-              {currentStepIndex === 3 && (
-                <ActionsAndPartsStep reportData={reportData} onChange={handleUpdateReportData} />
-              )}
-              {currentStepIndex === 4 && (
-                <PhotoCaptureStep reportData={reportData} onChange={handleUpdateReportData} />
-              )}
-              {currentStepIndex === 5 && (
-                <ReviewScreen
-                  reportData={reportData}
-                  validationErrors={validationErrors}
-                  onEditSection={(idx) => setCurrentStepIndex(idx)}
-                  onFinalize={handleFinalizeReport}
-                />
-              )}
-            </div>
+            {/* Wizard Navigation Footer Buttons — Phone (< 640px) Round Side Buttons */}
+            <button
+              type="button"
+              aria-label="Previous step"
+              onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+              disabled={currentStepIndex === 0}
+              className="sm:hidden fixed !m-0 start-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[#1e293b] ring-1 ring-white/10 shadow-[0_8px_24px_rgba(15,23,42,0.35)] text-[#cbd5e1] disabled:text-[#64748b] disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
+            </button>
 
-            {/* Wizard Navigation Footer Buttons */}
-            <div className="flex items-center justify-between gap-2 bg-[var(--panel-solid)] border-y border-[var(--panel-border)] sm:border max-sm:rounded-none card-shell [--card-gap:14px] shadow-sm fixed bottom-[calc(14px+48px+10px+env(safe-area-inset-bottom))] left-0 right-0 z-40 p-3.5 sm:static sm:bottom-auto sm:z-auto">
-              <Button
-                icon={<ChevronLeft className="rtl:rotate-180" />}
-                onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
-                disabled={currentStepIndex === 0}
-                className="card-inner bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-bold disabled:opacity-40 transition-colors"
+            {currentStepIndex < formStepTitles.length - 1 ? (
+              <button
+                type="button"
+                aria-label="Next step"
+                onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
+                className="sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer"
               >
-                Previous Step
-              </Button>
-
-              <div className="text-[11px] text-[var(--text-2)] font-medium hidden sm:block">
-                Auto-Saved to Local Storage Cache
-              </div>
-
-              {currentStepIndex < formStepTitles.length - 1 ? (
-                <Button
-                  icon={<ChevronRight className="rtl:rotate-180" />}
-                  onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
-                  className="card-inner bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold shadow-md transition-all active:scale-95"
-                >
-                  Next Step
-                </Button>
-              ) : (
-                <Button
-                  icon={isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
-                  onClick={handleFinalizeReport}
-                  disabled={isSaving}
-                  className="card-inner bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold shadow-md transition-all active:scale-95"
-                >
-                  {isSaving ? 'Saving to Supabase...' : 'Finalize & Save'}
-                </Button>
-              )}
-            </div>
-          </div>
+                <ChevronRight className="w-5 h-5 rtl:rotate-180" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Finalize and save"
+                onClick={handleFinalizeReport}
+                disabled={isSaving}
+                className="sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:cursor-not-allowed text-white flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer"
+              >
+                {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+              </button>
+            )}
+          </>
         )}
 
         {/* TAB 2: HISTORY */}

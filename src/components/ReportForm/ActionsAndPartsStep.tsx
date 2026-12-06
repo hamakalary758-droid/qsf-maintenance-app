@@ -144,13 +144,13 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                     </select>
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-[10px] text-[var(--text-2)] block mb-0.5">Target Date</label>
                     <input
                       type="date"
                       value={ca.targetDate}
                       onChange={(e) => updateAction(ca.id, { targetDate: e.target.value })}
-                      className="w-full bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)]"
+                      className="block w-full min-w-0 max-w-full box-border appearance-none text-start [&::-webkit-date-and-time-value]:text-start bg-[var(--bg-1)] border border-[var(--panel-border)] card-inner p-1.5 text-xs text-[var(--text-0)]"
                     />
                   </div>
                 </div>

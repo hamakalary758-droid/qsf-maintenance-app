@@ -284,23 +284,23 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             </select>
           </div>
 
-          <div className="sm:col-span-1 lg:col-span-1">
+          <div className="sm:col-span-1 lg:col-span-1 min-w-0">
             <input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
+              className="block w-full min-w-0 max-w-full box-border appearance-none text-start [&::-webkit-date-and-time-value]:text-start bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
               title="From date (inclusive)"
               placeholder="From Date"
             />
           </div>
 
-          <div className="sm:col-span-1 lg:col-span-1">
+          <div className="sm:col-span-1 lg:col-span-1 min-w-0">
             <input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="w-full bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
+              className="block w-full min-w-0 max-w-full box-border appearance-none text-start [&::-webkit-date-and-time-value]:text-start bg-[var(--bg-2)] border border-[var(--panel-border)] card-inner px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:border-[var(--accent)]"
               title="To date (inclusive)"
               placeholder="To Date"
             />

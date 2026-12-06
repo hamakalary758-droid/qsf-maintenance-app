@@ -53,7 +53,7 @@ export const BasicInfoStep: React.FC<BasicInfoStepProps> = ({ reportData, onChan
         </div>
 
         {/* Maintenance Date */}
-        <div>
+        <div className="min-w-0">
           <label className="block text-xs font-bold text-[var(--text-1)] mb-1 flex items-center space-x-1">
             <Calendar className="w-3.5 h-3.5 text-[var(--text-2)]" />
             <span>Maintenance Date *</span>
@@ -62,7 +62,7 @@ export const BasicInfoStep: React.FC<BasicInfoStepProps> = ({ reportData, onChan
             type="date"
             value={reportData.date || new Date().toISOString().split('T')[0]}
             onChange={(e) => onChange({ date: e.target.value })}
-            className="w-full bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-lg card-inner-mobile-only px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent"
+            className="block w-full min-w-0 max-w-full box-border appearance-none text-start [&::-webkit-date-and-time-value]:text-start bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-lg card-inner-mobile-only px-3 py-2 text-xs text-[var(--text-0)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent"
           />
         </div>
 
