@@ -50,8 +50,8 @@
         --dark-green: #0D3A2F;
         --dark-green-hover: #144D3F;
         --sidebar-bg: #0D3A2F;
-        --sidebar-border: transparent;
-        --sidebar-shadow: 1px 0 6px rgba(13, 58, 47, 0.08);
+        --sidebar-border: rgba(255, 255, 255, 0.1);
+        --sidebar-shadow: 0 8px 24px rgba(13, 58, 47, 0.28);
         --mint-accent: #6FE3BA;
         --mint-accent-hover: #84EAC6;
         --mint-soft: #D6F6E9;
@@ -109,7 +109,6 @@
         --border-width: 1px;
         --card-shadow: 0 1px 3px rgba(13, 58, 47, 0.06), 0 1px 2px rgba(13, 58, 47, 0.03);
         --card-shadow-lift: 0 4px 8px rgba(13, 58, 47, 0.08), 0 1px 3px rgba(13, 58, 47, 0.04);
-        --sidebar-width: 56px;
         --ease-out-smooth: cubic-bezier(0.16, 1, 0.3, 1);
       }
 
@@ -118,8 +117,8 @@
         --dark-green: #0D3A2F;
         --dark-green-hover: #144D3F;
         --sidebar-bg: #070E0B;
-        --sidebar-border: rgba(154, 222, 198, 0.12);
-        --sidebar-shadow: 1px 0 10px rgba(0, 0, 0, 0.35);
+        --sidebar-border: rgba(154, 222, 198, 0.14);
+        --sidebar-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
         --mint-accent: #6FE3BA;
         --mint-accent-hover: #84EAC6;
         --mint-soft: rgba(111, 227, 186, 0.16);
@@ -206,30 +205,25 @@
         -webkit-tap-highlight-color: transparent;
       }
 
-      /* Left Vertical Sidebar */
+      /* Bottom Floating Pill Bar */
       .sidebar {
         position: fixed;
-        top: 0;
-        left: 0;
-        bottom: 0;
-        width: var(--sidebar-width);
+        left: 50%;
+        bottom: calc(14px + env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        height: 48px;
+        width: fit-content;
+        max-width: calc(100vw - 24px);
+        border-radius: 9999px;
         background-color: var(--sidebar-bg);
-        border-right: var(--border-width) solid var(--sidebar-border);
-        box-shadow: var(--sidebar-shadow);
+        border: none;
+        box-shadow: 0 0 0 1px var(--sidebar-border), var(--sidebar-shadow);
         display: flex;
-        flex-direction: column;
+        flex-direction: row;
         align-items: center;
-        padding: max(16px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom)) 0;
+        gap: 17px;
+        padding: 6px;
         z-index: 40;
-      }
-
-      .sidebar-footer {
-        margin-top: auto;
-        width: 100%;
-        padding-top: 12px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
       }
 
       .theme-icon-moon {
@@ -248,29 +242,11 @@
         display: block;
       }
 
-      .logo-box {
-        width: 36px;
-        height: 36px;
-        border-radius: 12px;
-        background-color: var(--mint-accent);
-        color: var(--dark-green);
-        font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 0.03em;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 22px;
-        user-select: none;
-        flex-shrink: 0;
-      }
-
       .nav-list {
         display: flex;
-        flex-direction: column;
+        flex-direction: row;
         align-items: center;
-        gap: 12px;
-        width: 100%;
+        gap: 17px;
       }
 
       .nav-item {
@@ -278,13 +254,13 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 100%;
+        flex-shrink: 0;
       }
 
       .nav-btn {
-        width: 42px;
-        height: 42px;
-        border-radius: 14px;
+        width: 36px;
+        height: 36px;
+        border-radius: 9999px;
         border: none;
         background: transparent;
         color: var(--icon-muted);
@@ -321,51 +297,20 @@
       }
 
       .nav-btn svg {
-        width: 20px;
-        height: 20px;
+        width: 16px;
+        height: 16px;
       }
 
-      /* Slide-out dark label to the right of sidebar icon */
+      /* Hidden in bottom pill bar so hover/focus tooltips never break layout */
       .nav-label {
-        position: absolute;
-        left: 62px;
-        top: 50%;
-        transform: translateY(-50%) translateX(-8px);
-        background-color: var(--tooltip-bg);
-        border: var(--border-width) solid var(--tooltip-border);
-        color: var(--tooltip-text);
-        font-size: 12px;
-        font-weight: 600;
-        white-space: nowrap;
-        padding: 7px 12px;
-        border-radius: 10px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.22s var(--ease-out-smooth),
-                    transform 0.22s var(--ease-out-smooth);
-        z-index: 50;
-      }
-
-      .nav-item.show-label .nav-label,
-      .nav-btn:focus-visible + .nav-label {
-        opacity: 1;
-        transform: translateY(-50%) translateX(0);
-      }
-
-      @media (hover: hover) {
-        .nav-item:hover .nav-label {
-          opacity: 1;
-          transform: translateY(-50%) translateX(0);
-        }
+        display: none;
       }
 
       /* Main Content Area */
       .main-area {
-        margin-left: var(--sidebar-width);
         min-height: 100dvh;
         min-width: 0;
-        padding: 20px 16px max(36px, env(safe-area-inset-bottom)) 16px;
+        padding: 20px 16px calc(90px + env(safe-area-inset-bottom)) 16px;
         display: flex;
         justify-content: center;
       }
@@ -377,6 +322,13 @@
         display: flex;
         flex-direction: column;
         gap: 20px;
+      }
+
+      .home-existing-section {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        min-width: 0;
       }
 
       /* Page Entrance Animation */
@@ -1664,9 +1616,9 @@
 
       .export-undo-wrap {
         position: fixed;
-        left: var(--sidebar-width);
+        left: 0;
         right: 0;
-        bottom: max(18px, env(safe-area-inset-bottom));
+        bottom: calc(74px + env(safe-area-inset-bottom));
         display: flex;
         justify-content: center;
         padding: 0 16px;
@@ -2034,9 +1986,10 @@
       /* Desktop Comfort Spacing */
       @media (min-width: 640px) {
         .main-area {
-          padding: 36px 40px;
+          padding: 36px 40px calc(90px + env(safe-area-inset-bottom)) 40px;
         }
-        .page-container {
+        .page-container,
+        .home-existing-section {
           gap: 24px;
         }
         .card,
@@ -2106,10 +2059,8 @@
     </style>
   </head>
   <body>
-    <!-- Left Dark Green Sidebar -->
+    <!-- Floating Bottom Pill Bar -->
     <aside class="sidebar" aria-label="Primary navigation">
-      <div class="logo-box" aria-label="QS logo">QS</div>
-
       <nav class="nav-list">
         <div class="nav-item">
           <button type="button" class="nav-btn is-active" data-page="home" aria-label="Home" aria-current="page">
@@ -2134,17 +2085,6 @@
         </div>
 
         <div class="nav-item">
-          <button type="button" class="nav-btn" data-page="existing" aria-label="Existing materials">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <ellipse cx="12" cy="6" rx="7.5" ry="3"></ellipse>
-              <path d="M4.5 6v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V6"></path>
-              <path d="M4.5 12v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6"></path>
-            </svg>
-          </button>
-          <span class="nav-label" role="tooltip">Existing materials</span>
-        </div>
-
-        <div class="nav-item">
           <button type="button" class="nav-btn" data-page="export" aria-label="Export">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"></path>
@@ -2156,32 +2096,30 @@
         </div>
       </nav>
 
-      <div class="sidebar-footer">
-        <div class="nav-item">
-          <button
-            type="button"
-            id="theme-toggle-btn"
-            class="nav-btn theme-toggle-btn"
-            aria-label="Switch to dark mode"
-            aria-pressed="false"
-          >
-            <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-            </svg>
-            <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2"></path>
-              <path d="M12 20v2"></path>
-              <path d="m4.93 4.93 1.41 1.41"></path>
-              <path d="m17.66 17.66 1.41 1.41"></path>
-              <path d="M2 12h2"></path>
-              <path d="M20 12h2"></path>
-              <path d="m6.34 17.66-1.41 1.41"></path>
-              <path d="m19.07 4.93-1.41 1.41"></path>
-            </svg>
-          </button>
-          <span class="nav-label" id="theme-toggle-label" role="tooltip">Dark mode</span>
-        </div>
+      <div class="nav-item">
+        <button
+          type="button"
+          id="theme-toggle-btn"
+          class="nav-btn theme-toggle-btn"
+          aria-label="Switch to dark mode"
+          aria-pressed="false"
+        >
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+        </button>
+        <span class="nav-label" id="theme-toggle-label" role="tooltip">Dark mode</span>
       </div>
     </aside>
 
@@ -4522,6 +4460,8 @@
               '</div>' +
             '</section>' +
 
+            '<div id="home-existing-mount" class="home-existing-section"></div>' +
+
             '<section class="card card-stagger" style="--card-index: 4;">' +
               '<div class="chart-header">' +
                 '<h2 class="card-label">Codes opened this week</h2>' +
@@ -4580,6 +4520,11 @@
                 barFills.forEach(function (bar) { bar.classList.add("is-grown"); });
               });
             });
+          }
+
+          const homeExistingMount = document.getElementById("home-existing-mount");
+          if (homeExistingMount) {
+            renderExistingPage({ mode: "overview" }, homeExistingMount);
           }
         }
 
@@ -5186,11 +5131,23 @@
           });
         }
 
-        function renderExistingPage(viewState) {
+        function renderExistingPage(viewState, targetEl) {
           const st = QSExisting.state;
           const view = viewState || { mode: "overview", kindId: "", filter: "all", search: "", limit: 50, rowIndex: -1 };
+          const hostEl = (view.mode === "overview" && targetEl) ? targetEl : pageRoot;
 
           function triggerExistingTransition(nextView) {
+            if (nextView && nextView.mode === "overview" && currentPage === "home") {
+              cancelCountAnimations();
+              pageRoot.classList.remove("page-enter");
+              void pageRoot.offsetWidth;
+              renderHomePage();
+              if (!prefersReducedMotion()) {
+                pageRoot.classList.add("page-enter");
+              }
+              attachCardTouchLift(pageRoot);
+              return;
+            }
             pageRoot.classList.remove("page-enter");
             void pageRoot.offsetWidth;
             renderExistingPage(nextView);
@@ -5635,7 +5592,7 @@
           if (view.mode === "list") {
             const stats = QSExisting.getKindStats().byId[view.kindId];
             if (!stats) {
-              triggerExistingTransition({ mode: "overview" });
+              switchPage("home");
               return;
             }
             const kindItems = st.items.filter(function (it) { return it.kindId === view.kindId; });
@@ -5697,7 +5654,7 @@
 
             pageRoot.innerHTML =
               '<div class="item-header card-stagger" style="--card-index: 0;">' +
-                '<button type="button" class="back-btn" id="existing-list-back-btn" aria-label="Back to Existing materials">' +
+                '<button type="button" class="back-btn" id="existing-list-back-btn" aria-label="Back to Home">' +
                   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
                     '<path d="M15 18l-6-6 6-6"></path>' +
                   '</svg>' +
@@ -5729,7 +5686,7 @@
               '<div id="existing-rows-wrap" class="existing-list card-stagger" style="--card-index: 4;">' + rowsHtml + '</div>';
 
             document.getElementById("existing-list-back-btn").addEventListener("click", function () {
-              triggerExistingTransition({ mode: "overview" });
+              switchPage("home");
             });
 
             const searchBox = document.getElementById("existing-list-search");
@@ -5832,7 +5789,7 @@
                 '<p class="placeholder-text">Upload your SAP .xlsx file to sort materials by kind, review each description, and download the checked Excel file.</p>' +
               '</section>';
 
-          pageRoot.innerHTML =
+          hostEl.innerHTML =
             '<section class="card card-stagger" style="--card-index: 0;">' +
               '<h1 class="placeholder-title">Existing materials</h1>' +
               '<p class="placeholder-text">Reads SAP Excel offline on your phone and remembers accepted and skipped decisions.</p>' +
@@ -5926,7 +5883,7 @@
             mapDesc.addEventListener("change", onRemap);
           }
 
-          pageRoot.querySelectorAll(".existing-kind-tile").forEach(function (tile) {
+          hostEl.querySelectorAll(".existing-kind-tile").forEach(function (tile) {
             tile.addEventListener("click", function () {
               const kindId = tile.getAttribute("data-kind-id");
               if (kindId) {
@@ -5962,8 +5919,6 @@
             renderHomePage();
           } else if (pageId === "rules") {
             renderRulesPage();
-          } else if (pageId === "existing") {
-            renderExistingPage();
           } else if (pageId === "export") {
             renderExportPage();
           }
@@ -5985,7 +5940,7 @@
           btn.addEventListener("click", function () {
             const target = btn.getAttribute("data-page");
             if (parentItem) showSidebarLabel(parentItem);
-            if (target && target !== currentPage) {
+            if (target && (target !== currentPage || (target === "home" && !document.getElementById("home-existing-mount")))) {
               switchPage(target);
             }
           });
