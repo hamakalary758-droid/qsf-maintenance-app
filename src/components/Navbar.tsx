@@ -18,6 +18,7 @@ interface NavbarProps {
   onAutoFill: () => void;
   isQskView: boolean;
   isDieselView?: boolean;
+  isMaterialView?: boolean;
   isHomeView?: boolean;
   onBackToHome?: () => void;
   geminiApiKey?: string;
@@ -91,6 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onAutoFill,
   isQskView,
   isDieselView = false,
+  isMaterialView = false,
   isHomeView = false,
   onBackToHome,
   geminiApiKey: propGeminiApiKey,
@@ -516,14 +518,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
           <h1 className="font-semibold text-sm text-[var(--text-0)] truncate">
-            {isHomeView ? 'QSF maintenance' : isQskView ? 'Master data explorer' : isDieselView ? 'Fuel report' : 'Shutdown reporter'}
+            {isHomeView ? 'QSF maintenance' : isQskView ? 'Master data explorer' : isDieselView ? 'Fuel report' : isMaterialView ? 'Material renaming' : 'Shutdown reporter'}
           </h1>
         </div>
 
         {/* Status & Menu */}
         <div className="flex items-center space-x-3.5">
           {/* Overdue bell */}
-          {!isHomeView && !isQskView && !isDieselView && (
+          {!isHomeView && !isQskView && !isDieselView && !isMaterialView && (
           <button
             onClick={() => onSelectTab('history')}
             aria-label={overdueActionsCount > 0 ? `${overdueActionsCount} overdue corrective actions` : 'No overdue actions'}
@@ -985,7 +987,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Main Tab Navigation Bar (Desktop >= 640px) */}
-      {!isQskView && !isDieselView && !isHomeView && (
+      {!isQskView && !isDieselView && !isMaterialView && !isHomeView && (
         <div className="hidden sm:block bg-slate-950/80 backdrop-blur-md border-t border-slate-800/80 px-4">
           <div className="max-w-7xl mx-auto flex items-center gap-[8px] overflow-x-auto py-1 scrollbar-none">
             {[
@@ -1144,7 +1146,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
 
     {/* Mobile Floating Bottom Tab Bar (< 640px) */}
-    {!isQskView && !isDieselView && !isHomeView && (
+    {!isQskView && !isDieselView && !isMaterialView && !isHomeView && (
       <BottomBar
         ariaLabel="Shutdown reporter navigation"
         tabs={[

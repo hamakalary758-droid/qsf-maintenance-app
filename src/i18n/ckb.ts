@@ -315,6 +315,10 @@ const ckb: typeof en = {
     createdDate: 'بەرواری دروستکردن',
     lastUpdated: 'دوایین نوێکردنەوە',
   },
+  home: {
+    materialRenamingTitle: 'ناونانی کەرەستەکان',
+    materialRenamingSubtitle: 'دەقی کورت و درێژی کەرەستەکانی SAP (٤٠ پیت)',
+  },
 };
 
 export default ckb;

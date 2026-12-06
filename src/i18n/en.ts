@@ -313,6 +313,10 @@ const en = {
     createdDate: 'Created Date',
     lastUpdated: 'Last Updated',
   },
+  home: {
+    materialRenamingTitle: 'Material renaming',
+    materialRenamingSubtitle: 'SAP 40-char short & long material texts',
+  },
 };
 
 export default en;

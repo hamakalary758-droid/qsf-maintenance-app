@@ -315,6 +315,10 @@ const ar: typeof en = {
     createdDate: 'تاريخ الإنشاء',
     lastUpdated: 'آخر تحديث',
   },
+  home: {
+    materialRenamingTitle: 'تسمية المواد',
+    materialRenamingSubtitle: 'نصوص المواد القصيرة والطويلة لـ SAP (٤٠ حرفًا)',
+  },
 };
 
 export default ar;

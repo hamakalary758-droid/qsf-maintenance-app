@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qsf-shell-v3';
+const CACHE_NAME = 'qsf-shell-v4';
 
 const PRECACHE_URLS = [
   '/',
@@ -13,7 +13,26 @@ const PRECACHE_URLS = [
   '/qsk/qsk-spellcheck.js',
   '/qsk/xlsx.full.min.js',
   '/qsk/exceljs.min.js',
-  '/diesel/Diesel_Tank_Report_v5.html'
+  '/diesel/Diesel_Tank_Report_v5.html',
+  '/material/index.html',
+  '/material/manifest.webmanifest',
+  '/material/icon.svg',
+  '/material/icon-192.png',
+  '/material/icon-512.png',
+  '/material/apple-touch-icon.png',
+  '/material/items/bolt.js',
+  '/material/items/hose.js',
+  '/material/items/nut.js',
+  '/material/items/screw.js',
+  '/material/items/sandpaper.js',
+  '/material/items/hosejoint.js',
+  '/material/items/pipe.js',
+  '/material/items/bearing.js',
+  '/material/items/elbow.js',
+  '/material/items/tee.js',
+  '/material/items/reducer.js',
+  '/material/items/nipple.js',
+  '/material/items/ubolt.js'
 ];
 
 // Install event: pre-cache static app shell

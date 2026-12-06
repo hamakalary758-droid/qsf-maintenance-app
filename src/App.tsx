@@ -41,10 +41,11 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<AppTab>('new-report');
-  const [activeView, setActiveView] = useState<'home' | 'qsf' | 'qsk' | 'diesel'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'qsf' | 'qsk' | 'diesel' | 'material'>('home');
   const isHomeView = activeView === 'home';
   const isQskView = activeView === 'qsk';
   const isDieselView = activeView === 'diesel';
+  const isMaterialView = activeView === 'material';
   const [activeQskTab, setActiveQskTab] = useState<QskRibbonTab>('home');
   const qskObserverRef = useRef<MutationObserver | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
@@ -587,6 +588,7 @@ export default function App() {
         onAutoFill={prefillSampleData}
         isQskView={isQskView}
         isDieselView={isDieselView}
+        isMaterialView={isMaterialView}
         isHomeView={isHomeView}
         onBackToHome={() => setActiveView('home')}
         geminiApiKey={geminiApiKey}
@@ -607,6 +609,7 @@ export default function App() {
           onSelectQsf={() => setActiveView('qsf')}
           onSelectQsk={() => setActiveView('qsk')}
           onSelectDiesel={() => setActiveView('diesel')}
+          onSelectMaterial={() => setActiveView('material')}
         />
       )}
 
@@ -904,6 +907,20 @@ export default function App() {
           src="/diesel/Diesel_Tank_Report_v5.html"
           title="Fuel report"
           onLoad={handleIframeLoad}
+          className="flex-1 w-full border-0"
+          style={{ minHeight: 'calc(100dvh - 130px)' }}
+        />
+      </main>
+
+      {/* Main Content Area — Material renaming (embedded, unmodified app, kept mounted so its state persists across toggles) */}
+      <main
+        className="flex-1 w-full flex flex-col"
+        style={{ display: isMaterialView ? undefined : 'none' }}
+      >
+        <iframe
+          id="material-content-iframe"
+          src="/material/index.html"
+          title="Material renaming"
           className="flex-1 w-full border-0"
           style={{ minHeight: 'calc(100dvh - 130px)' }}
         />
