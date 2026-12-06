@@ -46,6 +46,7 @@ export default function App() {
   const isQskView = activeView === 'qsk';
   const isDieselView = activeView === 'diesel';
   const isMaterialView = activeView === 'material';
+  const isFullHeightIframeView = isDieselView || isMaterialView;
   const [activeQskTab, setActiveQskTab] = useState<QskRibbonTab>('home');
   const qskObserverRef = useRef<MutationObserver | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
@@ -216,6 +217,18 @@ export default function App() {
       qskObserverRef.current?.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    if (!isFullHeightIframeView) return;
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    document.documentElement.style.overscrollBehavior = 'none';
+    document.body.style.overscrollBehavior = 'none';
+    return () => {
+      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [isFullHeightIframeView]);
 
   const syncActiveQskTab = (doc: Document) => {
     try {
@@ -573,7 +586,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg-0)] text-[var(--text-0)] flex flex-col font-sans">
+    <div
+      className={`${
+        isFullHeightIframeView ? 'h-dvh overflow-hidden overscroll-none' : 'min-h-screen'
+      } bg-[var(--bg-0)] text-[var(--text-0)] flex flex-col font-sans`}
+    >
       {/* Navbar Header */}
       <Navbar
         activeTab={activeTab}
@@ -899,7 +916,7 @@ export default function App() {
 
       {/* Main Content Area — Fuel report (embedded, unmodified app, kept mounted so its state persists across toggles) */}
       <main
-        className="flex-1 w-full flex flex-col"
+        className="flex-1 min-h-0 w-full flex flex-col"
         style={{ display: isDieselView ? undefined : 'none' }}
       >
         <iframe
@@ -907,22 +924,20 @@ export default function App() {
           src="/diesel/Diesel_Tank_Report_v5.html"
           title="Fuel report"
           onLoad={handleIframeLoad}
-          className="flex-1 w-full border-0"
-          style={{ minHeight: 'calc(100dvh - 130px)' }}
+          className="h-full w-full border-0"
         />
       </main>
 
       {/* Main Content Area — Material renaming (embedded, unmodified app, kept mounted so its state persists across toggles) */}
       <main
-        className="flex-1 w-full flex flex-col"
+        className="flex-1 min-h-0 w-full flex flex-col"
         style={{ display: isMaterialView ? undefined : 'none' }}
       >
         <iframe
           id="material-content-iframe"
           src="/material/index.html"
           title="Material renaming"
-          className="flex-1 w-full border-0"
-          style={{ minHeight: 'calc(100dvh - 130px)' }}
+          className="h-full w-full border-0"
         />
       </main>
 
