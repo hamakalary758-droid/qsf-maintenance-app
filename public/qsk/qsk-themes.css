@@ -607,28 +607,28 @@
     }
 
     /* ================================================================
-       THEME: Minimal Mono
-       Clean white app, minimal grayscale, no color accent.
-       data-theme="mono" triggers this theme.
+       THEME: Mint Forest (Light)
+       Fresh mint-tinted light canvas with deep forest accents.
+       data-theme="mint-forest" triggers this theme.
        ================================================================ */
-    :root[data-theme="mono"] {
-        --bg-0:               #ffffff;
-        --bg-1:               #f5f5f5;
-        --bg-2:               #ebebeb;
-        --body-bg:            #ffffff;
+    :root[data-theme="mint-forest"] {
+        --bg-0:               #F1F8F5;
+        --bg-1:               #FFFFFF;
+        --bg-2:               #EFF9F5;
+        --body-bg:            #F1F8F5;
         --body-bg-pattern:    none;
-        --panel:              #ffffff;
-        --panel-solid:        #ffffff;
-        --panel-border:       #e0e0e0;
-        --panel-border-strong: #aaaaaa;
-        --text-0:             #111111;
-        --text-1:             #555555;
-        --text-2:             #999999;
-        --accent:             #111111;
-        --accent-2:           #333333;
-        --accent-dim:         rgba(0, 0, 0, 0.08);
-        --accent-ring:        rgba(0, 0, 0, 0.35);
-        --accent-glow:        rgba(0, 0, 0, 0.12);
+        --panel:              #FFFFFF;
+        --panel-solid:        #FFFFFF;
+        --panel-border:       #D5E6DF;
+        --panel-border-strong: #9ADEC6;
+        --text-0:             #0E2B23;
+        --text-1:             #3F5A51;
+        --text-2:             #647871;
+        --accent:             #0D3A2F;
+        --accent-2:           #144D3F;
+        --accent-dim:         rgba(13, 58, 47, 0.08);
+        --accent-ring:        rgba(13, 58, 47, 0.35);
+        --accent-glow:        rgba(111, 227, 186, 0.35);
         --steel:              #3d6488;
         --steel-dim:          rgba(61, 100, 136, 0.10);
         --steel-glow:         rgba(61, 100, 136, 0.18);
@@ -644,50 +644,50 @@
         --danger:             #8a3d3d;
         --danger-dim:         rgba(138, 61, 61, 0.10);
         --danger-glow:        rgba(138, 61, 61, 0.18);
-        --shadow-lg:          0 20px 60px -20px rgba(0, 0, 0, 0.16), 0 4px 16px rgba(0, 0, 0, 0.06);
-        --shadow-sm:          0 2px 10px rgba(0, 0, 0, 0.06);
-        --scrollbar-thumb:    #d0d0d0;
-        --scrollbar-thumb-hover: #aaaaaa;
-        --toast-bg:           #ffffff;
-        --toast-border:       #aaaaaa;
-        --select-bg:          #ffffff;
-        --select-text:        #111111;
-        --select-border:      #e0e0e0;
-        --dev-panel-bg:       rgba(255, 255, 255, 0.95);
-        --dev-panel-border:   rgba(0, 0, 0, 0.2);
-        --dev-text:           #555555;
-        --dev-highlight:      #111111;
+        --shadow-lg:          0 20px 60px -20px rgba(13, 58, 47, 0.16), 0 4px 16px rgba(13, 58, 47, 0.06);
+        --shadow-sm:          0 2px 10px rgba(13, 58, 47, 0.06);
+        --scrollbar-thumb:    #9ADEC6;
+        --scrollbar-thumb-hover: #6FE3BA;
+        --toast-bg:           #FFFFFF;
+        --toast-border:       #D5E6DF;
+        --select-bg:          #FFFFFF;
+        --select-text:        #0E2B23;
+        --select-border:      #D5E6DF;
+        --dev-panel-bg:       #FFFFFF;
+        --dev-panel-border:   #D5E6DF;
+        --dev-text:           #3F5A51;
+        --dev-highlight:      #0D3A2F;
         --hl-fl-bg:           rgba(61, 100, 136, 0.10);
         --hl-fl-text:         #2a4560;
-        --hl-equip-bg:        rgba(61, 122, 104, 0.10);
-        --hl-equip-text:      #285a4a;
+        --hl-equip-bg:        rgba(111, 227, 186, 0.22);
+        --hl-equip-text:      #0D3A2F;
         --hl-mat-bg:          rgba(138, 61, 61, 0.10);
         --hl-mat-text:        #602a2a;
     }
 
     /* ================================================================
-       THEME: Minimal Mono (Dark)
-       Dark counterpart to Minimal Mono — true pure dark grayscale, minimal white/gray accents.
-       data-theme="mono-dark" triggers this theme.
+       THEME: Mint Forest (Dark)
+       Deep forest dark counterpart with bright mint accents.
+       data-theme="mint-forest-dark" triggers this theme.
        ================================================================ */
-    :root[data-theme="mono-dark"] {
-        --bg-0:               #121212;
-        --bg-1:               #1a1a1a;
-        --bg-2:               #222222;
-        --body-bg:            #121212;
+    :root[data-theme="mint-forest-dark"] {
+        --bg-0:               #09110E;
+        --bg-1:               #101B17;
+        --bg-2:               #16251F;
+        --body-bg:            #09110E;
         --body-bg-pattern:    none;
-        --panel:              #1a1a1a;
-        --panel-solid:        #1a1a1a;
-        --panel-border:       #2c2c2c;
-        --panel-border-strong: #444444;
-        --text-0:             #f0f0f0;
-        --text-1:             #a0a0a0;
-        --text-2:             #666666;
-        --accent:             #f0f0f0;
-        --accent-2:           #ffffff;
-        --accent-dim:         rgba(255, 255, 255, 0.12);
-        --accent-ring:        rgba(255, 255, 255, 0.40);
-        --accent-glow:        rgba(255, 255, 255, 0.18);
+        --panel:              #101B17;
+        --panel-solid:        #101B17;
+        --panel-border:       #1E2F28;
+        --panel-border-strong: #253B33;
+        --text-0:             #E7F3EE;
+        --text-1:             #8FA89E;
+        --text-2:             #6B8279;
+        --accent:             #6FE3BA;
+        --accent-2:           #84EAC6;
+        --accent-dim:         rgba(111, 227, 186, 0.12);
+        --accent-ring:        rgba(111, 227, 186, 0.45);
+        --accent-glow:        rgba(111, 227, 186, 0.2);
         --steel:              #8fa8c2;
         --steel-dim:          rgba(143, 168, 194, 0.14);
         --steel-glow:         rgba(143, 168, 194, 0.24);
@@ -705,21 +705,21 @@
         --danger-glow:        rgba(194, 122, 122, 0.24);
         --shadow-lg:          0 20px 60px -20px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.35);
         --shadow-sm:          0 2px 10px rgba(0, 0, 0, 0.30);
-        --scrollbar-thumb:    #2c2c2c;
-        --scrollbar-thumb-hover: #444444;
-        --toast-bg:           #1a1a1a;
-        --toast-border:       #444444;
-        --select-bg:          #222222;
-        --select-text:        #f0f0f0;
-        --select-border:      #2c2c2c;
-        --dev-panel-bg:       rgba(18, 18, 18, 0.95);
-        --dev-panel-border:   rgba(255, 255, 255, 0.2);
-        --dev-text:           #a0a0a0;
-        --dev-highlight:      #f0f0f0;
+        --scrollbar-thumb:    #253B33;
+        --scrollbar-thumb-hover: #3A5A4D;
+        --toast-bg:           #101B17;
+        --toast-border:       #253B33;
+        --select-bg:          #101B17;
+        --select-text:        #E7F3EE;
+        --select-border:      #253B33;
+        --dev-panel-bg:       #101B17;
+        --dev-panel-border:   #253B33;
+        --dev-text:           #8FA89E;
+        --dev-highlight:      #6FE3BA;
         --hl-fl-bg:           rgba(143, 168, 194, 0.16);
         --hl-fl-text:         #c0d2e2;
-        --hl-equip-bg:        rgba(127, 184, 168, 0.16);
-        --hl-equip-text:      #bfe0d4;
+        --hl-equip-bg:        rgba(111, 227, 186, 0.16);
+        --hl-equip-text:      #6FE3BA;
         --hl-mat-bg:          rgba(194, 122, 122, 0.16);
         --hl-mat-text:        #e0b8b8;
     }

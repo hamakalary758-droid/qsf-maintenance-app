@@ -37,7 +37,7 @@ const PAIRED_STYLES = [
   'dark-slate',
   'warm-sand',
   'purple',
-  'mono',
+  'mint-forest',
   'teal',
   'qsf',
   'wide',
@@ -49,7 +49,7 @@ const QSK_STYLES = [
   { id: 'dark-slate', label: 'Dark Slate' },
   { id: 'warm-sand', label: 'Warm Sand' },
   { id: 'purple', label: 'Purple' },
-  { id: 'mono', label: 'Mono' },
+  { id: 'mint-forest', label: 'Mint Forest' },
   { id: 'teal', label: 'Teal' },
   { id: 'qsf', label: 'QSF' },
   { id: 'wide', label: 'Wide' },
@@ -61,16 +61,23 @@ const QSK_THEME_FAMILIES: Record<string, { dark: string; light: string }> = {
   'dark-slate': { dark: 'dark-slate', light: 'dark-slate-light' },
   'warm-sand': { dark: 'warm-sand-dark', light: 'warm-sand' },
   purple: { dark: 'purple', light: 'purple-light' },
-  mono: { dark: 'mono-dark', light: 'mono' },
+  'mint-forest': { dark: 'mint-forest-dark', light: 'mint-forest' },
   teal: { dark: 'teal', light: 'teal-light' },
   qsf: { dark: 'qsf-dark', light: 'qsf' },
   wide: { dark: 'wide', light: 'wide-light' },
 };
 
+function normalizeQskTheme(theme: string): string {
+  if (theme === 'mono') return 'mint-forest';
+  if (theme === 'mono-dark') return 'mint-forest-dark';
+  return theme;
+}
+
 function getStyleFromQskTheme(theme: string): string {
   if (!theme) return 'glassy';
+  const normalized = normalizeQskTheme(theme);
   for (const [style, family] of Object.entries(QSK_THEME_FAMILIES)) {
-    if (family.dark === theme || family.light === theme || style === theme) {
+    if (family.dark === normalized || family.light === normalized || style === normalized) {
       return style;
     }
   }
@@ -131,7 +138,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [qskStyle, setQskStyle] = useState<string>(() => {
     try {
       const stored = localStorage.getItem(LS_QSK_THEME_KEY) || 'dark';
-      return getStyleFromQskTheme(stored);
+      const normalized = normalizeQskTheme(stored);
+      if (normalized !== stored) {
+        localStorage.setItem(LS_QSK_THEME_KEY, normalized);
+      }
+      return getStyleFromQskTheme(normalized);
     } catch {
       return 'glassy';
     }
@@ -290,7 +301,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       });
       try {
         const storedTheme = localStorage.getItem(LS_QSK_THEME_KEY) || 'dark';
-        setQskStyle(getStyleFromQskTheme(storedTheme));
+        const normalizedTheme = normalizeQskTheme(storedTheme);
+        if (normalizedTheme !== storedTheme) {
+          localStorage.setItem(LS_QSK_THEME_KEY, normalizedTheme);
+        }
+        setQskStyle(getStyleFromQskTheme(normalizedTheme));
         const storedDensity = localStorage.getItem(LS_QSK_DENSITY_KEY);
         setQskDensity(storedDensity === 'tight' ? 'tight' : 'wide');
       } catch {

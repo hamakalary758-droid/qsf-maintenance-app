@@ -18,6 +18,10 @@ h1{font-size:20px;margin:0 0 14px;color:#0f3d2e}
 .row:last-child{border:0}
 .row label{font-size:14px;flex:1}
 .row small{display:block;color:#6a7a71;font-size:11px}
+.row.stack{display:block}
+.row.stack label{display:block;margin-bottom:8px}
+.row.stack .in3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.row.stack .in3 input{width:100%;min-width:0;box-sizing:border-box}
 input{font-size:16px;padding:9px;border:1px solid #c9d6ce;border-radius:8px;transition:box-shadow .2s,border-color .2s;width:105px;text-align:right;background:#fff3a0}
 input.set{background:#fff;width:80px}
 .res{min-width:78px;text-align:right;font-weight:bold;color:#14573f;font-size:14px}
@@ -149,8 +153,8 @@ st.H.forEach((x,i)=>{h+=R('<b>'+'ABC'[i]+'.</b> '+x.n,'','H.'+i+'.v','')});
 h+='<div class="row"><label>Density (Liter to KG)</label>'+I('dens')+'</div></div><div class="tot" id="tt">Total diesel: <b id="n-dt"></b><br>Total HFO: <b id="n-ht"></b><br>HFO in KG: <b id="n-kg"></b></div>';
 document.getElementById('rd').innerHTML=h;
 let s='<div class="card"><b>Diesel tanks</b>';
-st.T.forEach((t,i)=>{s+='<div class="row"><label>'+t.dn+'<small>diameter m / length m / capacity L</small></label>'+I('T.'+i+'.D','set')+I('T.'+i+'.L','set')+I('T.'+i+'.cap','set')+'</div>'});
-s+='<div class="row"><label>Square tank<small>length m / width m / capacity L</small></label>'+I('S.x','set')+I('S.y','set')+I('S.cap','set')+'</div></div><div class="card"><b>HFO capacity (liters)</b>';
+st.T.forEach((t,i)=>{s+='<div class="row stack"><label>'+t.dn+'<small>diameter m / length m / capacity L</small></label><div class="in3">'+I('T.'+i+'.D','set')+I('T.'+i+'.L','set')+I('T.'+i+'.cap','set')+'</div></div>'});
+s+='<div class="row stack"><label>Square tank<small>length m / width m / capacity L</small></label><div class="in3">'+I('S.x','set')+I('S.y','set')+I('S.cap','set')+'</div></div></div><div class="card"><b>HFO capacity (liters)</b>';
 st.H.forEach((x,i)=>{s+='<div class="row"><label>'+x.n+'</label>'+I('H.'+i+'.cap','set')+'</div>'});
 document.getElementById('st').innerHTML=s+'</div>'}
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches,q=id=>document.getElementById(id);

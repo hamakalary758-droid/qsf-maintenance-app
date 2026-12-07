@@ -8556,21 +8556,28 @@
         const LS_THEME_KEY = 'qsk_theme_v2';
 
         const THEME_FAMILIES = {
-            glassy:       { dark: 'dark',            light: 'light' },
-            claude:       { dark: 'claude-dark',      light: 'claude-light' },
-            'dark-slate': { dark: 'dark-slate',       light: 'dark-slate-light' },
-            'warm-sand':  { dark: 'warm-sand-dark',   light: 'warm-sand' },
-            purple:       { dark: 'purple',           light: 'purple-light' },
-            mono:         { dark: 'mono-dark',        light: 'mono' },
-            teal:         { dark: 'teal',             light: 'teal-light' },
-            qsf:          { dark: 'qsf-dark',         light: 'qsf' },
-            wide:         { dark: 'wide',             light: 'wide-light' },
+            glassy:        { dark: 'dark',             light: 'light' },
+            claude:        { dark: 'claude-dark',      light: 'claude-light' },
+            'dark-slate':  { dark: 'dark-slate',       light: 'dark-slate-light' },
+            'warm-sand':   { dark: 'warm-sand-dark',   light: 'warm-sand' },
+            purple:        { dark: 'purple',           light: 'purple-light' },
+            'mint-forest': { dark: 'mint-forest-dark', light: 'mint-forest' },
+            teal:          { dark: 'teal',             light: 'teal-light' },
+            qsf:           { dark: 'qsf-dark',         light: 'qsf' },
+            wide:          { dark: 'wide',             light: 'wide-light' },
         };
+
+        function normalizeThemeName(theme) {
+            if (theme === 'mono') return 'mint-forest';
+            if (theme === 'mono-dark') return 'mint-forest-dark';
+            return theme;
+        }
 
         function getThemeFamily(theme) {
             if (!theme) return 'glassy';
+            const normalized = normalizeThemeName(theme);
             for (const [family, config] of Object.entries(THEME_FAMILIES)) {
-                if (config.dark === theme || config.light === theme || family === theme) {
+                if (config.dark === normalized || config.light === normalized || family === normalized) {
                     return family;
                 }
             }
@@ -8579,11 +8586,12 @@
 
         function getThemeMode(theme) {
             if (!theme) return 'dark';
+            const normalized = normalizeThemeName(theme);
             for (const config of Object.values(THEME_FAMILIES)) {
-                if (config.light === theme) return 'light';
-                if (config.dark === theme) return 'dark';
+                if (config.light === normalized) return 'light';
+                if (config.dark === normalized) return 'dark';
             }
-            return theme.includes('light') ? 'light' : 'dark';
+            return normalized.includes('light') ? 'light' : 'dark';
         }
 
         // Loads the saved theme preference (or defaults to dark) and applies it on startup.
@@ -8595,6 +8603,7 @@
 
         // Applies a theme to the document and persists it to localStorage.
         function setTheme(theme) {
+            theme = normalizeThemeName(theme);
             document.documentElement.setAttribute('data-theme', theme);
             try { localStorage.setItem(LS_THEME_KEY, theme); } catch (e) {}
             const mode = getThemeMode(theme);

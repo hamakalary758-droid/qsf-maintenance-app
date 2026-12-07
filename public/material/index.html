@@ -959,6 +959,43 @@
         shape-rendering: geometricPrecision;
       }
 
+      @media (max-width: 700px) {
+        .item-col-left {
+          position: relative;
+          z-index: 1;
+        }
+        .item-drawing-card {
+          order: 1;
+          position: sticky;
+          top: 0;
+          z-index: 20;
+          background-color: var(--card-bg);
+          padding: 8px 10px;
+          gap: 0;
+          animation: none;
+          transform: none;
+          box-shadow: var(--card-shadow-lift);
+        }
+        .card.item-drawing-card:active,
+        .card.item-drawing-card.is-touched,
+        .card.item-drawing-card:hover {
+          transform: none;
+        }
+        .item-drawing-card .name-card-top {
+          display: none;
+        }
+        .item-drawing-card .drawing-frame {
+          padding: 4px;
+        }
+        .item-drawing-card .drawing-frame svg {
+          height: min(24vh, 180px);
+          width: auto;
+          max-width: 100%;
+          margin-left: auto;
+          margin-right: auto;
+        }
+      }
+
       @keyframes boltShapeSwap {
         from {
           opacity: 0.45;
