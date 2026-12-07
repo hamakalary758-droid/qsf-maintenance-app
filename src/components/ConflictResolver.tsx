@@ -117,7 +117,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
               <h2 className="text-lg font-bold text-[var(--text-0)] flex items-center gap-2">
                 Sync Conflict Resolution
                 {conflicts.length > 0 && (
-                  <span className="text-xs px-2.5 py-0.5 rounded-full font-extrabold bg-amber-500 text-white">
+                  <span className="text-xs px-2.5 py-0.5 rounded-full font-extrabold bg-amber-500 text-[#0D3A2F]">
                     {conflicts.length}
                   </span>
                 )}

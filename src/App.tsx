@@ -656,7 +656,7 @@ export default function App() {
                   onClick={() => setActiveTab(item.id)}
                   className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[var(--accent)] text-white shadow-sm'
+                      ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
                       : 'text-[var(--text-2)] hover:bg-[var(--bg-2)] hover:text-[var(--text-0)]'
                   }`}
                 >
@@ -746,7 +746,7 @@ export default function App() {
                         onClick={() => setCurrentStepIndex(idx)}
                         className={`py-1.5 px-1 text-[10px] font-bold rounded-lg text-center truncate transition-all ${
                           isActive
-                            ? 'bg-[var(--accent)] text-white shadow-sm'
+                            ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
                             : isDone
                             ? 'bg-[var(--panel-border-strong)] text-[var(--text-1)] hover:bg-[var(--text-2)]'
                             : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
@@ -806,7 +806,7 @@ export default function App() {
                   <Button
                     icon={<ChevronRight className="rtl:rotate-180" />}
                     onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
-                    className="card-inner bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold shadow-md transition-all active:scale-95"
+                    className="card-inner bg-[var(--bright)] hover:bg-[var(--bright-hover)] text-[var(--on-bright)] font-bold shadow-md transition-all active:scale-95"
                   >
                     Next Step
                   </Button>
@@ -839,7 +839,7 @@ export default function App() {
                 type="button"
                 aria-label="Next step"
                 onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
-                className="sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer"
+                className="sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[var(--bright)] hover:bg-[var(--bright-hover)] text-[var(--on-bright)] flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5 rtl:rotate-180" />
               </button>

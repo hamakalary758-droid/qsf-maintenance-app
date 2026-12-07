@@ -58,7 +58,7 @@ export function BottomBar<T extends string>({
               aria-label={tab.label}
               onClick={() => onSelect(tab.id)}
               className={`relative z-10 w-[36px] h-[36px] shrink-0 rounded-full flex items-center justify-center transition-colors duration-300 motion-reduce:transition-none cursor-pointer ${
-                isActive ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+                isActive ? 'text-[var(--on-accent)]' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <div className="relative flex items-center justify-center">
@@ -67,7 +67,7 @@ export function BottomBar<T extends string>({
                   <span
                     className={`absolute -top-1.5 -right-3 rtl:-right-auto rtl:-left-3 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold leading-none flex items-center justify-center transition-colors duration-300 motion-reduce:transition-none ${
                       isActive
-                        ? 'bg-white text-slate-900'
+                        ? 'bg-[var(--on-accent)] text-[var(--accent)]'
                         : 'bg-slate-700 text-slate-100'
                     }`}
                   >

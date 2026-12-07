@@ -97,21 +97,21 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
       <div id="review-report-printable" className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:20px] space-y-6 shadow-sm overflow-hidden">
         
         {/* Header Block with Colored Band */}
-        <div className="p-5 bg-[var(--accent)] text-white flex flex-wrap justify-between items-start gap-4">
+        <div className="p-5 bg-[var(--accent)] text-[var(--on-accent)] flex flex-wrap justify-between items-start gap-4">
           <div>
-            <span className="inline-block px-3 py-1 bg-white/15 text-white text-xs font-bold rounded-full border border-white/20 shadow-xs">
+            <span className="inline-block px-3 py-1 bg-[var(--on-accent)]/15 text-[var(--on-accent)] text-xs font-bold rounded-full border border-[var(--on-accent)]/20 shadow-xs">
               {r.reportNumber || 'Pending Assignment'}
             </span>
-            <h1 className="text-xl font-extrabold text-white mt-2">
+            <h1 className="text-xl font-extrabold text-[var(--on-accent)] mt-2">
               {r.equipmentName || 'Equipment Maintenance Report'}
             </h1>
-            <p className="text-xs text-white/80 mt-0.5">{r.shutdownName || 'Shutdown Event'}</p>
+            <p className="text-xs text-[var(--on-accent)]/80 mt-0.5">{r.shutdownName || 'Shutdown Event'}</p>
           </div>
 
-          <div className="text-right text-xs space-y-1 bg-white/10 dark:bg-black/20 p-2.5 card-inner border border-white/10 backdrop-blur-xs">
-            <div><span className="text-white/70">Date:</span> <strong className="text-white ml-1">{r.date || 'N/A'}</strong></div>
-            <div><span className="text-white/70">Technician:</span> <strong className="text-white ml-1">{r.technicianName || 'N/A'} ({r.technicianId || 'N/A'})</strong></div>
-            <div><span className="text-white/70">Type:</span> <strong className="text-amber-300 ml-1 font-bold">{r.failureType || 'Mechanical'}</strong></div>
+          <div className="text-right text-xs space-y-1 bg-[var(--on-accent)]/10 dark:bg-black/25 p-2.5 card-inner border border-[var(--on-accent)]/15 backdrop-blur-xs">
+            <div><span className="text-[var(--on-accent)]/70">Date:</span> <strong className="text-[var(--on-accent)] ml-1">{r.date || 'N/A'}</strong></div>
+            <div><span className="text-[var(--on-accent)]/70">Technician:</span> <strong className="text-[var(--on-accent)] ml-1">{r.technicianName || 'N/A'} ({r.technicianId || 'N/A'})</strong></div>
+            <div><span className="text-[var(--on-accent)]/70">Type:</span> <strong className="text-[var(--on-accent)] ml-1 font-bold">{r.failureType || 'Mechanical'}</strong></div>
           </div>
         </div>
 
@@ -419,7 +419,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
           <Button
             onClick={onFinalize}
-            className="card-inner bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow-md transition-all active:scale-95 cursor-pointer"
+            className="card-inner bg-[var(--bright)] hover:bg-[var(--bright-hover)] text-[var(--on-bright)] font-extrabold shadow-md transition-all active:scale-95 cursor-pointer"
           >
             Finalize Report &rarr;
           </Button>

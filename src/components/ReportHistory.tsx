@@ -145,7 +145,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
               <Button
                 icon={<Archive />}
                 onClick={confirmArchive}
-                className="bg-amber-600 hover:bg-amber-500 text-white font-bold transition-colors shadow-sm cursor-pointer"
+                className="bg-amber-500 hover:bg-amber-400 text-[#0D3A2F] font-bold transition-colors shadow-sm cursor-pointer"
               >
                 Archive Report
               </Button>
@@ -211,7 +211,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             <Button
               icon={<Plus />}
               onClick={onNewReport}
-              className="card-inner bg-[var(--accent)] hover:bg-[var(--accent-2)] text-white font-bold shadow-md transition-transform active:scale-95 shrink-0 cursor-pointer"
+              className="card-inner bg-[var(--accent)] hover:bg-[var(--accent-2)] text-[var(--on-accent)] font-bold shadow-md transition-transform active:scale-95 shrink-0 cursor-pointer"
             >
               New Report
             </Button>
@@ -225,7 +225,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             onClick={() => setViewTab('active')}
             className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center space-x-1.5 ${
               viewTab === 'active'
-                ? 'bg-[var(--accent)] text-white shadow-sm'
+                ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-sm'
                 : 'text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--bg-2)]'
             }`}
           >
@@ -242,14 +242,14 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
             onClick={() => setViewTab('archived')}
             className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer flex items-center space-x-1.5 ${
               viewTab === 'archived'
-                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
                 : 'text-[var(--text-2)] hover:text-[var(--text-1)] hover:bg-[var(--bg-2)]'
             }`}
           >
             <Archive className="w-3.5 h-3.5" />
             <span>Archived</span>
             <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-              viewTab === 'archived' ? 'bg-[var(--panel-solid)] text-amber-300' : 'bg-[var(--bg-2)] text-[var(--text-2)]'
+              viewTab === 'archived' ? 'bg-[var(--panel-solid)] text-[var(--on-bright)]' : 'bg-[var(--bg-2)] text-[var(--text-2)]'
             }`}>
               {archivedReports.length}
             </span>
@@ -469,7 +469,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                   <Button
                     icon={<Eye />}
                     onClick={() => onSelectReport(r)}
-                    className="card-inner bg-[var(--accent-2)] hover:bg-[var(--accent)] text-white font-bold shadow-sm transition-colors cursor-pointer"
+                    className="card-inner bg-[var(--accent-2)] hover:bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-sm transition-colors cursor-pointer"
                   >
                     View / Edit
                   </Button>

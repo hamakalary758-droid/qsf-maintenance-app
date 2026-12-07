@@ -892,24 +892,30 @@
         transform: translateY(0);
     }
     .btn.primary {
-        background: linear-gradient(155deg, var(--accent), #e8602a);
+        background: var(--bright);
         border-color: transparent;
-        color: #1a0e08;
-        box-shadow: 0 8px 20px -8px rgba(255, 122, 61, 0.55), 0 0 24px -10px var(--accent-glow);
+        color: var(--on-bright);
+        box-shadow: 0 8px 20px -8px var(--bright-glow), 0 0 24px -10px var(--bright-glow);
     }
     .btn.primary:hover {
-        filter: brightness(1.07);
-        box-shadow: 0 8px 24px -6px rgba(255, 122, 61, 0.65), 0 0 30px -8px var(--accent-glow);
+        background: var(--bright-hover);
+        filter: none;
+        box-shadow: 0 8px 24px -6px var(--bright-glow), 0 0 30px -8px var(--bright-glow);
     }
     .btn.import-green {
-        background: linear-gradient(155deg, #34d17a, #1f9e56);
+        background: var(--bright);
         border-color: transparent;
-        color: #062712;
-        box-shadow: 0 8px 20px -8px rgba(52, 209, 122, 0.55), 0 0 24px -10px var(--teal-glow);
+        color: var(--on-bright);
+        box-shadow: 0 8px 20px -8px var(--bright-glow), 0 0 24px -10px var(--bright-glow);
     }
     .btn.import-green:hover {
-        filter: brightness(1.07);
-        box-shadow: 0 8px 24px -6px rgba(52, 209, 122, 0.65), 0 0 30px -8px var(--teal-glow);
+        background: var(--bright-hover);
+        filter: none;
+        box-shadow: 0 8px 24px -6px var(--bright-glow), 0 0 30px -8px var(--bright-glow);
+    }
+    .btn.primary svg,
+    .btn.import-green svg {
+        color: var(--on-bright);
     }
     .btn.ghost-danger {
         color: var(--danger);

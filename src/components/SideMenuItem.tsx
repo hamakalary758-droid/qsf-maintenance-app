@@ -355,7 +355,7 @@ export const SideMenuItem: React.FC<SideMenuItemProps> = ({
           onKeyDown={(e) => handleOptionKeyDown(e, idx)}
           className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
             opt.active
-              ? 'bg-[var(--accent)] text-white shadow-xs'
+              ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-xs'
               : 'text-[var(--text-1)] hover:bg-[var(--bg-2)] hover:text-[var(--text-0)]'
           }`}
         >

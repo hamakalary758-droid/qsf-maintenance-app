@@ -1018,7 +1018,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => onSelectTab(tab.id)}
                   className={`flex items-center gap-1.5 h-[32px] px-[12px] text-xs font-semibold rounded-full whitespace-nowrap transition-all ${
                     isActive
-                      ? 'bg-[var(--accent)] text-white shadow-sm'
+                      ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-sm'
                       : 'text-[var(--text-2)] hover:bg-[var(--bg-2)] hover:text-[var(--text-0)]'
                   }`}
                 >
@@ -1096,7 +1096,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setIsSyncModalOpen(false);
                       setIsConflictModalOpen(true);
                     }}
-                    className="w-full bg-amber-600 hover:bg-amber-500 text-white font-bold transition-colors shadow-sm cursor-pointer"
+                    className="w-full bg-amber-500 hover:bg-amber-400 text-[#0D3A2F] font-bold transition-colors shadow-sm cursor-pointer"
                   >
                     Open Conflict Resolver
                   </Button>
@@ -1143,7 +1143,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 icon={<RefreshCw className={syncInfo.state === 'syncing' ? 'animate-spin' : ''} />}
                 onClick={handleManualRetry}
                 disabled={syncInfo.state === 'syncing'}
-                className="bg-[var(--accent-2)] hover:bg-[var(--accent)] disabled:opacity-50 text-white font-bold rounded-xl shadow-md transition-transform active:scale-95"
+                className="bg-[var(--accent-2)] hover:bg-[var(--accent)] disabled:opacity-50 text-[var(--on-accent)] font-bold rounded-xl shadow-md transition-transform active:scale-95"
               >
                 {t('nav.retrySyncNow')}
               </Button>
