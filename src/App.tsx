@@ -653,7 +653,6 @@ export default function App() {
 
   return (
     <div
-      ref={appRef}
       className={`${
         isFullHeightIframeView ? 'h-dvh overflow-hidden overscroll-contain' : 'min-h-screen'
       } bg-[var(--bg-0)] text-[var(--text-0)] flex flex-col font-sans`}
@@ -684,277 +683,288 @@ export default function App() {
         }}
       />
 
-      {/* Home Screen */}
-      {isHomeView && (
-        <Home
-          onSelectQsf={() => setActiveView('qsf')}
-          onSelectQsk={() => setActiveView('qsk')}
-          onSelectDiesel={() => setActiveView('diesel')}
-          onSelectMaterial={() => setActiveView('material')}
-        />
-      )}
-
-      {/* Main Content Area — QSF (normal tabbed content) */}
+      {/* Scrolling Content Wrapper (Ref attached here) */}
       <div
-        className="flex-1 w-full flex"
-        style={{ display: activeView === 'qsf' ? undefined : 'none' }}
+        ref={appRef}
+        className="flex-1 flex flex-col w-full"
+        style={{ display: (isHomeView || activeView === 'qsf') ? undefined : 'none' }}
       >
-        {activeTab === 'dashboard' && (
-          <aside
-            aria-label="Dashboard navigation"
-            className="hidden sm:flex flex-col items-center w-[56px] shrink-0 py-4 gap-2 bg-[var(--panel-solid)] border-e border-[var(--panel-border)]"
-          >
-            {[
-              { id: 'new-report' as const, label: t('nav.newFieldReport'), icon: Plus },
-              { id: 'history' as const, label: t('history.title'), icon: History },
-              { id: 'dashboard' as const, label: t('nav.dashboard'), icon: BarChart3 }
-            ].map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-label={item.label}
-                  title={item.label}
-                  onClick={() => handleSelectTab(item.id)}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
-                      : 'text-[var(--text-2)] hover:bg-[var(--bg-2)] hover:text-[var(--text-0)]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                </button>
-              );
-            })}
-          </aside>
-        )}
-        <main
-          className={
-            activeTab === 'dashboard'
-              ? 'flex-1 min-w-0 max-w-5xl w-full mx-auto p-[16px] space-y-6'
-              : 'flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6'
-          }
-        >
-        
-        {/* Error Banner */}
-        {errorMsg && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm">
-            <div className="flex items-center space-x-2">
-              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
-              <span className="text-xs font-semibold">{errorMsg}</span>
-            </div>
-            <button
-              onClick={() => setErrorMsg(null)}
-              className="text-rose-500 hover:text-rose-700 p-1 rounded-lg cursor-pointer"
-              title="Dismiss error"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Draft Storage Quota Warning Banner */}
-        {draftWarning && (
-          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm">
-            <div className="flex items-start space-x-2">
-              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs">
-                <strong className="font-bold block">Local Storage Notice</strong>
-                <span>{draftWarning}</span>
-              </div>
-            </div>
-            <button
-              onClick={() => setDraftWarning(null)}
-              className="text-amber-600 hover:text-amber-800 dark:text-amber-400 p-1 rounded-lg cursor-pointer shrink-0"
-              title="Dismiss notice"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* TAB 1: NEW REPORT FORM WIZARD */}
-        {activeTab === 'new-report' && (
-          <>
-            <div className="space-y-4 pb-16 sm:pb-0">
-              
-              {/* Form Wizard Step Bar */}
-              <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] p-3 shadow-sm">
-                <div className="flex items-center justify-between mb-3 px-1">
-                  <div className="flex items-center space-x-2">
-                    <span className="font-extrabold text-xs text-[var(--accent)] uppercase tracking-wider">
-                      {formStepTitles[currentStepIndex]}
-                    </span>
-                    <span className="text-xs text-[var(--text-2)]">({currentStepIndex + 1} of {formStepTitles.length})</span>
-                  </div>
-                  <Button
-                    icon={<Trash2 />}
-                    onClick={handleDiscardDraft}
-                    className="card-inner font-semibold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                    title="Discard this draft and start fresh"
-                  >
-                    Discard
-                  </Button>
-                </div>
-
-                {/* Progress Steps Pills */}
-                <div className="grid grid-cols-6 gap-1 bg-[var(--bg-2)] p-1 card-inner">
-                  {formStepTitles.map((title, idx) => {
-                    const isActive = currentStepIndex === idx;
-                    const isDone = currentStepIndex > idx;
-                    return (
-                      <button
-                        key={idx}
-                        onClick={() => setCurrentStepIndex(idx)}
-                        className={`py-1.5 px-1 text-[10px] font-bold rounded-lg text-center truncate transition-all ${
-                          isActive
-                            ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
-                            : isDone
-                            ? 'bg-[var(--panel-border-strong)] text-[var(--text-1)] hover:bg-[var(--text-2)]'
-                            : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
-                        }`}
-                      >
-                        <span className="hidden sm:inline">{title}</span>
-                        <span className="sm:hidden">#{idx + 1}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Active Step Form Component */}
-              <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] sm:[--card-gap:24px] p-4 sm:p-6 shadow-sm">
-                {currentStepIndex === 0 && (
-                  <BasicInfoStep reportData={reportData} onChange={handleUpdateReportData} />
-                )}
-                {currentStepIndex === 1 && (
-                  <FiveWOneHStep reportData={reportData} onChange={handleUpdateReportData} />
-                )}
-                {currentStepIndex === 2 && (
-                  <FiveWhyStep reportData={reportData} onChange={handleUpdateReportData} geminiApiKey={geminiApiKey} />
-                )}
-                {currentStepIndex === 3 && (
-                  <ActionsAndPartsStep reportData={reportData} onChange={handleUpdateReportData} />
-                )}
-                {currentStepIndex === 4 && (
-                  <PhotoCaptureStep reportData={reportData} onChange={handleUpdateReportData} />
-                )}
-                {currentStepIndex === 5 && (
-                  <ReviewScreen
-                    reportData={reportData}
-                    validationErrors={validationErrors}
-                    onEditSection={(idx) => setCurrentStepIndex(idx)}
-                    onFinalize={handleFinalizeReport}
-                  />
-                )}
-              </div>
-
-              {/* Wizard Navigation Footer Buttons — Desktop (>= 640px) Strip */}
-              <div className="hidden sm:flex items-center justify-between gap-2 bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:14px] shadow-sm p-3.5">
-                <Button
-                  icon={<ChevronLeft className="rtl:rotate-180" />}
-                  onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
-                  disabled={currentStepIndex === 0}
-                  className="card-inner bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-bold disabled:opacity-40 transition-colors"
-                >
-                  Previous Step
-                </Button>
-
-                <div className="text-[11px] text-[var(--text-2)] font-medium hidden sm:block">
-                  Auto-Saved to Local Storage Cache
-                </div>
-
-                {currentStepIndex < formStepTitles.length - 1 ? (
-                  <Button
-                    icon={<ChevronRight className="rtl:rotate-180" />}
-                    onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
-                    className="card-inner bg-[var(--bright)] hover:bg-[var(--bright-hover)] text-[var(--on-bright)] font-bold shadow-md transition-all active:scale-95"
-                  >
-                    Next Step
-                  </Button>
-                ) : (
-                  <Button
-                    icon={
-                      <span className="icon-wrapper">
-                        <CheckCircle2 className={`icon-item hidden sm:inline ${showPulse ? 'inactive' : 'active'}`} />
-                        <Check className={`icon-item sm:hidden ${showPulse ? 'inactive' : 'active'}`} />
-                        <Sparkles className={`icon-item ${showPulse ? 'active' : 'inactive'}`} />
-                      </span>
-                    }
-                    onClick={handleFinalizeReport}
-                    className={`card-inner bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
-                  >
-                    Finalize & Save
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* Wizard Navigation Footer Buttons — Phone (< 640px) Round Side Buttons */}
-            <button
-              type="button"
-              aria-label="Previous step"
-              onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
-              disabled={currentStepIndex === 0}
-              className="sm:hidden fixed !m-0 start-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[#1e293b] ring-1 ring-white/10 shadow-[0_8px_24px_rgba(15,23,42,0.35)] text-[#cbd5e1] disabled:text-[#64748b] disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
-            </button>
-
-            {currentStepIndex < formStepTitles.length - 1 ? (
-              <button
-                type="button"
-                aria-label="Next step"
-                onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
-                className="sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[var(--bright)] hover:bg-[var(--bright-hover)] text-[var(--on-bright)] flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer"
-              >
-                <ChevronRight className="w-5 h-5 rtl:rotate-180" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-label="Finalize and save"
-                onClick={handleFinalizeReport}
-                className={`sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
-              >
-                <span className="icon-wrapper">
-                  <Check className={`icon-item ${showPulse ? 'inactive' : 'active'}`} />
-                  <Sparkles className={`icon-item ${showPulse ? 'active' : 'inactive'}`} />
-                </span>
-              </button>
-            )}
-          </>
-        )}
-
-        {/* TAB 2: HISTORY */}
-        {activeTab === 'history' && (
-          <ReportHistory
-            reports={reports}
-            isLoading={isLoadingReports}
-            onSelectReport={handleSelectReportToEdit}
-            onArchiveReport={handleArchiveReport}
-            onUnarchiveReport={handleUnarchiveReport}
-            onNewReport={handleNewReport}
-            onDuplicateReport={handleDuplicateReport}
-            onNewReportFromTemplate={handleNewReportFromTemplate}
-            transitioningReportId={transitioningReportId}
+        {/* Home Screen */}
+        {isHomeView && (
+          <Home
+            onSelectQsf={() => setActiveView('qsf')}
+            onSelectQsk={() => setActiveView('qsk')}
+            onSelectDiesel={() => setActiveView('diesel')}
+            onSelectMaterial={() => setActiveView('material')}
           />
         )}
 
-        {/* TAB 3: DASHBOARD */}
-        {activeTab === 'dashboard' && <Dashboard reports={reports} />}
+        {/* Main Content Area — QSF (normal tabbed content) */}
+        <div
+          className="flex-1 w-full flex"
+          style={{ display: activeView === 'qsf' ? undefined : 'none' }}
+        >
+          {activeTab === 'dashboard' && (
+            <aside
+              aria-label="Dashboard navigation"
+              className="hidden sm:flex flex-col items-center w-[56px] shrink-0 py-4 gap-2 bg-[var(--panel-solid)] border-e border-[var(--panel-border)]"
+            >
+              {[
+                { id: 'new-report' as const, label: t('nav.newFieldReport'), icon: Plus },
+                { id: 'history' as const, label: t('history.title'), icon: History },
+                { id: 'dashboard' as const, label: t('nav.dashboard'), icon: BarChart3 }
+              ].map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={item.label}
+                    title={item.label}
+                    onClick={() => handleSelectTab(item.id)}
+                    className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
+                        : 'text-[var(--text-2)] hover:bg-[var(--bg-2)] hover:text-[var(--text-0)]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </button>
+                );
+              })}
+            </aside>
+          )}
+          <main
+            className={
+              activeTab === 'dashboard'
+                ? 'flex-1 min-w-0 max-w-5xl w-full mx-auto p-[16px] space-y-6'
+                : 'flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6'
+            }
+          >
+          
+          {/* Error Banner */}
+          {errorMsg && (
+            <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm">
+              <div className="flex items-center space-x-2">
+                <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                <span className="text-xs font-semibold">{errorMsg}</span>
+              </div>
+              <button
+                onClick={() => setErrorMsg(null)}
+                className="text-rose-500 hover:text-rose-700 p-1 rounded-lg cursor-pointer"
+                title="Dismiss error"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-        {/* TAB 4: PHASE 2 SAFETY NET */}
-        {activeTab === 'setup-guide' && <SetupGuide />}
+          {/* Draft Storage Quota Warning Banner */}
+          {draftWarning && (
+            <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm">
+              <div className="flex items-start space-x-2">
+                <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="text-xs">
+                  <strong className="font-bold block">Local Storage Notice</strong>
+                  <span>{draftWarning}</span>
+                </div>
+              </div>
+              <button
+                onClick={() => setDraftWarning(null)}
+                className="text-amber-600 hover:text-amber-800 dark:text-amber-400 p-1 rounded-lg cursor-pointer shrink-0"
+                title="Dismiss notice"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-        {/* TAB 5: 23-STEP CHECKLIST */}
-        {activeTab === 'phase-checklist' && (
-          <PhaseTracker onSelectTab={(tab) => handleSelectTab(tab)} />
-        )}
-        </main>
+          {/* TAB 1: NEW REPORT FORM WIZARD */}
+          {activeTab === 'new-report' && (
+            <>
+              <div className="space-y-4 pb-16 sm:pb-0">
+                
+                {/* Form Wizard Step Bar */}
+                <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:12px] p-3 shadow-sm">
+                  <div className="flex items-center justify-between mb-3 px-1">
+                    <div className="flex items-center space-x-2">
+                      <span className="font-extrabold text-xs text-[var(--accent)] uppercase tracking-wider">
+                        {formStepTitles[currentStepIndex]}
+                      </span>
+                      <span className="text-xs text-[var(--text-2)]">({currentStepIndex + 1} of {formStepTitles.length})</span>
+                    </div>
+                    <Button
+                      icon={<Trash2 />}
+                      onClick={handleDiscardDraft}
+                      className="card-inner font-semibold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
+                      title="Discard this draft and start fresh"
+                    >
+                      Discard
+                    </Button>
+                  </div>
+
+                  {/* Progress Steps Pills */}
+                  <div className="grid grid-cols-6 gap-1 bg-[var(--bg-2)] p-1 card-inner">
+                    {formStepTitles.map((title, idx) => {
+                      const isActive = currentStepIndex === idx;
+                      const isDone = currentStepIndex > idx;
+                      return (
+                        <button
+                          key={idx}
+                          onClick={() => setCurrentStepIndex(idx)}
+                          className={`py-1.5 px-1 text-[10px] font-bold rounded-lg text-center truncate transition-all ${
+                            isActive
+                              ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
+                              : isDone
+                              ? 'bg-[var(--panel-border-strong)] text-[var(--text-1)] hover:bg-[var(--text-2)]'
+                              : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                          }`}
+                        >
+                          <span className="hidden sm:inline">{title}</span>
+                          <span className="sm:hidden">#{idx + 1}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Active Step Form Component */}
+                <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] sm:[--card-gap:24px] p-4 sm:p-6 shadow-sm">
+                  {currentStepIndex === 0 && (
+                    <BasicInfoStep reportData={reportData} onChange={handleUpdateReportData} />
+                  )}
+                  {currentStepIndex === 1 && (
+                    <FiveWOneHStep reportData={reportData} onChange={handleUpdateReportData} />
+                  )}
+                  {currentStepIndex === 2 && (
+                    <FiveWhyStep reportData={reportData} onChange={handleUpdateReportData} geminiApiKey={geminiApiKey} />
+                  )}
+                  {currentStepIndex === 3 && (
+                    <ActionsAndPartsStep reportData={reportData} onChange={handleUpdateReportData} />
+                  )}
+                  {currentStepIndex === 4 && (
+                    <PhotoCaptureStep reportData={reportData} onChange={handleUpdateReportData} />
+                  )}
+                  {currentStepIndex === 5 && (
+                    <ReviewScreen
+                      reportData={reportData}
+                      validationErrors={validationErrors}
+                      onEditSection={(idx) => setCurrentStepIndex(idx)}
+                      onFinalize={handleFinalizeReport}
+                    />
+                  )}
+                </div>
+
+                {/* Wizard Navigation Footer Buttons — Desktop (>= 640px) Strip */}
+                <div className="hidden sm:flex items-center justify-between gap-2 bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:14px] shadow-sm p-3.5">
+                  <Button
+                    icon={<ChevronLeft className="rtl:rotate-180" />}
+                    onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+                    disabled={currentStepIndex === 0}
+                    className="card-inner bg-[var(--bg-2)] hover:bg-[var(--panel-border-strong)] text-[var(--text-1)] font-bold disabled:opacity-40 transition-colors"
+                  >
+                    Previous Step
+                  </Button>
+
+                  <div className="text-[11px] text-[var(--text-2)] font-medium hidden sm:block">
+                    Auto-Saved to Local Storage Cache
+                  </div>
+
+                  {currentStepIndex < formStepTitles.length - 1 ? (
+                    <Button
+                      icon={<ChevronRight className="rtl:rotate-180" />}
+                      onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
+                      className="card-inner bg-[var(--bright)] hover:bg-[var(--bright-hover)] text-[var(--on-bright)] font-bold shadow-md transition-all active:scale-95"
+                    >
+                      Next Step
+                    </Button>
+                  ) : (
+                    <Button
+                      icon={
+                        <span className="icon-wrapper">
+                          <CheckCircle2 className={`icon-item hidden sm:inline ${showPulse ? 'inactive' : 'active'}`} />
+                          <Check className={`icon-item sm:hidden ${showPulse ? 'inactive' : 'active'}`} />
+                          <Sparkles className={`icon-item ${showPulse ? 'active' : 'inactive'}`} />
+                        </span>
+                      }
+                      onClick={handleFinalizeReport}
+                      className={`card-inner bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
+                    >
+                      Finalize & Save
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* TAB 2: HISTORY */}
+          {activeTab === 'history' && (
+            <ReportHistory
+              reports={reports}
+              isLoading={isLoadingReports}
+              onSelectReport={handleSelectReportToEdit}
+              onArchiveReport={handleArchiveReport}
+              onUnarchiveReport={handleUnarchiveReport}
+              onNewReport={handleNewReport}
+              onDuplicateReport={handleDuplicateReport}
+              onNewReportFromTemplate={handleNewReportFromTemplate}
+              transitioningReportId={transitioningReportId}
+            />
+          )}
+
+          {/* TAB 3: DASHBOARD */}
+          {activeTab === 'dashboard' && <Dashboard reports={reports} />}
+
+          {/* TAB 4: PHASE 2 SAFETY NET */}
+          {activeTab === 'setup-guide' && <SetupGuide />}
+
+          {/* TAB 5: 23-STEP CHECKLIST */}
+          {activeTab === 'phase-checklist' && (
+            <PhaseTracker onSelectTab={(tab) => handleSelectTab(tab)} />
+          )}
+          </main>
+        </div>
       </div>
+
+      {/* Wizard Navigation Footer Buttons — Phone (< 640px) Round Side Buttons (Moved outside content wrapper) */}
+      {activeView === 'qsf' && activeTab === 'new-report' && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous step"
+            onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+            disabled={currentStepIndex === 0}
+            className="sm:hidden fixed !m-0 start-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[#1e293b] ring-1 ring-white/10 shadow-[0_8px_24px_rgba(15,23,42,0.35)] text-[#cbd5e1] disabled:text-[#64748b] disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5 rtl:rotate-180" />
+          </button>
+
+          {currentStepIndex < formStepTitles.length - 1 ? (
+            <button
+              type="button"
+              aria-label="Next step"
+              onClick={() => setCurrentStepIndex((prev) => Math.min(formStepTitles.length - 1, prev + 1))}
+              className="sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-[var(--bright)] hover:bg-[var(--bright-hover)] text-[var(--on-bright)] flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5 rtl:rotate-180" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Finalize and save"
+              onClick={handleFinalizeReport}
+              className={`sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
+            >
+              <span className="icon-wrapper">
+                <Check className={`icon-item ${showPulse ? 'inactive' : 'active'}`} />
+                <Sparkles className={`icon-item ${showPulse ? 'active' : 'inactive'}`} />
+              </span>
+            </button>
+          )}
+        </>
+      )}
 
       {/* Main Content Area — QSK Master Data Explorer (embedded, unmodified app, kept mounted so its session persists across toggles) */}
       <main
