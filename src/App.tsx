@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { MaintenanceReport, AppTab } from './types';
 import {
   getReportsFromStorage,
@@ -33,7 +34,7 @@ import { ReviewScreen } from './components/ReviewScreen';
 import { Dashboard } from './components/Dashboard';
 import { EquipmentTemplate } from './constants/equipmentTemplates';
 import { useLanguage } from './contexts/LanguageContext';
-import { ChevronLeft, ChevronRight, Check, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package, Plus, History, BarChart3 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Check, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package, Plus, History, BarChart3, Sparkles } from 'lucide-react';
 
 type QskRibbonTab = 'home' | 'templatechecker' | 'materialchecker';
 
@@ -58,6 +59,8 @@ export default function App() {
   const [showDiscardModal, setShowDiscardModal] = useState<boolean>(false);
   const [validationErrors, setValidationErrors] = useState<ValidationError[]>([]);
   const [geminiApiKey, setGeminiApiKey] = useState<string>('');
+  const [transitioningReportId, setTransitioningReportId] = useState<string | null>(null);
+  const isSavingRef = useRef<boolean>(false);
 
   // Current active form report draft
   const [reportData, setReportData] = useState<Partial<MaintenanceReport>>({
@@ -220,13 +223,13 @@ export default function App() {
 
   useEffect(() => {
     if (!isFullHeightIframeView) return;
-    const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
-    const prevBodyOverscroll = document.body.style.overscrollBehavior;
-    document.documentElement.style.overscrollBehavior = 'none';
-    document.body.style.overscrollBehavior = 'none';
+    const prevHtmlOverscroll = document.documentElement.style.overscrollBehaviorY;
+    const prevBodyOverscroll = document.body.style.overscrollBehaviorY;
+    document.documentElement.style.overscrollBehaviorY = 'contain';
+    document.body.style.overscrollBehaviorY = 'contain';
     return () => {
-      document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
-      document.body.style.overscrollBehavior = prevBodyOverscroll;
+      document.documentElement.style.overscrollBehaviorY = prevHtmlOverscroll;
+      document.body.style.overscrollBehaviorY = prevBodyOverscroll;
     };
   }, [isFullHeightIframeView]);
 
@@ -327,7 +330,34 @@ export default function App() {
     }
   };
 
+  const handleSelectTab = (tab: AppTab) => {
+    if (tab === 'history' && reportData.id) {
+      setTransitioningReportId(reportData.id);
+    }
+    const runTransition = () => {
+      flushSync(() => {
+        setActiveTab(tab);
+        setActiveView('qsf');
+      });
+    };
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion || typeof document.startViewTransition !== 'function') {
+      runTransition();
+      setTransitioningReportId(null);
+    } else {
+      const transition = document.startViewTransition(() => {
+        runTransition();
+      });
+      transition.finished.finally(() => {
+        setTransitioningReportId(null);
+      });
+    }
+  };
+
   const handleFinalizeReport = async () => {
+    if (isSavingRef.current) return;
+
     // 1. Strict validation gate — kill fallback chains
     const validationResult = validateReportForFinalization(reportData);
     if (!validationResult.valid) {
@@ -337,6 +367,7 @@ export default function App() {
       return;
     }
 
+    isSavingRef.current = true;
     setValidationErrors([]);
     setErrorMsg(null);
 
@@ -370,42 +401,72 @@ export default function App() {
       setReports(updatedList);
       await clearDraftTextOnly();
 
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       setShowPulse(true);
-      setTimeout(() => setShowPulse(false), 600);
 
-      // Reset draft form for next entry
-      setReportData({
-        id: generateReportId(),
-        reportNumber: '',
-        title: '',
-        technicianName: '',
-        technicianId: '',
-        date: new Date().toISOString().split('T')[0],
-        shutdownName: '',
-        equipmentName: '',
-        equipmentCode: '',
-        location: '',
-        failureType: 'Mechanical Failure',
-        fiveWOneH: { what: '', when: '', where: '', who: '', which: '', how: '' },
-        fiveWhy: { why1: '', why2: '', why3: '', why4: '', why5: '' },
-        correctiveActions: [],
-        spareParts: [],
-        photos: [],
-        status: 'Draft'
-      });
+      const finishSaveAndNavigate = () => {
+        setReportData({
+          id: generateReportId(),
+          reportNumber: '',
+          title: '',
+          technicianName: '',
+          technicianId: '',
+          date: new Date().toISOString().split('T')[0],
+          shutdownName: '',
+          equipmentName: '',
+          equipmentCode: '',
+          location: '',
+          failureType: 'Mechanical Failure',
+          fiveWOneH: { what: '', when: '', where: '', who: '', which: '', how: '' },
+          fiveWhy: { why1: '', why2: '', why3: '', why4: '', why5: '' },
+          correctiveActions: [],
+          spareParts: [],
+          photos: [],
+          status: 'Draft'
+        });
+        setCurrentStepIndex(0);
+        setShowPulse(false);
+        isSavingRef.current = false;
+        handleSelectTab('history');
+      };
 
-      setCurrentStepIndex(0);
-      setActiveTab('history');
+      if (prefersReducedMotion) {
+        finishSaveAndNavigate();
+      } else {
+        setTimeout(() => {
+          finishSaveAndNavigate();
+        }, 600);
+      }
     } catch (err) {
+      isSavingRef.current = false;
+      setShowPulse(false);
       setErrorMsg("Couldn't save report, check your connection. Your draft is safely saved locally.");
     }
   };
 
   const handleSelectReportToEdit = (report: MaintenanceReport) => {
-    setReportData(report);
-    setValidationErrors([]);
-    setCurrentStepIndex(5); // Go straight to Review Screen for full view
-    setActiveTab('new-report');
+    setTransitioningReportId(report.id);
+    const runTransition = () => {
+      flushSync(() => {
+        setReportData(report);
+        setValidationErrors([]);
+        setCurrentStepIndex(5); // Go straight to Review Screen for full view
+        setActiveTab('new-report');
+      });
+    };
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion || typeof document.startViewTransition !== 'function') {
+      runTransition();
+      setTransitioningReportId(null);
+    } else {
+      const transition = document.startViewTransition(() => {
+        runTransition();
+      });
+      transition.finished.finally(() => {
+        setTransitioningReportId(null);
+      });
+    }
   };
 
   const handleNewReport = () => {
@@ -590,16 +651,13 @@ export default function App() {
   return (
     <div
       className={`${
-        isFullHeightIframeView ? 'h-dvh overflow-hidden overscroll-none' : 'min-h-screen'
+        isFullHeightIframeView ? 'h-dvh overflow-hidden overscroll-contain' : 'min-h-screen'
       } bg-[var(--bg-0)] text-[var(--text-0)] flex flex-col font-sans`}
     >
       {/* Navbar Header */}
       <Navbar
         activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          setActiveView('qsf');
-        }}
+        onSelectTab={(tab) => handleSelectTab(tab)}
         reportCount={reports.length}
         reports={reports}
         theme={theme}
@@ -655,7 +713,7 @@ export default function App() {
                   type="button"
                   aria-label={item.label}
                   title={item.label}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => handleSelectTab(item.id)}
                   className={`w-10 h-10 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     isActive
                       ? 'bg-[var(--bright)] text-[var(--on-bright)] hover:bg-[var(--bright-hover)] shadow-sm'
@@ -671,8 +729,8 @@ export default function App() {
         <main
           className={
             activeTab === 'dashboard'
-              ? 'flex-1 min-w-0 max-w-5xl w-full mx-auto p-[16px] space-y-6'
-              : 'flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6'
+              ? 'flex-1 min-w-0 max-w-5xl w-full mx-auto p-[16px] space-y-6 rubber-band-scroll'
+              : 'flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6 rubber-band-scroll'
           }
         >
         
@@ -695,7 +753,7 @@ export default function App() {
 
         {/* Draft Storage Quota Warning Banner */}
         {draftWarning && (
-          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm animate-fadeIn">
+          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-2xl flex items-center justify-between shadow-sm">
             <div className="flex items-start space-x-2">
               <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="text-xs">
@@ -814,7 +872,13 @@ export default function App() {
                   </Button>
                 ) : (
                   <Button
-                    icon={<CheckCircle2 />}
+                    icon={
+                      <span className="icon-wrapper">
+                        <CheckCircle2 className={`icon-item hidden sm:inline ${showPulse ? 'inactive' : 'active'}`} />
+                        <Check className={`icon-item sm:hidden ${showPulse ? 'inactive' : 'active'}`} />
+                        <Sparkles className={`icon-item ${showPulse ? 'active' : 'inactive'}`} />
+                      </span>
+                    }
                     onClick={handleFinalizeReport}
                     className={`card-inner bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
                   >
@@ -851,7 +915,10 @@ export default function App() {
                 onClick={handleFinalizeReport}
                 className={`sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
               >
-                <Check className="w-5 h-5" />
+                <span className="icon-wrapper">
+                  <Check className={`icon-item ${showPulse ? 'inactive' : 'active'}`} />
+                  <Sparkles className={`icon-item ${showPulse ? 'active' : 'inactive'}`} />
+                </span>
               </button>
             )}
           </>
@@ -868,6 +935,7 @@ export default function App() {
             onNewReport={handleNewReport}
             onDuplicateReport={handleDuplicateReport}
             onNewReportFromTemplate={handleNewReportFromTemplate}
+            transitioningReportId={transitioningReportId}
           />
         )}
 
@@ -879,7 +947,7 @@ export default function App() {
 
         {/* TAB 5: 23-STEP CHECKLIST */}
         {activeTab === 'phase-checklist' && (
-          <PhaseTracker onSelectTab={(tab) => setActiveTab(tab)} />
+          <PhaseTracker onSelectTab={(tab) => handleSelectTab(tab)} />
         )}
         </main>
       </div>
@@ -945,11 +1013,11 @@ export default function App() {
       {/* Discard Draft Confirmation Modal */}
       {showDiscardModal && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 popup-dim-bg"
           onClick={() => setShowDiscardModal(false)}
         >
           <div
-            className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 popup-box"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start space-x-3.5">

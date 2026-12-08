@@ -10,7 +10,7 @@ interface BasicInfoStepProps {
 
 export const BasicInfoStep: React.FC<BasicInfoStepProps> = ({ reportData, onChange }) => {
   return (
-    <div className="space-y-4 animate-fadeIn">
+    <div className="space-y-4 rubber-band-scroll">
       <div className="bg-[var(--accent-dim)] border border-[var(--accent)]/30 rounded-xl card-inner-mobile-only p-3.5 text-xs text-[var(--text-0)] flex items-start space-x-2">
         <Activity className="w-4 h-4 text-[var(--accent)] flex-shrink-0 mt-0.5" />
         <div>

@@ -85,7 +85,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
   };
 
   return (
-    <div className="space-y-4 animate-fadeIn">
+    <div className="space-y-4 rubber-band-scroll">
       <div className="bg-purple-50 border border-purple-200 card-shell [--card-gap:14px] p-3.5 text-xs text-purple-900 flex items-start justify-between">
         <div className="flex items-start space-x-2">
           <Camera className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
@@ -154,7 +154,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
           {photos.map((ph, idx) => (
-            <div key={ph.id} className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:8px] overflow-hidden shadow-sm flex flex-col justify-between">
+            <div key={ph.id} className="reveal-mask bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:8px] overflow-hidden shadow-sm flex flex-col justify-between">
               <div className="relative aspect-video bg-slate-900 group">
                 <img
                   src={ph.url}

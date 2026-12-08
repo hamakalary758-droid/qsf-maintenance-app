@@ -15,6 +15,7 @@ interface ReportHistoryProps {
   onNewReport: () => void;
   onDuplicateReport: (report: MaintenanceReport) => void;
   onNewReportFromTemplate: (template: EquipmentTemplate) => void;
+  transitioningReportId?: string | null;
 }
 
 export const ReportHistory: React.FC<ReportHistoryProps> = ({
@@ -25,7 +26,8 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
   onUnarchiveReport,
   onNewReport,
   onDuplicateReport,
-  onNewReportFromTemplate
+  onNewReportFromTemplate,
+  transitioningReportId
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFailureType, setSelectedFailureType] = useState('ALL');
@@ -97,11 +99,11 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn pb-12">
+    <div className="space-y-6 rubber-band-scroll pb-12">
       {/* Archive Confirmation Modal */}
       {reportToArchive && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 animate-fadeIn">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 popup-dim-bg">
+          <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 popup-box">
             <div className="flex items-start space-x-3">
               <div className="p-2.5 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl shrink-0">
                 <Archive className="w-5 h-5" />
@@ -407,6 +409,9 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
           {filteredReports.map((r) => (
             <div
               key={r.id}
+              style={{
+                viewTransitionName: transitioningReportId === r.id ? `report-card-${r.id}` : undefined
+              }}
               className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4 shadow-sm hover:shadow-md transition-all flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4"
             >
               {/* Left Column: Report Meta */}
@@ -539,4 +544,3 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
     </div>
   );
 };
-

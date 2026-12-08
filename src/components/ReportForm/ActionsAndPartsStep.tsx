@@ -59,7 +59,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
   const totalPartCost = spareParts.reduce((acc, p) => acc + (p.quantity || 0) * (p.unitCost || 0), 0);
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 rubber-band-scroll">
       {/* 1. Corrective Actions Section */}
       <div className="space-y-3">
         <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 card-shell [--card-gap:12px] p-3">

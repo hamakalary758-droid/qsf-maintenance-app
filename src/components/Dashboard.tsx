@@ -50,8 +50,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
   return (
-    <div className="space-y-6 animate-fadeIn">
-      <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">
+    <div className="space-y-6 rubber-band-scroll">
+      <div
+        className="reveal-mask bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md"
+        style={{ animationDelay: `${Math.min(0, 6) * 80}ms` }}
+      >
         <h2 className="text-xl font-bold text-[var(--text-0)] flex items-center gap-2">
           <BarChart3 className="w-5 h-5 text-[var(--accent)]" />
           Maintenance Dashboard
@@ -59,7 +62,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
         <p className="text-xs text-[var(--text-1)] mt-0.5">Summary across all {stats.total} report(s) in history.</p>
       </div>
 
-      <div className="flex flex-wrap items-stretch gap-[12px]">
+      <div
+        className="reveal-mask flex flex-wrap items-stretch gap-[12px]"
+        style={{ animationDelay: `${Math.min(1, 6) * 80}ms` }}
+      >
         <div className="w-[126px] max-w-[126px] shrink-0 min-w-0 bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-[12px] p-4">
           <p className="text-xs text-[var(--text-2)] font-semibold break-words">Total Reports</p>
           <p className="text-3xl font-bold text-[var(--text-0)] break-words">{stats.total}</p>
@@ -78,7 +84,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
       </div>
 
       {/* Part P: Spare Parts Cost Card */}
-      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
+      <div
+        className="reveal-mask bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4"
+        style={{ animationDelay: `${Math.min(2, 6) * 80}ms` }}
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-3 border-b border-[var(--panel-border)]">
           <h3 className="text-sm font-bold text-[var(--text-0)] flex items-center gap-1.5">
             <DollarSign className="w-4 h-4 text-emerald-500" /> Spare Parts & Materials Cost
@@ -109,7 +118,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
         </div>
       </div>
 
-      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
+      <div
+        className="reveal-mask bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4"
+        style={{ animationDelay: `${Math.min(3, 6) * 80}ms` }}
+      >
         <h3 className="text-sm font-bold text-[var(--text-0)] flex items-center gap-1.5 mb-3">
           <AlertCircle className="w-4 h-4 text-amber-500" /> Failure Types Breakdown
         </h3>
@@ -126,7 +138,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
         </div>
       </div>
 
-      <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
+      <div
+        className="reveal-mask bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4"
+        style={{ animationDelay: `${Math.min(4, 6) * 80}ms` }}
+      >
         <h3 className="text-sm font-bold text-[var(--text-0)] flex items-center gap-1.5 mb-3">
           <Repeat className="w-4 h-4 text-rose-500" /> Equipment With Repeat Issues
         </h3>
@@ -146,7 +161,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
       </div>
 
       {stats.byShutdownSorted.length > 0 && (
-        <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4">
+        <div
+          className="reveal-mask bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:16px] p-4"
+          style={{ animationDelay: `${Math.min(5, 6) * 80}ms` }}
+        >
           <h3 className="text-sm font-bold text-[var(--text-0)] mb-3">Reports Per Shutdown</h3>
           <div className="space-y-1.5">
             {stats.byShutdownSorted.map(([name, count]) => (
@@ -164,4 +182,3 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
     </div>
   );
 };
-

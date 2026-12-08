@@ -106,6 +106,10 @@ button:focus:not(:focus-visible) { outline: none; }
     transform: translate(-50%, -50%);
     pointer-events: auto;
   }
+
+  .rubber-band-scroll {
+    overscroll-behavior-y: contain;
+  }
 }
 
 @keyframes savePulseRing {
@@ -119,6 +123,72 @@ button:focus:not(:focus-visible) { outline: none; }
   }
 }
 
+@keyframes dimFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popupZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.popup-dim-bg {
+  animation: dimFadeIn 0.3s ease forwards;
+}
+
+.popup-box {
+  animation: popupZoomIn 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+/* Point 1: View Transitions */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Point 2: Reveal Mask */
+@keyframes revealMaskLtr {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes revealMaskRtl {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.reveal-mask {
+  animation: revealMaskLtr 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 1 forwards;
+  will-change: clip-path;
+}
+
+[dir="rtl"] .reveal-mask,
+html[dir="rtl"] .reveal-mask,
+.rtl .reveal-mask {
+  animation: revealMaskRtl 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) 1 forwards;
+}
+
 @media (max-width: 639px) {
   .card-inner-mobile-only {
     border-radius: max(calc(var(--card-radius) / 2), calc(var(--card-radius) - var(--card-gap)));
@@ -127,8 +197,15 @@ button:focus:not(:focus-visible) { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .save-pulse-btn.pulsing::after,
-  .icon-item {
+  .icon-item,
+  .reveal-mask,
+  .popup-dim-bg,
+  .popup-box,
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
     animation: none !important;
     transition: none !important;
+    clip-path: inset(0 0 0 0) !important;
   }
 }

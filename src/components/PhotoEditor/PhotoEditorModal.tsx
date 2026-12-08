@@ -792,8 +792,8 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({ photo, onSav
   ];
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-3xl w-full p-4 shadow-2xl space-y-3">
+    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto popup-dim-bg">
+      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-3xl w-full p-4 shadow-2xl space-y-3 popup-box">
         
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">

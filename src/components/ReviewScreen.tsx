@@ -32,7 +32,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
   };
 
   return (
-    <div className="space-y-6 animate-fadeIn pb-12">
+    <div className="space-y-6 rubber-band-scroll pb-12">
       
       {/* Banner */}
       <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">
@@ -61,7 +61,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
       {/* Validation Errors Notice (Top) */}
       {hasErrors && (
-        <div className="bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800 rounded-xl p-4 space-y-2.5 animate-fadeIn">
+        <div className="bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-300 dark:border-rose-800 rounded-xl p-4 space-y-2.5">
           <div className="flex items-center space-x-2 text-rose-800 dark:text-rose-200">
             <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
             <h3 className="font-bold text-xs uppercase tracking-wider">
@@ -94,7 +94,13 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
         </div>
       )}
 
-      <div id="review-report-printable" className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:20px] space-y-6 shadow-sm overflow-hidden">
+      <div
+        id="review-report-printable"
+        style={{
+          viewTransitionName: r.id ? `report-card-${r.id}` : undefined
+        }}
+        className="bg-[var(--panel-solid)] border border-[var(--panel-border)] card-shell [--card-gap:20px] space-y-6 shadow-sm overflow-hidden"
+      >
         
         {/* Header Block with Colored Band */}
         <div className="p-5 bg-[var(--accent)] text-[var(--on-accent)] flex flex-wrap justify-between items-start gap-4">
@@ -332,7 +338,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {photos.map((ph, idx) => (
-                <div key={ph.id || idx} className="border border-slate-200 dark:border-slate-700 card-inner overflow-hidden bg-slate-900 shadow-sm">
+                <div key={ph.id || idx} className="reveal-mask border border-slate-200 dark:border-slate-700 card-inner overflow-hidden bg-slate-900 shadow-sm">
                   <div className="bg-slate-950 p-1 flex justify-center items-center">
                     <img
                       src={ph.url}
@@ -377,7 +383,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
 
       {/* Bottom Validation Errors Notice if any */}
       {hasErrors && (
-        <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl p-3.5 flex items-center justify-between text-xs text-rose-800 dark:text-rose-200 animate-fadeIn">
+        <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl p-3.5 flex items-center justify-between text-xs text-rose-800 dark:text-rose-200">
           <div className="flex items-center space-x-2">
             <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span><strong>{validationErrors.length} required field(s)</strong> must be resolved before finalizing. Click &apos;Fix in Section&apos; above.</span>
@@ -428,4 +434,3 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
     </div>
   );
 };
-

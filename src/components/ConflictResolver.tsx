@@ -100,11 +100,11 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-fadeIn overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 popup-dim-bg overflow-y-auto rubber-band-scroll"
       onClick={onClose}
     >
       <div
-        className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto"
+        className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto popup-box"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -138,7 +138,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
 
         {/* Status / Success Alert */}
         {resolutionSuccess && (
-          <div className="mx-6 mt-4 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center space-x-2 text-emerald-800 dark:text-emerald-300 text-xs font-semibold animate-fadeIn">
+          <div className="mx-6 mt-4 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center space-x-2 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{resolutionSuccess}</span>
           </div>
@@ -255,7 +255,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
                             </div>
                             {local.notes && (
                               <div className="bg-[var(--bg-1)] p-2 rounded-xl text-[11px] text-[var(--text-1)] italic">
-                                "{local.notes}"
+                                &quot;{local.notes}&quot;
                               </div>
                             )}
                           </div>
@@ -314,7 +314,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
                             </div>
                             {server.notes && (
                               <div className="bg-[var(--bg-1)] p-2 rounded-xl text-[11px] text-[var(--text-1)] italic">
-                                "{server.notes}"
+                                &quot;{server.notes}&quot;
                               </div>
                             )}
                           </div>
@@ -434,11 +434,11 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
       {/* Full Report Inspection Sub-Modal */}
       {inspectedReport && (
         <div
-          className="fixed inset-0 z-60 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn"
+          className="fixed inset-0 z-60 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 popup-dim-bg"
           onClick={() => setInspectedReport(null)}
         >
           <div
-            className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden"
+            className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden popup-box"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-5 border-b border-[var(--panel-border)] flex items-center justify-between bg-[var(--panel)]">

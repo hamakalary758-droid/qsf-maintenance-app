@@ -233,7 +233,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
   ];
 
   return (
-    <div className="space-y-4 animate-fadeIn">
+    <div className="space-y-4 rubber-band-scroll">
       {/* Header Info & Trigger Button */}
       <div className="bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 card-shell [--card-gap:14px] p-3.5 text-xs text-purple-900 dark:text-purple-200 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
         <div className="flex items-start space-x-2">
@@ -291,7 +291,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
         <>
           {/* Inline Error Message */}
           {errorMessage && (
-            <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-start justify-between gap-2 animate-fadeIn">
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl text-xs text-rose-700 dark:text-rose-300 flex items-start justify-between gap-2">
               <div className="flex items-start space-x-2">
                 <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
@@ -308,7 +308,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
 
           {/* AI Suggested Analysis Review Box */}
           {aiSuggestions && (
-            <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border-2 border-dashed border-purple-300 dark:border-purple-700 card-shell [--card-gap:16px] space-y-3 animate-fadeIn">
+            <div className="p-4 bg-purple-50/60 dark:bg-purple-950/20 border-2 border-dashed border-purple-300 dark:border-purple-700 card-shell [--card-gap:16px] space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
