@@ -16,6 +16,53 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="stylesheet" href="/qsk/qsk-themes.css" />
+    <script>
+      (function () {
+        try {
+          var qskTheme = localStorage.getItem("qsk_theme_v2");
+          if (qskTheme) {
+            document.documentElement.setAttribute("data-theme", qskTheme);
+            document.documentElement.classList.add("qsf-embedded");
+          }
+        } catch (err) {}
+        window.addEventListener("message", function (e) {
+          if (e.data && e.data.type === "SET_THEME" && e.data.theme) {
+            document.documentElement.setAttribute("data-theme", e.data.theme);
+            document.documentElement.classList.add("qsf-embedded");
+          }
+        });
+      })();
+    </script>
+    <style>
+      html.qsf-embedded {
+        --page-bg: var(--bg-0) !important;
+        --card-bg: var(--panel-solid) !important;
+        --card-border: var(--panel-border) !important;
+        --input-bg: var(--bg-2) !important;
+        --input-focus-bg: var(--bg-2) !important;
+        --input-border: var(--panel-border) !important;
+        --text-main: var(--text-0) !important;
+        --text-muted: var(--text-2) !important;
+        --text-accent: var(--accent) !important;
+        --primary-btn-bg: var(--bright) !important;
+        --primary-btn-hover: var(--bright-hover) !important;
+        --primary-btn-text: var(--on-bright) !important;
+        --secondary-btn-bg: var(--bg-2) !important;
+        --secondary-btn-hover: var(--panel-border-strong) !important;
+        --secondary-btn-text: var(--text-0) !important;
+        --sidebar-bg: var(--panel-solid) !important;
+        --sidebar-border: var(--panel-border) !important;
+        --focus-ring: var(--accent-ring) !important;
+        --mint-accent: var(--bright) !important;
+        --mint-accent-hover: var(--bright-hover) !important;
+      }
+      html.qsf-embedded button[title*="theme"],
+      html.qsf-embedded button[aria-label*="theme"],
+      html.qsf-embedded .theme-toggle {
+        display: none !important;
+      }
+    </style>
     <script>
       (function () {
         var THEME_KEY = "qs_theme_v1";

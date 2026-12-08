@@ -808,7 +808,7 @@ export const PhotoEditorModal: React.FC<PhotoEditorModalProps> = ({ photo, onSav
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
+            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors tap-44"
           >
             <X className="w-5 h-5" />
           </button>

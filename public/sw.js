@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qsf-shell-v9';
+const CACHE_NAME = 'qsf-shell-v10';
 
 const PRECACHE_URLS = [
   '/',
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-512-maskable.png',
+  '/qsk/qsk-themes.css',
   '/qsk/QSK_Master_Data_Explorer.html',
   '/qsk/grammar-dict.js',
   '/qsk/qsk-spellcheck-data.js',

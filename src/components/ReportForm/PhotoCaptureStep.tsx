@@ -171,14 +171,14 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
                 <div className="absolute top-2 right-2 flex items-center space-x-1">
                   <button
                     onClick={() => setEditingPhoto(ph)}
-                    className="p-1.5 bg-sky-600 text-white card-inner shadow-md hover:bg-sky-500 transition-colors"
+                    className="p-1.5 bg-sky-600 text-white card-inner shadow-md hover:bg-sky-500 transition-colors tap-44"
                     title="Crop & Highlight photo"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => removePhoto(ph.id)}
-                    className="p-1.5 bg-rose-600 text-white card-inner shadow-md hover:bg-rose-500 transition-colors"
+                    className="p-1.5 bg-rose-600 text-white card-inner shadow-md hover:bg-rose-500 transition-colors tap-44"
                     title="Remove photo"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

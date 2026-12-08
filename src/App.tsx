@@ -52,7 +52,7 @@ export default function App() {
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
   const [reports, setReports] = useState<MaintenanceReport[]>([]);
   const [isLoadingReports, setIsLoadingReports] = useState<boolean>(false);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [showPulse, setShowPulse] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [draftWarning, setDraftWarning] = useState<string | null>(null);
   const [showDiscardModal, setShowDiscardModal] = useState<boolean>(false);
@@ -307,6 +307,8 @@ export default function App() {
           'button:focus:not(:focus-visible) { outline: none; }';
         doc.head.appendChild(style);
       }
+      const currentTheme = localStorage.getItem('qsk_theme_v2') || (theme === 'dark' ? 'dark' : 'light');
+      iframe.contentWindow?.postMessage({ source: 'qsf-settings', type: 'SET_THEME', theme: currentTheme }, window.location.origin);
     } catch {
       // Ignore inaccessible iframe document errors
     }
@@ -336,7 +338,6 @@ export default function App() {
     }
 
     setValidationErrors([]);
-    setIsSaving(true);
     setErrorMsg(null);
 
     const finalReport: MaintenanceReport = {
@@ -369,6 +370,9 @@ export default function App() {
       setReports(updatedList);
       await clearDraftTextOnly();
 
+      setShowPulse(true);
+      setTimeout(() => setShowPulse(false), 600);
+
       // Reset draft form for next entry
       setReportData({
         id: generateReportId(),
@@ -394,8 +398,6 @@ export default function App() {
       setActiveTab('history');
     } catch (err) {
       setErrorMsg("Couldn't save report, check your connection. Your draft is safely saved locally.");
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -812,12 +814,11 @@ export default function App() {
                   </Button>
                 ) : (
                   <Button
-                    icon={isSaving ? <Loader2 className="animate-spin" /> : <CheckCircle2 />}
+                    icon={<CheckCircle2 />}
                     onClick={handleFinalizeReport}
-                    disabled={isSaving}
-                    className="card-inner bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold shadow-md transition-all active:scale-95"
+                    className={`card-inner bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
                   >
-                    {isSaving ? 'Saving to Supabase...' : 'Finalize & Save'}
+                    Finalize & Save
                   </Button>
                 )}
               </div>
@@ -848,10 +849,9 @@ export default function App() {
                 type="button"
                 aria-label="Finalize and save"
                 onClick={handleFinalizeReport}
-                disabled={isSaving}
-                className="sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:cursor-not-allowed text-white flex items-center justify-center shadow-md transition-all active:scale-95 cursor-pointer"
+                className={`sm:hidden fixed !m-0 end-[16px] bottom-[calc(14px+env(safe-area-inset-bottom))] z-40 w-[48px] h-[48px] rounded-full bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-md transition-all active:scale-95 save-pulse-btn ${showPulse ? 'pulsing' : ''}`}
               >
-                {isSaving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
+                <Check className="w-5 h-5" />
               </button>
             )}
           </>
@@ -937,6 +937,7 @@ export default function App() {
           id="material-content-iframe"
           src="/material/index.html"
           title="Material renaming"
+          onLoad={handleIframeLoad}
           className="h-full w-full border-0"
         />
       </main>

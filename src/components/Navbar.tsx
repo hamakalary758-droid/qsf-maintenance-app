@@ -167,14 +167,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     document.documentElement.setAttribute('data-theme', themeName);
   }, [qskStyle, theme]);
 
-  const sendToQskIframe = (data: { type: string; [key: string]: any }) => {
+  const sendToAllIframes = (data: { type: string; [key: string]: any }) => {
     const message = { source: 'qsf-settings', ...data };
-    const iframe = document.getElementById('qsk-content-iframe') as HTMLIFrameElement | null;
-    try {
-      iframe?.contentWindow?.postMessage(message, window.location.origin);
-    } catch {
-      // ignore
-    }
+    ['qsk-content-iframe', 'diesel-content-iframe', 'material-content-iframe'].forEach((id) => {
+      const iframe = document.getElementById(id) as HTMLIFrameElement | null;
+      try {
+        iframe?.contentWindow?.postMessage(message, window.location.origin);
+      } catch {
+        // ignore
+      }
+    });
   };
 
   const handleToggleTheme = () => {
@@ -188,7 +190,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       } catch {
         // ignore
       }
-      sendToQskIframe({ type: 'SET_THEME', theme: themeName });
+      sendToAllIframes({ type: 'SET_THEME', theme: themeName });
     }
   };
 
@@ -201,7 +203,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     } catch {
       // ignore
     }
-    sendToQskIframe({ type: 'SET_THEME', theme: themeName });
+    sendToAllIframes({ type: 'SET_THEME', theme: themeName });
   };
 
   const handleToggleDensity = () => {
@@ -212,7 +214,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     } catch {
       // ignore
     }
-    sendToQskIframe({ type: 'SET_DENSITY', density: nextDensity });
+    sendToAllIframes({ type: 'SET_DENSITY', density: nextDensity });
   };
 
   const handleLanguageChange = (newLang: 'en' | 'ar' | 'ckb') => {
@@ -222,11 +224,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     } catch {
       // ignore
     }
-    sendToQskIframe({ type: 'SET_LOCALE', locale: newLang });
+    sendToAllIframes({ type: 'SET_LOCALE', locale: newLang });
   };
 
   const handleQskToolTrigger = (messageType: string) => {
-    sendToQskIframe({ type: messageType });
+    sendToAllIframes({ type: messageType });
     setIsSettingsOpen(false);
   };
 
@@ -523,7 +525,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={handleRemoveLogo}
                   title={t('nav.removeLogoTitle')}
                   aria-label={t('nav.removeLogoAria')}
-                  className="absolute -top-1.5 -right-1.5 rtl:-right-auto rtl:-left-1.5 w-4 h-4 bg-rose-600 hover:bg-rose-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md z-10"
+                  className="absolute -top-1.5 -right-1.5 rtl:-right-auto rtl:-left-1.5 w-4 h-4 bg-rose-600 hover:bg-rose-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md z-10 tap-44"
                 >
                   <X className="w-2.5 h-2.5" />
                 </button>
@@ -544,7 +546,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => onSelectTab('history')}
             aria-label={overdueActionsCount > 0 ? `${overdueActionsCount} overdue corrective actions` : 'No overdue actions'}
-            className="relative text-[var(--text-1)] hover:text-[var(--text-0)] transition-colors"
+            className="relative text-[var(--text-1)] hover:text-[var(--text-0)] transition-colors tap-44"
           >
             <Bell className="w-[18px] h-[18px]" />
             {overdueActionsCount > 0 && (
@@ -570,7 +572,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => setIsSyncModalOpen(true)}
             aria-label={`Sync status: ${syncInfo.state}`}
-            className="p-0.5"
+            className="p-0.5 tap-44"
           >
             <span
               className={`block w-2 h-2 rounded-full ${
@@ -594,7 +596,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => setIsSettingsOpen((prev) => !prev)}
               aria-label={t('nav.menuAria')}
               aria-expanded={isSettingsOpen}
-              className={`p-2 rounded-lg border transition-colors ${
+              className={`p-2 rounded-lg border transition-colors tap-44 ${
                 isSettingsOpen
                   ? 'bg-[var(--bg-2)] text-[var(--accent)] border-[var(--panel-border)]'
                   : 'bg-[var(--bg-2)] hover:bg-[var(--bg-2)] text-[var(--text-1)] hover:text-[var(--text-0)] border-[var(--panel-border)]'

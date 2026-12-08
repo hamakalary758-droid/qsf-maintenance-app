@@ -91,7 +91,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                   <span className="text-[10px] font-bold text-[var(--text-2)] uppercase">Action #{idx + 1}</span>
                   <button
                     onClick={() => removeAction(ca.id)}
-                    className="p-1 text-[var(--text-2)] hover:text-rose-600 rounded transition-colors"
+                    className="p-1 text-[var(--text-2)] hover:text-rose-600 rounded transition-colors tap-44"
                     title="Remove action"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -191,7 +191,7 @@ export const ActionsAndPartsStep: React.FC<ActionsAndPartsStepProps> = ({ report
                   <span className="text-[10px] font-bold text-[var(--text-2)] uppercase">Part #{idx + 1}</span>
                   <button
                     onClick={() => removeSparePart(sp.id)}
-                    className="p-1 text-[var(--text-2)] hover:text-rose-600 rounded transition-colors"
+                    className="p-1 text-[var(--text-2)] hover:text-rose-600 rounded transition-colors tap-44"
                     title="Remove spare part"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

@@ -376,7 +376,7 @@ export const SideMenuItem: React.FC<SideMenuItemProps> = ({
         onMouseEnter={handleTriggerMouseEnter}
         onClick={handleTriggerClick}
         onKeyDown={handleTriggerKeyDown}
-        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg transition-colors text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+        className={`w-full flex items-center justify-between px-2 py-1.5 rounded-lg transition-colors text-start cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] tap-44 ${
           isOpen
             ? 'bg-[var(--bg-2)] text-[var(--text-0)]'
             : 'hover:bg-[var(--bg-2)] text-[var(--text-0)]'

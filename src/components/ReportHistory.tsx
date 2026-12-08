@@ -476,7 +476,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
 
                   <button
                     onClick={() => onDuplicateReport(r)}
-                    className="p-1.5 text-[var(--text-2)] hover:text-[var(--accent)] hover:bg-[var(--accent-dim)] card-inner transition-colors cursor-pointer"
+                    className="p-1.5 text-[var(--text-2)] hover:text-[var(--accent)] hover:bg-[var(--accent-dim)] card-inner transition-colors cursor-pointer tap-44"
                     title="Duplicate report (prefills equipment, location, and shutdown into new draft)"
                   >
                     <Copy className="w-4 h-4" />
@@ -496,7 +496,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                   ) : (
                     <button
                       onClick={() => setReportToArchive(r)}
-                      className="p-1.5 text-[var(--text-2)] hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 card-inner transition-colors cursor-pointer"
+                      className="p-1.5 text-[var(--text-2)] hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/30 card-inner transition-colors cursor-pointer tap-44"
                       title="Archive report (soft-delete)"
                     >
                       <Archive className="w-4 h-4" />
@@ -508,7 +508,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
                 <div className="flex items-center space-x-1 pt-1">
                   <button
                     onClick={() => { void exportReportToExcel(r); }}
-                    className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold card-inner border border-emerald-200 transition-colors cursor-pointer"
+                    className="p-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold card-inner border border-emerald-200 transition-colors cursor-pointer tap-44"
                     title="Export to Excel spreadsheet"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -516,7 +516,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
 
                   <button
                     onClick={() => exportReportToWord(r)}
-                    className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold card-inner border border-blue-200 transition-colors cursor-pointer"
+                    className="p-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold card-inner border border-blue-200 transition-colors cursor-pointer tap-44"
                     title="Export to Word document"
                   >
                     <FileBox className="w-3.5 h-3.5" />
@@ -524,7 +524,7 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
 
                   <button
                     onClick={() => onSelectReport(r)}
-                    className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold card-inner border border-rose-200 transition-colors flex items-center space-x-0.5 cursor-pointer"
+                    className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold card-inner border border-rose-200 transition-colors flex items-center space-x-0.5 cursor-pointer tap-44"
                     title="Open PDF Review & Export"
                   >
                     <FileText className="w-3.5 h-3.5" />
