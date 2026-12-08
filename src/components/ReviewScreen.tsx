@@ -32,7 +32,7 @@ export const ReviewScreen: React.FC<ReviewScreenProps> = ({ reportData, validati
   };
 
   return (
-    <div className="space-y-6 rubber-band-scroll pb-12">
+    <div className="space-y-6 pb-12">
       
       {/* Banner */}
       <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">

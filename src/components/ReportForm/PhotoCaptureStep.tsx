@@ -85,7 +85,7 @@ export const PhotoCaptureStep: React.FC<PhotoCaptureStepProps> = ({ reportData, 
   };
 
   return (
-    <div className="space-y-4 rubber-band-scroll">
+    <div className="space-y-4">
       <div className="bg-purple-50 border border-purple-200 card-shell [--card-gap:14px] p-3.5 text-xs text-purple-900 flex items-start justify-between">
         <div className="flex items-start space-x-2">
           <Camera className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />

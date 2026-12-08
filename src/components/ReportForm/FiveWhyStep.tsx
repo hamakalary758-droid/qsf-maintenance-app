@@ -233,7 +233,7 @@ WHY5: <Systemic, design, quality, or management root cause>`;
   ];
 
   return (
-    <div className="space-y-4 rubber-band-scroll">
+    <div className="space-y-4">
       {/* Header Info & Trigger Button */}
       <div className="bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 card-shell [--card-gap:14px] p-3.5 text-xs text-purple-900 dark:text-purple-200 flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
         <div className="flex items-start space-x-2">

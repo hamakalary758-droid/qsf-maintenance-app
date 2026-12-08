@@ -32,6 +32,7 @@ import { ActionsAndPartsStep } from './components/ReportForm/ActionsAndPartsStep
 import { PhotoCaptureStep } from './components/ReportForm/PhotoCaptureStep';
 import { ReviewScreen } from './components/ReviewScreen';
 import { Dashboard } from './components/Dashboard';
+import { useRubberBand } from './hooks/useRubberBand';
 import { EquipmentTemplate } from './constants/equipmentTemplates';
 import { useLanguage } from './contexts/LanguageContext';
 import { ChevronLeft, ChevronRight, Check, CheckCircle2, AlertCircle, AlertTriangle, X, Loader2, Trash2, Home as HomeIcon, ClipboardCheck, Package, Plus, History, BarChart3, Sparkles } from 'lucide-react';
@@ -61,6 +62,8 @@ export default function App() {
   const [geminiApiKey, setGeminiApiKey] = useState<string>('');
   const [transitioningReportId, setTransitioningReportId] = useState<string | null>(null);
   const isSavingRef = useRef<boolean>(false);
+  const appRef = useRef<HTMLDivElement | null>(null);
+  useRubberBand(appRef, !isFullHeightIframeView);
 
   // Current active form report draft
   const [reportData, setReportData] = useState<Partial<MaintenanceReport>>({
@@ -650,6 +653,7 @@ export default function App() {
 
   return (
     <div
+      ref={appRef}
       className={`${
         isFullHeightIframeView ? 'h-dvh overflow-hidden overscroll-contain' : 'min-h-screen'
       } bg-[var(--bg-0)] text-[var(--text-0)] flex flex-col font-sans`}
@@ -729,8 +733,8 @@ export default function App() {
         <main
           className={
             activeTab === 'dashboard'
-              ? 'flex-1 min-w-0 max-w-5xl w-full mx-auto p-[16px] space-y-6 rubber-band-scroll'
-              : 'flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6 rubber-band-scroll'
+              ? 'flex-1 min-w-0 max-w-5xl w-full mx-auto p-[16px] space-y-6'
+              : 'flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:pb-6'
           }
         >
         
@@ -1013,7 +1017,7 @@ export default function App() {
       {/* Discard Draft Confirmation Modal */}
       {showDiscardModal && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 popup-dim-bg"
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 popup-dim-bg overflow-y-auto [overscroll-behavior-y:contain]"
           onClick={() => setShowDiscardModal(false)}
         >
           <div

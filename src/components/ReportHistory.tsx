@@ -99,10 +99,10 @@ export const ReportHistory: React.FC<ReportHistoryProps> = ({
   };
 
   return (
-    <div className="space-y-6 rubber-band-scroll pb-12">
+    <div className="space-y-6 pb-12">
       {/* Archive Confirmation Modal */}
       {reportToArchive && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 popup-dim-bg">
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 popup-dim-bg overflow-y-auto [overscroll-behavior-y:contain]">
           <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 popup-box">
             <div className="flex items-start space-x-3">
               <div className="p-2.5 bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-xl shrink-0">

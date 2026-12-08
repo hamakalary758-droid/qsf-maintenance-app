@@ -107,9 +107,6 @@ button:focus:not(:focus-visible) { outline: none; }
     pointer-events: auto;
   }
 
-  .rubber-band-scroll {
-    overscroll-behavior-y: contain;
-  }
 }
 
 @keyframes savePulseRing {

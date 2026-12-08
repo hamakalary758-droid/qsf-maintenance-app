@@ -78,7 +78,7 @@ export const FiveWOneHStep: React.FC<FiveWOneHStepProps> = ({ reportData, onChan
   ];
 
   return (
-    <div className="space-y-4 rubber-band-scroll">
+    <div className="space-y-4">
       <div className="bg-indigo-50 border border-indigo-200 rounded-xl card-inner-mobile-only p-3.5 text-xs text-indigo-900 flex items-start space-x-2">
         <HelpCircle className="w-4 h-4 text-indigo-600 flex-shrink-0 mt-0.5" />
         <div>

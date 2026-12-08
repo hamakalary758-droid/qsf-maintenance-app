@@ -3,7 +3,7 @@ import { Shield, Lock, DollarSign, Smartphone, Database, CheckCircle2, Zap } fro
 
 export const SetupGuide: React.FC = () => {
   return (
-    <div className="space-y-6 rubber-band-scroll pb-12">
+    <div className="space-y-6 pb-12">
       {/* Banner */}
       <div className="bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md">
         <div className="flex items-center space-x-2 text-[var(--accent)] text-xs font-semibold uppercase tracking-wider mb-1">

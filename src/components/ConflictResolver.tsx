@@ -100,7 +100,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 popup-dim-bg overflow-y-auto rubber-band-scroll"
+      className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 popup-dim-bg overflow-y-auto [overscroll-behavior-y:contain]"
       onClick={onClose}
     >
       <div
@@ -145,7 +145,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
         )}
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto [overscroll-behavior-y:contain] p-4 sm:p-6 space-y-6">
           {isLoading ? (
             <div className="py-12 flex flex-col items-center justify-center space-y-3 text-[var(--text-2)]">
               <RefreshCw className="w-6 h-6 animate-spin text-amber-500" />
@@ -434,7 +434,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
       {/* Full Report Inspection Sub-Modal */}
       {inspectedReport && (
         <div
-          className="fixed inset-0 z-60 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 popup-dim-bg"
+          className="fixed inset-0 z-60 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 popup-dim-bg overflow-y-auto [overscroll-behavior-y:contain]"
           onClick={() => setInspectedReport(null)}
         >
           <div
@@ -455,7 +455,7 @@ export const ConflictResolver: React.FC<ConflictResolverProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-6 overflow-y-auto space-y-4 text-xs">
+            <div className="p-6 overflow-y-auto [overscroll-behavior-y:contain] space-y-4 text-xs">
               <div>
                 <strong className="block text-[var(--text-2)] text-[10px] uppercase">Title</strong>
                 <p className="font-bold text-[var(--text-0)] text-sm">{inspectedReport.data.title || 'Untitled'}</p>

@@ -50,7 +50,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ reports }) => {
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
 
   return (
-    <div className="space-y-6 rubber-band-scroll">
+    <div className="space-y-6">
       <div
         className="reveal-mask bg-[var(--panel-solid)] text-[var(--text-0)] card-shell [--card-gap:20px] p-5 border border-[var(--panel-border)] shadow-md"
         style={{ animationDelay: `${Math.min(0, 6) * 80}ms` }}

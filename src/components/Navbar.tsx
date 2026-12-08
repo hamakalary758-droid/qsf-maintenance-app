@@ -1035,7 +1035,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Sync Status & Retry Modal */}
       {isSyncModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 popup-dim-bg">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto [overscroll-behavior-y:contain] popup-dim-bg">
           <div className="bg-[var(--panel-solid)] border border-[var(--panel-border)] rounded-2xl shadow-2xl max-w-md w-full p-5 text-[var(--text-0)] popup-box">
             <div className="flex items-center justify-between pb-3 border-b border-[var(--panel-border)] mb-4">
               <div className="flex items-center space-x-2">
