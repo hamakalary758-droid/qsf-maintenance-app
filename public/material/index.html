@@ -2926,6 +2926,7 @@
       window.QS_MODULES = [];
     </script>
     <script src="items/bolt.js"></script>
+    <script src="items/drillbit.js"></script>
     <script src="items/hose.js"></script>
     <script src="items/nut.js"></script>
     <script src="items/screw.js"></script>
@@ -3986,6 +3987,69 @@
               const gCode = "P" + rawNum;
               if (lists.grit.indexOf(gCode) !== -1) {
                 values.grit = gCode;
+              }
+            }
+          }
+
+          /* Safe Drill bit pre-fill */
+          if (mod.id === "drillbit") {
+            if (hasUpperWord(text, "SET") || /\d+(?:\.\d+)?\s*MM\s+TO\s+\d+(?:\.\d+)?\s*MM/.test(text) || /\bTO\b/.test(text)) {
+              return {};
+            }
+
+            if (Array.isArray(lists.material)) {
+              for (let i = 0; i < lists.material.length; i++) {
+                const matCode = lists.material[i];
+                if (hasUpperWord(text, matCode)) {
+                  values.material = matCode;
+                  break;
+                }
+              }
+            }
+
+            if (Array.isArray(lists.type)) {
+              const typesToCheck = ["COUNTER CENTER", "ANNULAR CUTTER", "CONCRETE", "METAL"];
+              for (let i = 0; i < typesToCheck.length; i++) {
+                const tCode = typesToCheck[i];
+                if (hasUpperWord(text, tCode)) {
+                  values.type = tCode;
+                  break;
+                }
+              }
+            }
+
+            if (Array.isArray(lists.shank)) {
+              if (/\bSDS\s*\+\b/.test(text) && lists.shank.indexOf("SDS+") !== -1) {
+                values.shank = "SDS+";
+              } else if (hasUpperWord(text, "WELDON") && lists.shank.indexOf("WELDON") !== -1) {
+                values.shank = "WELDON";
+              }
+            }
+
+            const mulMatch = text.match(/(\d+(?:\.\d+)?)\s*[\*X]\s*(\d+(?:\.\d+)?)/);
+            if (mulMatch) {
+              const dVal = mulMatch[1];
+              const lVal = mulMatch[2];
+              if (lists.diameter && lists.diameter.indexOf(dVal) !== -1) {
+                values.diameter = dVal;
+              }
+              if (lists.length && lists.length.indexOf(lVal) !== -1) {
+                values.length = lVal;
+              }
+            } else {
+              if (!/\b\d+(?:\.\d+)?\s*CM\b/.test(text)) {
+                const numWithMm = text.match(/\b(\d+(?:\.\d+)?)\s*MM\b/);
+                if (numWithMm) {
+                  const dVal = numWithMm[1];
+                  if (lists.diameter && lists.diameter.indexOf(dVal) !== -1) {
+                    values.diameter = dVal;
+                  }
+                } else {
+                  const isoMm = text.match(/\b(\d+(?:\.\d+)?)\s*MM\b/i);
+                  if (isoMm && lists.diameter && lists.diameter.indexOf(isoMm[1]) !== -1) {
+                    values.diameter = isoMm[1];
+                  }
+                }
               }
             }
           }
