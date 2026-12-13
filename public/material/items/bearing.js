@@ -26,11 +26,11 @@ window.QS_MODULES.push({
     materialGroup: "Mechanical"
   },
 
-  /* Easy-to-edit Bearing dropdown lists with extended brands */
+  /* Easy-to-edit Bearing dropdown lists */
   lists: {
     numberKind: ["ISO number", "Part number"],
-    suffix: ["2Z", "Z", "ZZ", "2RS", "2RSR", "2RSC", "2RS1", "2RSH", "RS", "C2", "CN", "C3", "C4", "C5", "E", "EK", "K", "CA", "CC", "W33", "J", "J2", "Q", "ECM", "ECP", "N", "NR", "M", "MA", "DR", "ARB"],
-    brand: ["SKF", "FAG", "NSK", "NTN", "KOYO", "NACHI", "ARB", "INA", "SNR", "TIMKEN", "JTEKT"],
+    suffix: ["2Z", "2RS", "C3", "K"],
+    brand: ["SKF", "FAG", "NSK", "KOYO"],
     drawingType: [
       "Auto",
       "Ball",
@@ -46,21 +46,20 @@ window.QS_MODULES.push({
   /* Easy-to-edit rules to detect Bearing type & drawing family from ISO number */
   typeRules: {
     prefixRules: [
-      { prefixes: ["HMK", "RNA", "NKI", "HK", "NK", "NA", "BK"], label: "needle roller bearing", family: "needle" },
-      { prefixes: ["NNCF", "NNU", "NUP", "NU", "NJ", "NF", "NN", "NCF", "N"], label: "cylindrical roller bearing", family: "cylindrical" },
-      { prefixes: ["UCF"], label: "square flanged ball bearing unit", family: "ball" }
+      { prefixes: ["HMK", "RNA", "NKI", "HK", "NK", "NA", "BK"], label: "Needle roller", family: "needle" },
+      { prefixes: ["NNCF", "NNU", "NUP", "NU", "NJ", "NF", "NN", "NCF", "N"], label: "Cylindrical roller", family: "cylindrical" }
     ],
     digitRules: [
-      { length: 3, startsWith: ["6"], label: "single-row deep groove ball bearing", family: "ball" },
-      { length: [4, 5], startsWith: ["6"], label: "single-row deep groove ball bearing", family: "ball" },
-      { length: 5, startsWith: ["16"], label: "single-row deep groove ball bearing", family: "ball" },
-      { length: 4, startsWith: ["7"], label: "single-row angular contact ball bearing", family: "ball" },
-      { length: 4, startsWith: ["12", "13"], label: "double-row self-aligning ball bearing", family: "ball" },
-      { length: 4, startsWith: ["22", "23"], label: "double-row self-aligning ball bearing", family: "ball" },
-      { length: 4, startsWith: ["32", "33"], label: "double-row angular contact ball bearing", family: "ball" },
-      { length: 5, startsWith: ["20", "21", "22", "23", "24"], label: "double-row spherical roller bearing", family: "spherical" },
-      { length: 5, startsWith: ["30", "31", "32", "33"], label: "single-row tapered roller bearing", family: "tapered" },
-      { length: 5, startsWith: ["51", "52", "53", "54"], label: "thrust ball bearing", family: "thrust" }
+      { length: 3, startsWith: ["6"], label: "Deep groove ball", family: "ball" },
+      { length: [4, 5], startsWith: ["6"], label: "Deep groove ball", family: "ball" },
+      { length: 5, startsWith: ["16"], label: "Deep groove ball", family: "ball" },
+      { length: 4, startsWith: ["7"], label: "Angular contact ball", family: "ball" },
+      { length: 4, startsWith: ["12", "13"], label: "Self-aligning ball", family: "ball" },
+      { length: 4, startsWith: ["22", "23"], label: "Self-aligning ball", family: "ball" },
+      { length: 4, startsWith: ["32", "33"], label: "Double row angular contact ball", family: "ball" },
+      { length: 5, startsWith: ["20", "21", "22", "23", "24"], label: "Spherical roller", family: "spherical" },
+      { length: 5, startsWith: ["30", "31", "32", "33"], label: "Tapered roller", family: "tapered" },
+      { length: 5, startsWith: ["51", "52", "53", "54"], label: "Thrust ball", family: "thrust" }
     ]
   },
 
@@ -69,10 +68,7 @@ window.QS_MODULES.push({
     const kind = String(numberKind || "").trim().toLowerCase();
     const cleaned = String(bearingNumber || "").toUpperCase().replace(/[\s-]+/g, "");
     if (kind === "part number" || !cleaned) {
-      return { label: "bearing", family: "none" };
-    }
-    if (cleaned.startsWith("UCF")) {
-      return { label: "square flanged ball bearing unit", family: "ball" };
+      return { label: "not recognized", family: "none" };
     }
 
     const rules = this.typeRules || {};
@@ -81,17 +77,18 @@ window.QS_MODULES.push({
       const rule = prefixRules[i];
       for (let p = 0; p < rule.prefixes.length; p++) {
         const prefix = rule.prefixes[p];
-        if (cleaned.indexOf(prefix) === 0 && (/^\d/.test(cleaned.slice(prefix.length)) || cleaned.length === prefix.length)) {
+        if (cleaned.indexOf(prefix) === 0 && /^\d/.test(cleaned.slice(prefix.length))) {
           return { label: rule.label, family: rule.family };
         }
       }
     }
 
+    const slashMatch = cleaned.match(/^(\d+)\/(\d+)/);
     const digitMatch = cleaned.match(/^(\d+)/);
-    if (!digitMatch) {
-      return { label: "bearing", family: "none" };
+    if (!slashMatch && !digitMatch) {
+      return { label: "not recognized", family: "none" };
     }
-    const digits = digitMatch[1];
+    const digits = slashMatch ? (slashMatch[1] + "00") : digitMatch[1];
     const len = digits.length;
 
     const digitRules = Array.isArray(rules.digitRules) ? rules.digitRules : [];
@@ -109,7 +106,7 @@ window.QS_MODULES.push({
       }
     }
 
-    return { label: "bearing", family: "none" };
+    return { label: "not recognized", family: "none" };
   },
 
   /* Easy-to-edit steel & seal colors for the drawing */
@@ -124,7 +121,7 @@ window.QS_MODULES.push({
     rubberStroke: "#111827"
   },
 
-  /* Big suffix dictionary with exact requested plain-word meanings */
+  /* Suffix dictionary with plain-word meanings */
   meanings: {
     suffix: {
       "2Z": "two metal shields",
@@ -162,9 +159,109 @@ window.QS_MODULES.push({
     }
   },
 
+  /* Split bearing number into base number (without trailing suffixes) and trailing suffix text */
+  parseBearingNumber: function (bearingNumber) {
+    const raw = String(bearingNumber || "").trim().replace(/\s+/g, " ").toUpperCase();
+    if (!raw) {
+      return { baseNumber: "", trailing: "" };
+    }
+    const prefixMatch = raw.match(/^(UCFL|UCF|UCP|NNCF|NNU|NUP|NU|NJ|NF|NN|NCF|HMK|RNA|NKI|HK|NK|NA|BK|N)[\s-]*(\d+(?:\s*\/\s*\d+)?)(.*)$/);
+    if (prefixMatch) {
+      return {
+        baseNumber: (prefixMatch[1] + prefixMatch[2]).replace(/\s*\/\s*/g, "/"),
+        trailing: String(prefixMatch[3] || "").trim()
+      };
+    }
+    const digitMatch = raw.match(/^(\d+(?:\s*\/\s*\d+)?)(.*)$/);
+    if (digitMatch) {
+      return {
+        baseNumber: digitMatch[1].replace(/\s*\/\s*/g, "/"),
+        trailing: String(digitMatch[2] || "").trim()
+      };
+    }
+    return {
+      baseNumber: raw.replace(/[\s-]+/g, ""),
+      trailing: ""
+    };
+  },
+
+  /* Collect unique suffix codes from dropdowns and trailing text without splitting a matched suffix into a shorter one */
+  extractSuffixCodes: function (trailingText, rawSuffixes) {
+    const suffixDict = (this.meanings && this.meanings.suffix) ? this.meanings.suffix : {};
+    const knownByLen = Object.keys(suffixDict).sort(function (a, b) {
+      return b.length - a.length;
+    });
+    const suffixes = [];
+    const seen = {};
+
+    const addSuffix = function (code) {
+      const uc = String(code || "").trim().toUpperCase();
+      if (!uc) return;
+      if (!seen[uc]) {
+        seen[uc] = true;
+        suffixes.push(uc);
+      }
+    };
+
+    const addToken = function (tok) {
+      const uc = String(tok || "").trim().toUpperCase();
+      if (!uc) return;
+      if (suffixDict[uc]) {
+        addSuffix(uc);
+        return;
+      }
+      const matched = [];
+      let pos = 0;
+      let allMatched = true;
+      while (pos < uc.length) {
+        let hit = "";
+        for (let i = 0; i < knownByLen.length; i++) {
+          const ks = knownByLen[i];
+          if (uc.indexOf(ks, pos) === pos) {
+            hit = ks;
+            break;
+          }
+        }
+        if (hit) {
+          matched.push(hit);
+          pos += hit.length;
+        } else {
+          allMatched = false;
+          break;
+        }
+      }
+      if (allMatched && matched.length > 0) {
+        matched.forEach(addSuffix);
+      } else {
+        addSuffix(uc);
+      }
+    };
+
+    (rawSuffixes || []).forEach(function (s) {
+      const val = String(s || "").trim().toUpperCase();
+      if (!val) return;
+      if (suffixDict[val]) {
+        addSuffix(val);
+      } else {
+        val.split(/[\/\s,+-]+/).forEach(function (p) {
+          if (p) addToken(p);
+        });
+      }
+    });
+
+    const trailing = String(trailingText || "").trim().toUpperCase();
+    if (trailing) {
+      trailing.split(/[\/\s,+-]+/).forEach(function (p) {
+        if (p) addToken(p);
+      });
+    }
+
+    return suffixes;
+  },
+
   /* Comprehensive ISO/SKF Size Table with EXACT match only (Catalog checked) */
-  getDimensions: function(bearingNumber) {
-    const cleanNum = String(bearingNumber || "").toUpperCase().replace(/[\s-]+/g, "");
+  getDimensions: function (bearingNumber) {
+    const cleanNum = this.parseBearingNumber(bearingNumber).baseNumber;
     const dimMap = {
       // Requested test bearings & corrections
       "16010": { bore: "50mm", od: "80mm", width: "10mm" },
@@ -314,15 +411,35 @@ window.QS_MODULES.push({
       return ["Type a bearing number to decode"];
     }
 
-    const cleanNum = bearingNumber.replace(/[\s-]/g, "");
+    const parsed = mod.parseBearingNumber(bearingNumber);
+    const upperClean = parsed.baseNumber;
     const lines = [];
 
     let seriesDesc = "";
     let isComplete = false;
     let borePartDigits = "";
+    let isDirectBoreNeedle = false;
+    let isSingleDigitBore = false;
+    let directBoreCode = "";
 
-    const upperClean = cleanNum;
-    if (upperClean.startsWith("UCF")) {
+    const extractPrefixBore = function (rest) {
+      const sIdx = rest.indexOf("/");
+      if (sIdx !== -1) {
+        const afterSlash = rest.slice(sIdx + 1);
+        if (/^\d+$/.test(afterSlash)) {
+          directBoreCode = afterSlash;
+          return true;
+        }
+        return false;
+      }
+      return /^\d+$/.test(rest);
+    };
+
+    if (upperClean.startsWith("UCFL")) {
+      seriesDesc = "oval flanged ball bearing unit, series UCFL";
+      borePartDigits = upperClean.slice(4);
+      isComplete = /^\d+$/.test(borePartDigits) && borePartDigits.length >= 2;
+    } else if (upperClean.startsWith("UCF")) {
       seriesDesc = "square flanged ball bearing unit, series UCF";
       borePartDigits = upperClean.slice(3);
       isComplete = /^\d+$/.test(borePartDigits) && borePartDigits.length >= 2;
@@ -330,126 +447,168 @@ window.QS_MODULES.push({
       seriesDesc = "pillow block ball bearing unit, series UCP";
       borePartDigits = upperClean.slice(3);
       isComplete = /^\d+$/.test(borePartDigits) && borePartDigits.length >= 2;
-    } else if (upperClean.startsWith("UCFL")) {
-      seriesDesc = "oval flanged ball bearing unit, series UCFL";
-      borePartDigits = upperClean.slice(4);
-      isComplete = /^\d+$/.test(borePartDigits) && borePartDigits.length >= 2;
-    } else if (upperClean.startsWith("NUP")) {
-      seriesDesc = "cylindrical roller bearing, series NUP";
-      borePartDigits = upperClean.slice(3);
-      isComplete = /^\d+$/.test(borePartDigits);
-    } else if (upperClean.startsWith("NU")) {
-      seriesDesc = "cylindrical roller bearing, series NU";
-      borePartDigits = upperClean.slice(2);
-      isComplete = /^\d+$/.test(borePartDigits);
-    } else if (upperClean.startsWith("NJ")) {
-      seriesDesc = "cylindrical roller bearing, series NJ";
-      borePartDigits = upperClean.slice(2);
-      isComplete = /^\d+$/.test(borePartDigits);
-    } else if (upperClean.startsWith("NF")) {
-      seriesDesc = "cylindrical roller bearing, series NF";
-      borePartDigits = upperClean.slice(2);
-      isComplete = /^\d+$/.test(borePartDigits);
-    } else if (upperClean.startsWith("NNU")) {
-      seriesDesc = "double-row cylindrical roller bearing, series NNU";
-      borePartDigits = upperClean.slice(3);
-      isComplete = /^\d+$/.test(borePartDigits);
     } else if (upperClean.startsWith("NNCF")) {
       seriesDesc = "cylindrical roller bearing, series NNCF";
       borePartDigits = upperClean.slice(4);
-      isComplete = /^\d+$/.test(borePartDigits);
-    } else if (upperClean.startsWith("NK") || upperClean.startsWith("NKI") || upperClean.startsWith("RNA") || upperClean.startsWith("HK") || upperClean.startsWith("HMK") || upperClean.startsWith("NA") || upperClean.startsWith("BK")) {
-      const matchPrefix = upperClean.match(/^(NK|NKI|RNA|HK|HMK|NA|BK)/);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("NNU")) {
+      seriesDesc = "double-row cylindrical roller bearing, series NNU";
+      borePartDigits = upperClean.slice(3);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("NUP")) {
+      seriesDesc = "cylindrical roller bearing, series NUP";
+      borePartDigits = upperClean.slice(3);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("NU")) {
+      seriesDesc = "cylindrical roller bearing, series NU";
+      borePartDigits = upperClean.slice(2);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("NJ")) {
+      seriesDesc = "cylindrical roller bearing, series NJ";
+      borePartDigits = upperClean.slice(2);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("NF")) {
+      seriesDesc = "cylindrical roller bearing, series NF";
+      borePartDigits = upperClean.slice(2);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("NN")) {
+      seriesDesc = "double-row cylindrical roller bearing, series NN";
+      borePartDigits = upperClean.slice(2);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("NCF")) {
+      seriesDesc = "cylindrical roller bearing, series NCF";
+      borePartDigits = upperClean.slice(3);
+      isComplete = extractPrefixBore(borePartDigits);
+    } else if (upperClean.startsWith("HMK") || upperClean.startsWith("RNA") || upperClean.startsWith("NKI") || upperClean.startsWith("HK") || upperClean.startsWith("NK") || upperClean.startsWith("NA") || upperClean.startsWith("BK")) {
+      const matchPrefix = upperClean.match(/^(HMK|RNA|NKI|HK|NK|NA|BK)/);
       const pref = matchPrefix ? matchPrefix[1] : "";
       seriesDesc = "needle roller bearing, series " + pref;
       borePartDigits = upperClean.slice(pref.length);
-      isComplete = /^\d+$/.test(borePartDigits);
+      isDirectBoreNeedle = (pref === "HK" || pref === "BK");
+      isComplete = extractPrefixBore(borePartDigits) && (Boolean(directBoreCode) || borePartDigits.length >= 2);
+    } else if (upperClean.startsWith("N") && (/^\d+(?:\/\d+)?$/.test(upperClean.slice(1)))) {
+      seriesDesc = "cylindrical roller bearing, series N";
+      borePartDigits = upperClean.slice(1);
+      isComplete = extractPrefixBore(borePartDigits);
     } else {
-      const digitMatch = upperClean.match(/^(\d+)/);
-      if (!digitMatch) {
-        return ["Not recognized"];
-      }
-      const digits = digitMatch[1];
-      const len = digits.length;
+      const slashMatch = upperClean.match(/^(\d+)\/(\d+)$/);
+      if (slashMatch) {
+        const ser = slashMatch[1];
+        directBoreCode = slashMatch[2];
+        isComplete = true;
 
-      if (digits.startsWith("222") || digits.startsWith("223") || digits.startsWith("230") || digits.startsWith("231") || digits.startsWith("232") || digits.startsWith("239") || digits.startsWith("240") || digits.startsWith("241")) {
-        const ser = digits.slice(0, 3);
-        seriesDesc = "double-row spherical roller bearing, series " + ser;
-        borePartDigits = digits.slice(3);
-        isComplete = len >= 5;
-      } else if (digits.startsWith("22") || digits.startsWith("23")) {
-        if (len === 4) {
-          const ser = digits.slice(0, 2);
+        if (ser.startsWith("222") || ser.startsWith("223") || ser.startsWith("230") || ser.startsWith("231") || ser.startsWith("232") || ser.startsWith("239") || ser.startsWith("240") || ser.startsWith("241") || ser.startsWith("202") || ser.startsWith("213")) {
+          seriesDesc = "double-row spherical roller bearing, series " + ser;
+        } else if (ser.startsWith("22") || ser.startsWith("23")) {
+          if (ser.length === 2) {
+            seriesDesc = "double-row self-aligning ball bearing, series " + ser;
+          } else {
+            seriesDesc = "double-row spherical roller bearing, series " + ser;
+          }
+        } else if (ser.startsWith("30") || ser.startsWith("31") || ser.startsWith("32") || ser.startsWith("33")) {
+          if (ser.length === 2 && (ser.startsWith("32") || ser.startsWith("33"))) {
+            seriesDesc = "double-row angular contact ball bearing, series " + ser;
+          } else {
+            seriesDesc = "single-row tapered roller bearing, series " + ser;
+          }
+        } else if (ser.startsWith("6") || ser.startsWith("160")) {
+          seriesDesc = "single-row deep groove ball bearing, series " + ser;
+        } else if (ser.length === 2 && ser.startsWith("7")) {
+          seriesDesc = "single-row angular contact ball bearing, series " + ser;
+        } else if (ser === "12" || ser === "13") {
           seriesDesc = "double-row self-aligning ball bearing, series " + ser;
-          borePartDigits = digits.slice(2);
-          isComplete = true;
-        } else if (len === 3) {
-          const ser = digits.slice(0, 2);
-          seriesDesc = "double-row self-aligning ball bearing, series " + digits;
-          isComplete = false;
+        } else if (ser.startsWith("51") || ser.startsWith("52") || ser.startsWith("53") || ser.startsWith("54")) {
+          seriesDesc = "thrust ball bearing, series " + ser;
         } else {
+          return ["Not recognized"];
+        }
+      } else {
+        const digitMatch = upperClean.match(/^(\d+)/);
+        if (!digitMatch) {
+          return ["Not recognized"];
+        }
+        const digits = digitMatch[1];
+        const len = digits.length;
+
+        if (digits.startsWith("222") || digits.startsWith("223") || digits.startsWith("230") || digits.startsWith("231") || digits.startsWith("232") || digits.startsWith("239") || digits.startsWith("240") || digits.startsWith("241")) {
           const ser = digits.slice(0, 3);
           seriesDesc = "double-row spherical roller bearing, series " + ser;
           borePartDigits = digits.slice(3);
           isComplete = len >= 5;
-        }
-      } else if (digits.startsWith("30") || digits.startsWith("31") || digits.startsWith("32") || digits.startsWith("33")) {
-        if (len === 4 && (digits.startsWith("32") || digits.startsWith("33"))) {
+        } else if (digits.startsWith("22") || digits.startsWith("23")) {
+          if (len === 4) {
+            const ser = digits.slice(0, 2);
+            seriesDesc = "double-row self-aligning ball bearing, series " + ser;
+            borePartDigits = digits.slice(2);
+            isComplete = true;
+          } else if (len === 3) {
+            seriesDesc = "double-row self-aligning ball bearing, series " + digits;
+            isComplete = false;
+          } else {
+            const ser = digits.slice(0, 3);
+            seriesDesc = "double-row spherical roller bearing, series " + ser;
+            borePartDigits = digits.slice(3);
+            isComplete = len >= 5;
+          }
+        } else if (digits.startsWith("30") || digits.startsWith("31") || digits.startsWith("32") || digits.startsWith("33")) {
+          if (len === 4 && (digits.startsWith("32") || digits.startsWith("33"))) {
+            const ser = digits.slice(0, 2);
+            seriesDesc = "double-row angular contact ball bearing, series " + ser;
+            borePartDigits = digits.slice(2);
+            isComplete = true;
+          } else if (len >= 5) {
+            const ser = digits.slice(0, 5).startsWith("313") ? "313" : digits.slice(0, 5).startsWith("332") ? "332" : digits.slice(0, 3);
+            seriesDesc = "single-row tapered roller bearing, series " + ser;
+            borePartDigits = digits.slice(ser.length);
+            isComplete = true;
+          } else {
+            const ser = digits.slice(0, 2);
+            seriesDesc = "single-row tapered roller bearing, series " + ser;
+            isComplete = false;
+          }
+        } else if (digits.startsWith("618") || digits.startsWith("619")) {
+          const ser = digits.slice(0, 3);
+          seriesDesc = "single-row deep groove ball bearing, series " + ser;
+          borePartDigits = digits.slice(3);
+          isComplete = len >= 5;
+        } else if (digits.startsWith("160")) {
+          seriesDesc = "single-row deep groove ball bearing, series 160";
+          borePartDigits = digits.slice(3);
+          isComplete = len >= 5;
+        } else if (digits.startsWith("6")) {
+          if (len === 3) {
+            const ser = digits.slice(0, 2);
+            seriesDesc = "single-row deep groove ball bearing, series " + ser;
+            borePartDigits = digits.slice(2);
+            isSingleDigitBore = true;
+            isComplete = true;
+          } else if (len === 4 || len === 5) {
+            const ser = digits.slice(0, 2);
+            seriesDesc = "single-row deep groove ball bearing, series " + ser;
+            borePartDigits = digits.slice(2);
+            isComplete = true;
+          } else if (len === 1 || len === 2) {
+            seriesDesc = "single-row deep groove ball bearing, series " + digits;
+            isComplete = false;
+          }
+        } else if (digits.startsWith("7")) {
           const ser = digits.slice(0, 2);
-          seriesDesc = "double-row angular contact ball bearing, series " + ser;
+          seriesDesc = "single-row angular contact ball bearing, series " + ser;
           borePartDigits = digits.slice(2);
-          isComplete = true;
-        } else if (len >= 5) {
-          const ser = digits.slice(0, 5).startsWith("313") ? "313" : digits.slice(0, 5).startsWith("332") ? "332" : digits.slice(0, 3);
-          seriesDesc = "single-row tapered roller bearing, series " + ser;
-          borePartDigits = digits.slice(ser.length);
-          isComplete = true;
+          isComplete = len >= 4;
+        } else if (digits.startsWith("12") || digits.startsWith("13")) {
+          const ser = digits.slice(0, 2);
+          seriesDesc = "double-row self-aligning ball bearing, series " + ser;
+          borePartDigits = digits.slice(2);
+          isComplete = len >= 4;
+        } else if (digits.startsWith("51")) {
+          const ser = digits.slice(0, 3);
+          seriesDesc = "thrust ball bearing, series " + ser;
+          borePartDigits = digits.slice(3);
+          isComplete = len >= 5;
         } else {
-          const ser = digits.slice(0, 2);
-          seriesDesc = "single-row tapered roller bearing, series " + ser;
-          isComplete = false;
+          return ["Not recognized"];
         }
-      } else if (digits.startsWith("618") || digits.startsWith("619")) {
-        const ser = digits.slice(0, 3);
-        seriesDesc = "single-row deep groove ball bearing, series " + ser;
-        borePartDigits = digits.slice(3);
-        isComplete = len >= 5;
-      } else if (digits.startsWith("160")) {
-        seriesDesc = "single-row deep groove ball bearing, series 160";
-        borePartDigits = digits.slice(3);
-        isComplete = len >= 5;
-      } else if (digits.startsWith("6")) {
-        if (len === 3) {
-          const ser = digits.slice(0, 2);
-          seriesDesc = "single-row deep groove ball bearing, series " + ser;
-          borePartDigits = digits.slice(2);
-          isComplete = true;
-        } else if (len === 4 || len === 5) {
-          const ser = digits.slice(0, 2);
-          seriesDesc = "single-row deep groove ball bearing, series " + ser;
-          borePartDigits = digits.slice(2);
-          isComplete = true;
-        } else if (len === 1 || len === 2) {
-          seriesDesc = "single-row deep groove ball bearing, series " + digits;
-          isComplete = false;
-        }
-      } else if (digits.startsWith("7")) {
-        const ser = digits.slice(0, 2);
-        seriesDesc = "single-row angular contact ball bearing, series " + ser;
-        borePartDigits = digits.slice(2);
-        isComplete = len >= 4;
-      } else if (digits.startsWith("12") || digits.startsWith("13")) {
-        const ser = digits.slice(0, 2);
-        seriesDesc = "double-row self-aligning ball bearing, series " + ser;
-        borePartDigits = digits.slice(2);
-        isComplete = len >= 4;
-      } else if (digits.startsWith("51")) {
-        const ser = digits.slice(0, 3);
-        seriesDesc = "thrust ball bearing, series " + ser;
-        borePartDigits = digits.slice(3);
-        isComplete = len >= 5;
-      } else {
-        return ["Not recognized"];
       }
     }
 
@@ -460,7 +619,23 @@ window.QS_MODULES.push({
     lines.push(bearingNumber + " = " + seriesDesc);
 
     if (!isComplete && (!borePartDigits || borePartDigits.length < 2)) {
-      lines.push("Bore not given yet, add 2 digits, for example " + bearingNumber + "16.");
+      lines.push("Bore not given yet, add 2 digits, for example " + upperClean + "16.");
+    } else if (directBoreCode) {
+      const directSlashNum = parseInt(directBoreCode, 10);
+      if (!isNaN(directSlashNum) && directSlashNum > 0) {
+        lines.push(directBoreCode + " = bore " + directSlashNum + " mm");
+      }
+    } else if (isSingleDigitBore && borePartDigits && borePartDigits.length === 1) {
+      const singleNum = parseInt(borePartDigits, 10);
+      if (!isNaN(singleNum) && singleNum > 0) {
+        lines.push(borePartDigits + " = bore " + singleNum + " mm");
+      }
+    } else if (isDirectBoreNeedle && borePartDigits && borePartDigits.length >= 2) {
+      const directCode = borePartDigits.slice(0, 2);
+      const directNum = parseInt(directCode, 10);
+      if (!isNaN(directNum) && directNum > 0) {
+        lines.push(directCode + " = bore " + directNum + " mm");
+      }
     } else if (borePartDigits && borePartDigits.length >= 2) {
       const boreCode = borePartDigits.slice(-2);
       let boreVal = "";
@@ -486,31 +661,7 @@ window.QS_MODULES.push({
       lines.push("Size not in table");
     }
 
-    const suffixes = [];
-    const seen = {};
-    const addSuffix = function (code) {
-      const uc = code.toUpperCase();
-      if (!uc) return;
-      if (!seen[uc]) {
-        seen[uc] = true;
-        suffixes.push(uc);
-      }
-    };
-
-    rawSuffixes.forEach(function (s) {
-      if (s) {
-        const parts = s.split(/[\/\s,+-]+/);
-        parts.forEach(function (p) { addSuffix(p); });
-      }
-    });
-
-    const numberClean = bearingNumber.replace(/[\s-]/g, "");
-    const knownSuffixList = Object.keys(mod.meanings.suffix);
-    knownSuffixList.forEach(function (ks) {
-      if (numberClean.endsWith(ks) || numberClean.indexOf("/" + ks) !== -1 || numberClean.indexOf("-" + ks) !== -1) {
-        addSuffix(ks);
-      }
-    });
+    const suffixes = mod.extractSuffixCodes(parsed.trailing, rawSuffixes);
 
     suffixes.forEach(function (code) {
       const rawMeaning = mod.meanings.suffix[code];
@@ -577,7 +728,7 @@ window.QS_MODULES.push({
       .join(" ");
   },
 
-  /* Build long text and collect screen warnings separately with exact requested format */
+  /* Build long text and collect screen warnings separately */
   buildLongTextAndWarnings: function (values) {
     const mod = this;
     const clean = function (v) {
@@ -600,35 +751,36 @@ window.QS_MODULES.push({
     ];
     const brand = resolveChoice(values.brand, values.brandOther);
 
-    const bearingTypeInfo = mod.detectBearingType(numberKind, bearingNumber);
-    const typeLabel = bearingTypeInfo.label;
+    const parsed = mod.parseBearingNumber(bearingNumber);
+    const suffixes = mod.extractSuffixCodes(parsed.trailing, rawSuffixes);
 
-    const numberClean = bearingNumber.replace(/[\s-]/g, "");
-    const suffixes = [];
-    const seen = {};
+    const hasAnyField = Boolean(
+      numberKind !== "ISO number" ||
+      bearingNumber ||
+      suffixes.length > 0 ||
+      brand
+    );
+    if (!hasAnyField) {
+      return { longText: "", warnings: [] };
+    }
 
-    const addSuffix = function (code) {
-      const uc = code.toUpperCase();
-      if (!uc) return;
-      if (!seen[uc]) {
-        seen[uc] = true;
-        suffixes.push(uc);
-      }
+    const longLabelMap = {
+      "Needle roller": "needle roller bearing",
+      "Cylindrical roller": "cylindrical roller bearing",
+      "Deep groove ball": "single-row deep groove ball bearing",
+      "Angular contact ball": "single-row angular contact ball bearing",
+      "Self-aligning ball": "double-row self-aligning ball bearing",
+      "Double row angular contact ball": "double-row angular contact ball bearing",
+      "Spherical roller": "double-row spherical roller bearing",
+      "Tapered roller": "single-row tapered roller bearing",
+      "Thrust ball": "thrust ball bearing"
     };
 
-    rawSuffixes.forEach(function (s) {
-      if (s) {
-        const parts = s.split(/[\/\s,+-]+/);
-        parts.forEach(function (p) { addSuffix(p); });
-      }
-    });
-
-    const knownSuffixList = Object.keys(mod.meanings.suffix);
-    knownSuffixList.forEach(function (ks) {
-      if (numberClean.endsWith(ks) || numberClean.indexOf("/" + ks) !== -1 || numberClean.indexOf("-" + ks) !== -1) {
-        addSuffix(ks);
-      }
-    });
+    const bearingTypeInfo = mod.detectBearingType(numberKind, parsed.baseNumber || bearingNumber);
+    let typeLabel = longLabelMap[bearingTypeInfo.label] || "bearing";
+    if (numberKind !== "Part number" && parsed.baseNumber.startsWith("UCF")) {
+      typeLabel = "square flanged ball bearing unit";
+    }
 
     const dims = mod.getDimensions(bearingNumber);
     const dimParts = [];
@@ -641,9 +793,6 @@ window.QS_MODULES.push({
     } else if (bearingNumber) {
       warnings.push("Size not in table");
     }
-
-    const clearanceApplies = bearingTypeInfo.family === "ball" || bearingTypeInfo.family === "spherical" || bearingTypeInfo.family === "cylindrical";
-    const hasClearance = suffixes.some(function (s) { return ["C2", "CN", "C3", "C4", "C5"].indexOf(s) !== -1; });
 
     const suffixPhrases = [];
     const unknownSuffixes = [];
@@ -672,11 +821,7 @@ window.QS_MODULES.push({
       warnings.push("Suffix " + unknownSuffixes.join(", ") + " not in dictionary");
     }
 
-    if (clearanceApplies && !hasClearance) {
-      suffixPhrases.push("CN Clearance");
-    }
-
-    let line2Parts = [];
+    const line2Parts = [];
     if (dimParts.length > 0) {
       line2Parts.push(dimParts.join(", "));
     }
@@ -699,12 +844,13 @@ window.QS_MODULES.push({
       }
     }
 
-    // No full stop at the end!
-    let longText = typeLabel + "\n" + line2Text;
+    const bodyText = line2Text ? (typeLabel + "\n" + line2Text) : typeLabel;
+    const longText = bearingNumber ? ("Bearing number " + bearingNumber + ". " + bodyText) : bodyText;
 
     return { longText: longText, warnings: warnings };
   },
 
+  /* Build plain-word Long Text from current values and meanings */
   buildLongText: function (values) {
     return this.buildLongTextAndWarnings(values).longText;
   },
@@ -799,15 +945,11 @@ window.QS_MODULES.push({
     const detected = mod.detectBearingType(numberKind, bearingNumber);
     const isChosen = drawingChoice !== "Auto" && Boolean(drawingChoiceMap[drawingChoice]);
     const family = isChosen ? drawingChoiceMap[drawingChoice] : detected.family;
-    const isPhone = typeof window !== "undefined" && window.innerWidth <= 700;
-    let typeLineText = isChosen
+    const typeLineText = isChosen
       ? ("Type: " + drawingChoice + " (chosen)")
       : (detected.family === "none"
           ? "Type: not recognized"
           : ("Type: " + detected.label + " (from number)"));
-    if (isPhone) {
-      typeLineText = typeLineText.replace(" (from number)", "").replace(" (chosen)", "");
-    }
 
     const topText = clean(shortNameText);
     const topLines = topText ? wrapLines(topText, 36) : ["NEW BEARING"];
@@ -824,6 +966,7 @@ window.QS_MODULES.push({
       );
     }).join("");
 
+    /* Unique gradient IDs per drawing */
     mod._svgUid = (mod._svgUid || 0) + 1;
     const uid = "brg-g" + mod._svgUid + "-" + Math.random().toString(36).slice(2, 6);
     const gOuterRing = uid + "-oring";
@@ -972,13 +1115,58 @@ window.QS_MODULES.push({
     let sideViewSvg = '<text x="' + sx + '" y="' + (cy - rOut - 10) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#476B62">Side section</text>';
 
     if (family === "ball") {
+      let ballSubType = "deep";
+      if (!isChosen) {
+        if (detected.label === "Angular contact ball") {
+          ballSubType = "angular";
+        } else if (detected.label === "Self-aligning ball") {
+          ballSubType = "self_aligning";
+        } else if (detected.label === "Double row angular contact ball") {
+          ballSubType = "double_angular";
+        }
+      }
+
       let ballsSvg = "";
-      for (let k = 0; k < 8; k++) {
-        const ang = (k * 45) * Math.PI / 180;
-        const bx = (cx + rBallCenter * Math.cos(ang)).toFixed(2);
-        const by = (cy + rBallCenter * Math.sin(ang)).toFixed(2);
-        ballsSvg +=
-          '<circle cx="' + bx + '" cy="' + by + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />';
+      if (ballSubType === "angular") {
+        for (let k = 0; k < 11; k++) {
+          const ang = (k * 360 / 11) * Math.PI / 180;
+          const bx = (cx + rBallCenter * Math.cos(ang)).toFixed(2);
+          const by = (cy + rBallCenter * Math.sin(ang)).toFixed(2);
+          ballsSvg +=
+            '<circle cx="' + bx + '" cy="' + by + '" r="9" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />';
+        }
+      } else if (ballSubType === "self_aligning") {
+        const backR = rBallCenter - 2;
+        for (let k = 0; k < 12; k++) {
+          const angBack = (k * 30 + 15) * Math.PI / 180;
+          const bxB = (cx + backR * Math.cos(angBack)).toFixed(2);
+          const byB = (cy + backR * Math.sin(angBack)).toFixed(2);
+          ballsSvg +=
+            '<circle cx="' + bxB + '" cy="' + byB + '" r="7" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="0.95" opacity="0.82" />';
+        }
+        for (let k = 0; k < 12; k++) {
+          const angFront = (k * 30) * Math.PI / 180;
+          const bxF = (cx + rBallCenter * Math.cos(angFront)).toFixed(2);
+          const byF = (cy + rBallCenter * Math.sin(angFront)).toFixed(2);
+          ballsSvg +=
+            '<circle cx="' + bxF + '" cy="' + byF + '" r="7" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />';
+        }
+      } else if (ballSubType === "double_angular") {
+        for (let k = 0; k < 10; k++) {
+          const ang = (k * 36) * Math.PI / 180;
+          const bx = (cx + rBallCenter * Math.cos(ang)).toFixed(2);
+          const by = (cy + rBallCenter * Math.sin(ang)).toFixed(2);
+          ballsSvg +=
+            '<circle cx="' + bx + '" cy="' + by + '" r="8.5" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />';
+        }
+      } else {
+        for (let k = 0; k < 8; k++) {
+          const ang = (k * 45) * Math.PI / 180;
+          const bx = (cx + rBallCenter * Math.cos(ang)).toFixed(2);
+          const by = (cy + rBallCenter * Math.sin(ang)).toFixed(2);
+          ballsSvg +=
+            '<circle cx="' + bx + '" cy="' + by + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />';
+        }
       }
 
       let frontClosureSvg = "";
@@ -1018,31 +1206,211 @@ window.QS_MODULES.push({
         '<circle cx="' + cx + '" cy="' + cy + '" r="' + rBore + '" fill="url(#' + gBore + ')" stroke="' + steelStroke + '" stroke-width="1.2" />';
 
       let sideClosureSvg = "";
-      if (has2RS) {
-        sideClosureSvg =
-          '<rect x="' + (sLeft + 4) + '" y="' + (cy - rOuterRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />' +
-          '<rect x="' + (sRight - 8) + '" y="' + (cy - rOuterRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />' +
-          '<rect x="' + (sLeft + 4) + '" y="' + (cy + rInnerRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />' +
-          '<rect x="' + (sRight - 8) + '" y="' + (cy + rInnerRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />';
-      } else if (has2Z) {
-        sideClosureSvg =
-          '<rect x="' + (sLeft + 4) + '" y="' + (cy - rOuterRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
-          '<rect x="' + (sRight - 7.5) + '" y="' + (cy - rOuterRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
-          '<rect x="' + (sLeft + 4) + '" y="' + (cy + rInnerRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
-          '<rect x="' + (sRight - 7.5) + '" y="' + (cy + rInnerRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />';
-      }
+      if (ballSubType === "angular") {
+        const angOuterTop =
+          "M " + sLeft + " " + (cy - rOut) +
+          " H " + sRight +
+          " V " + (cy - rBallCenter + 2) +
+          " H " + (sx + 8) +
+          " Q " + (sx + 1) + " " + (cy - rOuterRace - 1) + " " + (sx - 7) + " " + (cy - rOuterRace - 3) +
+          " H " + sLeft + " Z";
+        const angOuterBot =
+          "M " + sLeft + " " + (cy + rOut) +
+          " H " + sRight +
+          " V " + (cy + rBallCenter - 2) +
+          " H " + (sx + 8) +
+          " Q " + (sx + 1) + " " + (cy + rOuterRace + 1) + " " + (sx - 7) + " " + (cy + rOuterRace + 3) +
+          " H " + sLeft + " Z";
+        const angInnerTop =
+          "M " + sLeft + " " + (cy - rBore) +
+          " H " + sRight +
+          " V " + (cy - rInnerRace + 3) +
+          " H " + (sx + 7) +
+          " Q " + (sx - 1) + " " + (cy - rInnerRace - 1) + " " + (sx - 8) + " " + (cy - rBallCenter - 2) +
+          " H " + sLeft + " Z";
+        const angInnerBot =
+          "M " + sLeft + " " + (cy + rBore) +
+          " H " + sRight +
+          " V " + (cy + rInnerRace - 3) +
+          " H " + (sx + 7) +
+          " Q " + (sx - 1) + " " + (cy + rInnerRace + 1) + " " + (sx - 8) + " " + (cy + rBallCenter + 2) +
+          " H " + sLeft + " Z";
 
-      sideViewSvg +=
-        shadowSide(rOut) +
-        sideBacking(rOut, rBore) +
-        '<rect x="' + sLeft + '" y="' + (cy - rOut) + '" width="' + (swHalf * 2) + '" height="' + (rOut - rOuterRace) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
-        '<rect x="' + sLeft + '" y="' + (cy + rOuterRace) + '" width="' + (swHalf * 2) + '" height="' + (rOut - rOuterRace) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
-        '<rect x="' + sLeft + '" y="' + (cy - rInnerRace) + '" width="' + (swHalf * 2) + '" height="' + (rInnerRace - rBore) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
-        '<rect x="' + sLeft + '" y="' + (cy + rBore) + '" width="' + (swHalf * 2) + '" height="' + (rInnerRace - rBore) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
-        '<line x1="' + (sLeft - 6) + '" y1="' + cy + '" x2="' + (sRight + 6) + '" y2="' + cy + '" stroke="' + centerLineCol + '" stroke-width="0.9" stroke-dasharray="4 3" />' +
-        '<circle cx="' + sx + '" cy="' + (cy - rBallCenter) + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
-        '<circle cx="' + sx + '" cy="' + (cy + rBallCenter) + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
-        sideClosureSvg;
+        if (has2RS || has2Z) {
+          const fillId = has2RS ? gRubber : gShield;
+          const sStroke = has2RS ? "#111827" : steelStroke;
+          const sealW = has2RS ? 3.5 : 3;
+          sideClosureSvg =
+            '<rect x="' + (sLeft + 3) + '" y="' + (cy - rOuterRace - 3) + '" width="' + sealW + '" height="' + ((rOuterRace + 3) - (rBallCenter + 2)) + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 3 - sealW) + '" y="' + (cy - rBallCenter + 2) + '" width="' + sealW + '" height="' + ((rBallCenter - 2) - (rInnerRace - 3)) + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sLeft + 3) + '" y="' + (cy + rBallCenter + 2) + '" width="' + sealW + '" height="' + ((rOuterRace + 3) - (rBallCenter + 2)) + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 3 - sealW) + '" y="' + (cy + rInnerRace - 3) + '" width="' + sealW + '" height="' + ((rBallCenter - 2) - (rInnerRace - 3)) + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.9" stroke-linejoin="miter" />';
+        }
+
+        sideViewSvg +=
+          shadowSide(rOut) +
+          sideBacking(rOut, rBore) +
+          '<path d="' + angOuterTop + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + angOuterBot + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + angInnerTop + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + angInnerBot + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<line x1="' + (sLeft - 6) + '" y1="' + cy + '" x2="' + (sRight + 6) + '" y2="' + cy + '" stroke="' + centerLineCol + '" stroke-width="0.9" stroke-dasharray="4 3" />' +
+          '<circle cx="' + sx + '" cy="' + (cy - rBallCenter) + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + sx + '" cy="' + (cy + rBallCenter) + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<line x1="' + (sx - 13) + '" y1="' + (cy - rBallCenter + 9) + '" x2="' + (sx + 13) + '" y2="' + (cy - rBallCenter - 9) + '" stroke="#334155" stroke-width="1.2" stroke-dasharray="2.5 2" />' +
+          '<line x1="' + (sx - 13) + '" y1="' + (cy + rBallCenter - 9) + '" x2="' + (sx + 13) + '" y2="' + (cy + rBallCenter + 9) + '" stroke="#334155" stroke-width="1.2" stroke-dasharray="2.5 2" />' +
+          sideClosureSvg;
+      } else if (ballSubType === "self_aligning") {
+        const saBallY = 38;
+        const saBallR = 8.5;
+        const saEdgeY = 42;
+        const saSphereR = 46;
+        const saOuterTop =
+          "M " + sLeft + " " + (cy - rOut) +
+          " H " + sRight +
+          " V " + (cy - saEdgeY) +
+          " A " + saSphereR + " " + saSphereR + " 0 0 0 " + sLeft + " " + (cy - saEdgeY) + " Z";
+        const saOuterBot =
+          "M " + sLeft + " " + (cy + rOut) +
+          " H " + sRight +
+          " V " + (cy + saEdgeY) +
+          " A " + saSphereR + " " + saSphereR + " 0 0 1 " + sLeft + " " + (cy + saEdgeY) + " Z";
+        const saInnerTop =
+          "M " + sLeft + " " + (cy - rBore) +
+          " H " + sRight +
+          " V " + (cy - 31) +
+          " Q " + (sx + 10) + " " + (cy - 28.5) + " " + (sx + 2) + " " + (cy - 32.5) +
+          " H " + (sx - 2) +
+          " Q " + (sx - 10) + " " + (cy - 28.5) + " " + sLeft + " " + (cy - 31) + " Z";
+        const saInnerBot =
+          "M " + sLeft + " " + (cy + rBore) +
+          " H " + sRight +
+          " V " + (cy + 31) +
+          " Q " + (sx + 10) + " " + (cy + 28.5) + " " + (sx + 2) + " " + (cy + 32.5) +
+          " H " + (sx - 2) +
+          " Q " + (sx - 10) + " " + (cy + 28.5) + " " + sLeft + " " + (cy + 31) + " Z";
+
+        if (has2RS || has2Z) {
+          const fillId = has2RS ? gRubber : gShield;
+          const sStroke = has2RS ? "#111827" : steelStroke;
+          const sealW = 2.4;
+          const sealTopY = cy - saEdgeY;
+          const sealH = saEdgeY - 31;
+          sideClosureSvg =
+            '<rect x="' + (sLeft + 0.8) + '" y="' + sealTopY + '" width="' + sealW + '" height="' + sealH + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 0.8 - sealW) + '" y="' + sealTopY + '" width="' + sealW + '" height="' + sealH + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />' +
+            '<rect x="' + (sLeft + 0.8) + '" y="' + (cy + 31) + '" width="' + sealW + '" height="' + sealH + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 0.8 - sealW) + '" y="' + (cy + 31) + '" width="' + sealW + '" height="' + sealH + '" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />';
+        }
+
+        sideViewSvg +=
+          shadowSide(rOut) +
+          sideBacking(rOut, rBore) +
+          '<path d="' + saOuterTop + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + saOuterBot + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + saInnerTop + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + saInnerBot + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<line x1="' + (sLeft - 6) + '" y1="' + cy + '" x2="' + (sRight + 6) + '" y2="' + cy + '" stroke="' + centerLineCol + '" stroke-width="0.9" stroke-dasharray="4 3" />' +
+          '<circle cx="' + (sx - 10) + '" cy="' + (cy - saBallY) + '" r="' + saBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + (sx + 10) + '" cy="' + (cy - saBallY) + '" r="' + saBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + (sx - 10) + '" cy="' + (cy + saBallY) + '" r="' + saBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + (sx + 10) + '" cy="' + (cy + saBallY) + '" r="' + saBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          sideClosureSvg;
+      } else if (ballSubType === "double_angular") {
+        const daBallY = 38;
+        const daBallR = 8.5;
+        const daOuterTop =
+          "M " + sLeft + " " + (cy - rOut) +
+          " H " + sRight +
+          " V " + (cy - 43) +
+          " H " + (sRight - 3) +
+          " Q " + (sx + 10) + " " + (cy - 49.5) + " " + (sx + 2) + " " + (cy - 41) +
+          " H " + (sx - 2) +
+          " Q " + (sx - 10) + " " + (cy - 49.5) + " " + (sLeft + 3) + " " + (cy - 43) +
+          " H " + sLeft + " Z";
+        const daOuterBot =
+          "M " + sLeft + " " + (cy + rOut) +
+          " H " + sRight +
+          " V " + (cy + 43) +
+          " H " + (sRight - 3) +
+          " Q " + (sx + 10) + " " + (cy + 49.5) + " " + (sx + 2) + " " + (cy + 41) +
+          " H " + (sx - 2) +
+          " Q " + (sx - 10) + " " + (cy + 49.5) + " " + (sLeft + 3) + " " + (cy + 43) +
+          " H " + sLeft + " Z";
+        const daInnerTop =
+          "M " + sLeft + " " + (cy - rBore) +
+          " H " + sRight +
+          " V " + (cy - 33) +
+          " H " + (sRight - 3) +
+          " Q " + (sx + 10) + " " + (cy - 26.5) + " " + (sx + 2) + " " + (cy - 35) +
+          " H " + (sx - 2) +
+          " Q " + (sx - 10) + " " + (cy - 26.5) + " " + (sLeft + 3) + " " + (cy - 33) +
+          " H " + sLeft + " Z";
+        const daInnerBot =
+          "M " + sLeft + " " + (cy + rBore) +
+          " H " + sRight +
+          " V " + (cy + 33) +
+          " H " + (sRight - 3) +
+          " Q " + (sx + 10) + " " + (cy + 26.5) + " " + (sx + 2) + " " + (cy + 35) +
+          " H " + (sx - 2) +
+          " Q " + (sx - 10) + " " + (cy + 26.5) + " " + (sLeft + 3) + " " + (cy + 33) +
+          " H " + sLeft + " Z";
+
+        if (has2RS || has2Z) {
+          const fillId = has2RS ? gRubber : gShield;
+          const sStroke = has2RS ? "#111827" : steelStroke;
+          const sealW = 2.4;
+          sideClosureSvg =
+            '<rect x="' + (sLeft + 0.8) + '" y="' + (cy - 43) + '" width="' + sealW + '" height="10" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 0.8 - sealW) + '" y="' + (cy - 43) + '" width="' + sealW + '" height="10" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />' +
+            '<rect x="' + (sLeft + 0.8) + '" y="' + (cy + 33) + '" width="' + sealW + '" height="10" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 0.8 - sealW) + '" y="' + (cy + 33) + '" width="' + sealW + '" height="10" fill="url(#' + fillId + ')" stroke="' + sStroke + '" stroke-width="0.8" stroke-linejoin="miter" />';
+        }
+
+        sideViewSvg +=
+          shadowSide(rOut) +
+          sideBacking(rOut, rBore) +
+          '<path d="' + daOuterTop + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + daOuterBot + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + daInnerTop + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<path d="' + daInnerBot + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<line x1="' + (sLeft - 6) + '" y1="' + cy + '" x2="' + (sRight + 6) + '" y2="' + cy + '" stroke="' + centerLineCol + '" stroke-width="0.9" stroke-dasharray="4 3" />' +
+          '<circle cx="' + (sx - 10) + '" cy="' + (cy - daBallY) + '" r="' + daBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + (sx + 10) + '" cy="' + (cy - daBallY) + '" r="' + daBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + (sx - 10) + '" cy="' + (cy + daBallY) + '" r="' + daBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + (sx + 10) + '" cy="' + (cy + daBallY) + '" r="' + daBallR + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<line x1="' + (sx - 15) + '" y1="' + (cy - daBallY + 7) + '" x2="' + (sx - 5) + '" y2="' + (cy - daBallY - 7) + '" stroke="#334155" stroke-width="1.2" stroke-dasharray="2.5 2" />' +
+          '<line x1="' + (sx + 5) + '" y1="' + (cy - daBallY - 7) + '" x2="' + (sx + 15) + '" y2="' + (cy - daBallY + 7) + '" stroke="#334155" stroke-width="1.2" stroke-dasharray="2.5 2" />' +
+          '<line x1="' + (sx - 15) + '" y1="' + (cy + daBallY - 7) + '" x2="' + (sx - 5) + '" y2="' + (cy + daBallY + 7) + '" stroke="#334155" stroke-width="1.2" stroke-dasharray="2.5 2" />' +
+          '<line x1="' + (sx + 5) + '" y1="' + (cy + daBallY + 7) + '" x2="' + (sx + 15) + '" y2="' + (cy + daBallY - 7) + '" stroke="#334155" stroke-width="1.2" stroke-dasharray="2.5 2" />' +
+          sideClosureSvg;
+      } else {
+        if (has2RS) {
+          sideClosureSvg =
+            '<rect x="' + (sLeft + 4) + '" y="' + (cy - rOuterRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 8) + '" y="' + (cy - rOuterRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sLeft + 4) + '" y="' + (cy + rInnerRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 8) + '" y="' + (cy + rInnerRace) + '" width="4" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gRubber + ')" stroke="#111827" stroke-width="0.9" stroke-linejoin="miter" />';
+        } else if (has2Z) {
+          sideClosureSvg =
+            '<rect x="' + (sLeft + 4) + '" y="' + (cy - rOuterRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 7.5) + '" y="' + (cy - rOuterRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sLeft + 4) + '" y="' + (cy + rInnerRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />' +
+            '<rect x="' + (sRight - 7.5) + '" y="' + (cy + rInnerRace) + '" width="3.5" height="' + (rOuterRace - rInnerRace) + '" fill="url(#' + gShield + ')" stroke="' + steelStroke + '" stroke-width="0.9" stroke-linejoin="miter" />';
+        }
+
+        sideViewSvg +=
+          shadowSide(rOut) +
+          sideBacking(rOut, rBore) +
+          '<rect x="' + sLeft + '" y="' + (cy - rOut) + '" width="' + (swHalf * 2) + '" height="' + (rOut - rOuterRace) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<rect x="' + sLeft + '" y="' + (cy + rOuterRace) + '" width="' + (swHalf * 2) + '" height="' + (rOut - rOuterRace) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<rect x="' + sLeft + '" y="' + (cy - rInnerRace) + '" width="' + (swHalf * 2) + '" height="' + (rInnerRace - rBore) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<rect x="' + sLeft + '" y="' + (cy + rBore) + '" width="' + (swHalf * 2) + '" height="' + (rInnerRace - rBore) + '" fill="url(#' + gSteelSide + ')" stroke="' + steelStroke + '" stroke-width="1.1" stroke-linejoin="miter" />' +
+          '<line x1="' + (sLeft - 6) + '" y1="' + cy + '" x2="' + (sRight + 6) + '" y2="' + cy + '" stroke="' + centerLineCol + '" stroke-width="0.9" stroke-dasharray="4 3" />' +
+          '<circle cx="' + sx + '" cy="' + (cy - rBallCenter) + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          '<circle cx="' + sx + '" cy="' + (cy + rBallCenter) + '" r="' + rBall + '" fill="url(#' + gBall + ')" stroke="' + steelStroke + '" stroke-width="1" />' +
+          sideClosureSvg;
+      }
     } else if (family === "cylindrical") {
       let cylFrontRollers = "";
       for (let k = 0; k < 10; k++) {
@@ -1250,6 +1618,7 @@ window.QS_MODULES.push({
         '<rect x="' + nSideX + '" y="' + (cy - nOuterRace + 3) + '" width="' + nSideLen + '" height="' + nRollerH + '" fill="url(#' + gRollerV + ')" stroke="' + steelStroke + '" stroke-width="1" stroke-linejoin="miter" />' +
         '<rect x="' + nSideX + '" y="' + (cy + nInnerRace + 3) + '" width="' + nSideLen + '" height="' + nRollerH + '" fill="url(#' + gRollerV + ')" stroke="' + steelStroke + '" stroke-width="1" stroke-linejoin="miter" />';
     } else {
+      /* Neutral (none): outer ring and inner ring only, no rolling elements */
       frontViewSvg +=
         shadowFront(rOut) +
         '<circle cx="' + cx + '" cy="' + cy + '" r="' + rOut + '" fill="url(#' + gOuterRing + ')" stroke="' + steelStroke + '" stroke-width="1.2" />' +
@@ -1268,11 +1637,11 @@ window.QS_MODULES.push({
         '<line x1="' + (sLeft - 6) + '" y1="' + cy + '" x2="' + (sRight + 6) + '" y2="' + cy + '" stroke="' + centerLineCol + '" stroke-width="0.9" stroke-dasharray="4 3" />';
     }
 
+    /* Separate info lines below drawing (never starting with |, omit empty values) */
     const reqColor = "#10302A";
     const optColor = "#0F3B33";
     const missingColor = "#64748B";
-    const infoStartY = isPhone ? (cy + rOut + 22) : (cy + rOut + 24);
-    const infoLineStep = isPhone ? 15 : 17;
+    const infoStartY = cy + rOut + 24;
 
     const infoEntries = [];
     infoEntries.push({
@@ -1280,13 +1649,13 @@ window.QS_MODULES.push({
       color: (detected.family === "none" && !isChosen) ? missingColor : reqColor
     });
 
-    if (!isPhone && bearingNumber) {
+    if (bearingNumber) {
       infoEntries.push({
         text: numberKind === "Part number" ? ("Part No: " + bearingNumber) : ("Number: " + bearingNumber),
         color: reqColor
       });
     }
-    if (!isPhone && suffixes.length > 0) {
+    if (suffixes.length > 0) {
       infoEntries.push({
         text: "Suffixes: " + suffixes.join(" "),
         color: optColor
@@ -1301,7 +1670,7 @@ window.QS_MODULES.push({
         color: optColor
       });
     }
-    if (!isPhone && brand) {
+    if (brand) {
       infoEntries.push({
         text: "Brand: " + brand,
         color: optColor
@@ -1316,17 +1685,15 @@ window.QS_MODULES.push({
     });
 
     const infoSvg = renderedInfoLines.map(function (item, idx) {
-      const y = infoStartY + idx * infoLineStep;
+      const y = infoStartY + idx * 17;
       return (
-        '<text class="drawing-info-line" x="190" y="' + y + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + item.color + '">' +
+        '<text x="190" y="' + y + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + item.color + '">' +
           esc(item.text) +
         '</text>'
       );
     }).join("");
 
-    const totalHeight = isPhone
-      ? (infoStartY + Math.max(0, renderedInfoLines.length - 1) * infoLineStep + 10)
-      : (infoStartY + Math.max(1, renderedInfoLines.length) * 17 + 10);
+    const totalHeight = infoStartY + Math.max(1, renderedInfoLines.length) * 17 + 10;
 
     return (
       '<svg viewBox="0 0 380 ' + totalHeight + '" data-bearing-family="' + esc(family) + '" shape-rendering="geometricPrecision" role="img" aria-label="Bearing technical drawing">' +
@@ -1358,6 +1725,15 @@ window.QS_MODULES.push({
     }
 
     container.innerHTML =
+      '<style>' +
+        '@media (max-width: 700px) {' +
+          '.item-drawing-card .drawing-frame svg[data-bearing-family] {' +
+            'width: 100%;' +
+            'height: auto;' +
+            'max-height: 34vh;' +
+          '}' +
+        '}' +
+      '</style>' +
       '<div class="item-header card-stagger" style="--card-index: 0;">' +
         '<button type="button" class="back-btn" id="brg-back-btn" aria-label="Back to Rules">' +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -1402,7 +1778,7 @@ window.QS_MODULES.push({
           '<h2 class="name-card-title">Drawing</h2>' +
         '</div>' +
         '<div id="brg-drawing-frame" class="drawing-frame"></div>' +
-        '<details style="border-top: 1px solid var(--border-color, #E2E8F0); margin-top: 14px; padding-top: 12px;" ' + (window.innerWidth > 700 ? 'open' : '') + '>' +
+        '<details style="border-top: 1px solid var(--border-color, #E2E8F0); margin-top: 14px; padding-top: 12px;" ' + ((typeof window !== "undefined" && window.innerWidth > 700) ? 'open' : '') + '>' +
           '<summary class="brg-decoder-summary">Code decoder</summary>' +
           '<div id="brg-decoder-box" style="background:#0F172A; color:#E2E8F0; padding:12px 16px; border-radius:8px; font-size:13.5px; font-family:monospace; line-height:1.6; max-height: 25vh; overflow-y: auto; margin-top: 6px;" aria-live="polite">Type a bearing number to decode</div>' +
         '</details>' +
@@ -1438,17 +1814,6 @@ window.QS_MODULES.push({
           '}' +
           'details[open] .brg-decoder-summary::after {' +
             'transform: translateY(-50%) rotate(180deg);' +
-          '}' +
-          '@media (max-width: 700px) {' +
-            '.item-drawing-card .drawing-frame svg {' +
-              'width: 100% !important;' +
-              'height: auto !important;' +
-              'max-width: 100% !important;' +
-              'max-height: min(34vh, 270px) !important;' +
-            '}' +
-            '.item-drawing-card .drawing-frame svg text.drawing-info-line {' +
-              'font-size: 11px !important;' +
-            '}' +
           '}' +
         '</style>' +
       '</section>' +
@@ -1621,7 +1986,7 @@ window.QS_MODULES.push({
       if (lines && lines.length > 0) {
         decoderBox.innerHTML = lines.map(function (l) {
           return String(l).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        }).join('<br>');
+        }).join("<br>");
       } else {
         decoderBox.innerHTML = "Type a bearing number to decode";
       }
@@ -1643,7 +2008,9 @@ window.QS_MODULES.push({
       if (warningsBox) {
         if (res.warnings.length > 0) {
           warningsBox.style.display = "";
-          warningsBox.innerHTML = res.warnings.map(function (w) { return '⚠️ ' + w; }).join('<br>');
+          warningsBox.innerHTML = res.warnings.map(function (w) {
+            return "⚠️ " + String(w).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          }).join("<br>");
         } else {
           warningsBox.style.display = "none";
           warningsBox.innerHTML = "";
