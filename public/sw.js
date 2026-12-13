@@ -34,7 +34,8 @@ const PRECACHE_URLS = [
   '/material/items/reducer.js',
   '/material/items/nipple.js',
   '/material/items/ubolt.js',
-  '/material/items/cable.js'
+  '/material/items/cable.js',
+  '/material/items/washer.js'
 ];
 
 // Install event: pre-cache static app shell

@@ -65,20 +65,7 @@
     </style>
     <script>
       (function () {
-        var THEME_KEY = "qs_theme_v1";
-        var isDark = false;
-        try {
-          var saved = localStorage.getItem(THEME_KEY);
-          if (saved === "dark" || saved === "light") {
-            isDark = saved === "dark";
-          } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-            isDark = true;
-          }
-        } catch (err) {
-          if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-            isDark = true;
-          }
-        }
+        var isDark = Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.classList.toggle("dark", isDark);
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) {
@@ -2179,32 +2166,6 @@
           <span class="nav-label" role="tooltip">Export</span>
         </div>
       </nav>
-
-      <div class="nav-item">
-        <button
-          type="button"
-          id="theme-toggle-btn"
-          class="nav-btn theme-toggle-btn"
-          aria-label="Switch to dark mode"
-          aria-pressed="false"
-        >
-          <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-          </svg>
-          <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"></circle>
-            <path d="M12 2v2"></path>
-            <path d="M12 20v2"></path>
-            <path d="m4.93 4.93 1.41 1.41"></path>
-            <path d="m17.66 17.66 1.41 1.41"></path>
-            <path d="M2 12h2"></path>
-            <path d="M20 12h2"></path>
-            <path d="m6.34 17.66-1.41 1.41"></path>
-            <path d="m19.07 4.93-1.41 1.41"></path>
-          </svg>
-        </button>
-        <span class="nav-label" id="theme-toggle-label" role="tooltip">Dark mode</span>
-      </div>
     </aside>
 
     <!-- Main Soft Mint Workspace -->
@@ -2940,6 +2901,7 @@
     <script src="items/nipple.js"></script>
     <script src="items/ubolt.js"></script>
     <script src="items/cable.js"></script>
+    <script src="items/washer.js"></script>
     <script>
       const MODULES = window.QS_MODULES;
     </script>
@@ -4423,10 +4385,7 @@
       (function () {
         const pageRoot = document.getElementById("page-root");
         const navButtons = Array.from(document.querySelectorAll(".nav-btn[data-page]"));
-        const themeToggleBtn = document.getElementById("theme-toggle-btn");
-        const themeToggleLabel = document.getElementById("theme-toggle-label");
         const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-        const THEME_STORAGE_KEY = "qs_theme_v1";
 
         let currentPage = "home";
         let labelHideTimer = null;
@@ -6095,55 +6054,20 @@
           });
         });
 
-        function applyTheme(isDark, persist) {
+        function applyTheme(isDark) {
           document.documentElement.classList.toggle("dark", isDark);
           const metaTheme = document.querySelector('meta[name="theme-color"]');
           if (metaTheme) {
             metaTheme.setAttribute("content", isDark ? "#070E0B" : "#0D3A2F");
           }
-          if (themeToggleBtn) {
-            themeToggleBtn.setAttribute("aria-pressed", isDark ? "true" : "false");
-            themeToggleBtn.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
-          }
-          if (themeToggleLabel) {
-            themeToggleLabel.textContent = isDark ? "Light mode" : "Dark mode";
-          }
-          if (persist) {
-            try {
-              localStorage.setItem(THEME_STORAGE_KEY, isDark ? "dark" : "light");
-            } catch (err) {
-              /* Safe fallback when storage is unavailable */
-            }
-          }
         }
 
-        applyTheme(document.documentElement.classList.contains("dark"), false);
-
-        if (themeToggleBtn) {
-          const themeParentItem = themeToggleBtn.closest(".nav-item");
-          themeToggleBtn.addEventListener("touchstart", function () {
-            if (themeParentItem) showSidebarLabel(themeParentItem);
-          }, { passive: true });
-          themeToggleBtn.addEventListener("click", function () {
-            const nextDark = !document.documentElement.classList.contains("dark");
-            applyTheme(nextDark, true);
-            if (themeParentItem) showSidebarLabel(themeParentItem);
-          });
-        }
+        applyTheme(document.documentElement.classList.contains("dark"));
 
         if (window.matchMedia) {
           const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
           const onSystemThemeChange = function (e) {
-            let hasSaved = false;
-            try {
-              const saved = localStorage.getItem(THEME_STORAGE_KEY);
-              hasSaved = saved === "dark" || saved === "light";
-            } catch (err) {
-              hasSaved = false;
-            }
-            if (!hasSaved) {
-              applyTheme(Boolean(e.matches), false);
-            }
+            applyTheme(Boolean(e.matches));
           };
           if (typeof systemDarkQuery.addEventListener === "function") {
             systemDarkQuery.addEventListener("change", onSystemThemeChange);
