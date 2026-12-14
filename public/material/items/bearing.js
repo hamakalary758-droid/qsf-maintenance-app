@@ -83,7 +83,7 @@ window.QS_MODULES.push({
       }
     }
 
-    const slashMatch = cleaned.match(/^(\d+)\/(\d+)/);
+    const slashMatch = cleaned.match(/^(\d+)\/(\d{2,})/);
     const digitMatch = cleaned.match(/^(\d+)/);
     if (!slashMatch && !digitMatch) {
       return { label: "not recognized", family: "none" };
@@ -165,14 +165,14 @@ window.QS_MODULES.push({
     if (!raw) {
       return { baseNumber: "", trailing: "" };
     }
-    const prefixMatch = raw.match(/^(UCFL|UCF|UCP|NNCF|NNU|NUP|NU|NJ|NF|NN|NCF|HMK|RNA|NKI|HK|NK|NA|BK|N)[\s-]*(\d+(?:\s*\/\s*\d+)?)(.*)$/);
+    const prefixMatch = raw.match(/^(UCFL|UCF|UCP|NNCF|NNU|NUP|NU|NJ|NF|NN|NCF|HMK|RNA|NKI|HK|NK|NA|BK|N)[\s-]*(\d+(?:\/\d{2,})?)(.*)$/);
     if (prefixMatch) {
       return {
         baseNumber: (prefixMatch[1] + prefixMatch[2]).replace(/\s*\/\s*/g, "/"),
         trailing: String(prefixMatch[3] || "").trim()
       };
     }
-    const digitMatch = raw.match(/^(\d+(?:\s*\/\s*\d+)?)(.*)$/);
+    const digitMatch = raw.match(/^(\d+(?:\/\d{2,})?)(.*)$/);
     if (digitMatch) {
       return {
         baseNumber: digitMatch[1].replace(/\s*\/\s*/g, "/"),
@@ -491,7 +491,7 @@ window.QS_MODULES.push({
       borePartDigits = upperClean.slice(1);
       isComplete = extractPrefixBore(borePartDigits);
     } else {
-      const slashMatch = upperClean.match(/^(\d+)\/(\d+)$/);
+      const slashMatch = upperClean.match(/^(\d+)\/(\d{2,})$/);
       if (slashMatch) {
         const ser = slashMatch[1];
         directBoreCode = slashMatch[2];
