@@ -2902,6 +2902,7 @@
     <script src="items/ubolt.js"></script>
     <script src="items/cable.js"></script>
     <script src="items/washer.js"></script>
+    <script src="items/stauffclamp.js"></script>
     <script>
       const MODULES = window.QS_MODULES;
     </script>
@@ -3729,6 +3730,23 @@
           const list = matchers || getModuleMatchers();
           for (let u = 0; u < list.length; u++) {
             const uEntry = list[u];
+            if (uEntry.mod.id === "stauffclamp") {
+              const uExcluded = uEntry.excludeRegexes && uEntry.excludeRegexes.some(function (rx) {
+                return rx.test(text);
+              });
+              if (!uExcluded) {
+                const hasStauff = /(^|[^a-z0-9])stauff($|[^a-z0-9])/.test(text.toLowerCase()) || /stauff\s*clamp/i.test(text);
+                const hasClampWord = /pipe\s*clamp|tube\s*clamp|hydraulic\s*clamp/i.test(text);
+                const hasForbidden = /u\s*clamp|u-clamp|wire\s*rope|rope\s*clamp|hose\s*clamp|cable\s*clamp|grounding\s*clamp/i.test(text);
+                if (!hasForbidden && (hasStauff || hasClampWord)) {
+                  return "stauffclamp";
+                }
+              }
+            }
+          }
+
+          for (let u = 0; u < list.length; u++) {
+            const uEntry = list[u];
             if (uEntry.mod.id !== "ubolt") continue;
             const uExcluded = uEntry.excludeRegexes && uEntry.excludeRegexes.some(function (rx) {
               return rx.test(text);
@@ -3801,8 +3819,9 @@
           if (Array.isArray(lists.material)) {
             let mat = "";
             for (let i = 0; i < lists.material.length; i++) {
-              const code = lists.material[i];
-              if (hasUpperWord(text, code)) {
+              const item = lists.material[i];
+              const code = (typeof item === "object" && item !== null) ? item.code : item;
+              if (code && hasUpperWord(text, code)) {
                 mat = code;
                 break;
               }
@@ -3912,6 +3931,63 @@
           if (mod.id === "bolt") {
             if (hasUpperWord(text, "WITH NUT")) {
               values.withNut = "Yes";
+            }
+          }
+
+          /* Safe Stauff clamp pre-fill */
+          if (mod.id === "stauffclamp") {
+            if (/\b(DOUBLE|TWIN|2[\s-]*HOLE)\b/.test(text)) {
+              values.holes = "DOUBLE";
+            } else if (/\b(SINGLE|1[\s-]*HOLE)\b/.test(text)) {
+              values.holes = "SINGLE";
+            }
+
+            const slashMatch = text.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
+            if (slashMatch) {
+              values.od = "__OTHER__";
+              values.odOther = slashMatch[1] + "/" + slashMatch[2];
+            } else {
+              const odMatch = text.match(/(?:OD\s*|:\s*)(\d+(?:\.\d+)?)\s*(?:MM)?/) || text.match(/(\d+(?:\.\d+)?)\s*MM\b/);
+              if (odMatch) {
+                const numStr = odMatch[1];
+                const odList = lists.od || [];
+                const found = odList.some(function(item) {
+                  const code = (typeof item === "object" && item !== null) ? item.code : item;
+                  return String(code) === numStr;
+                });
+                if (found) {
+                  values.od = numStr;
+                } else {
+                  values.od = "__OTHER__";
+                  values.odOther = numStr;
+                }
+              }
+            }
+
+            if (/\bHEAVY\b/.test(text)) {
+              values.series = "HEAVY";
+            }
+
+            if (/\b(PA|POLYAMIDE)\b/.test(text)) {
+              values.material = "PA";
+            } else if (/\b(AL|ALUMINIUM|ALUMINUM)\b/.test(text)) {
+              values.material = "AL";
+            } else if (/\b(PP|POLYPROPYLENE)\b/.test(text)) {
+              values.material = "PP";
+            }
+
+            if (/\b(ELONGATED|ELONG)\b/.test(text)) {
+              values.plate = "ELONG";
+            }
+
+            if (/\bSOCKET\b/.test(text)) {
+              values.bolt = "SOCKET";
+            } else if (/\bHEX\b/.test(text)) {
+              values.bolt = "HEX";
+            }
+
+            if (/\bUNC\b/.test(text)) {
+              values.thread = "UNC";
             }
           }
 
@@ -4306,6 +4382,26 @@
               { sectionTitle: "WORKING PRESSURE" },
               { key: "pressure", label: "Working pressure", type: "number", required: true, placeholder: "e.g. 210" },
               { key: "unit", label: "Pressure unit", type: "select", required: true, options: mod.lists.unit, placeholder: "Select unit" }
+            ];
+          }
+          if (mod.id === "stauffclamp") {
+            const odOptions = (mod.lists.od || []).map(function(item) {
+              return (typeof item === "object" && item !== null) ? item : item;
+            }).concat([{ code: "__OTHER__", label: "Other (type it)" }]);
+            const matOptions = (mod.lists.material || []).map(function(item) {
+              return (typeof item === "object" && item !== null) ? item : item;
+            }).concat([{ code: "__OTHER__", label: "Other (type it)" }]);
+
+            return [
+              { key: "holes", label: "Hole count", type: "select", required: true, options: mod.lists.holes, placeholder: "Select hole count" },
+              { key: "od", label: "Pipe OD (mm)", type: "select", required: true, options: odOptions, placeholder: "Select OD" },
+              { key: "odOther", label: "Pipe OD typed (only if Other)", type: "text", required: false, placeholder: "e.g. 25/20" },
+              { key: "series", label: "Series", type: "select", required: false, options: mod.lists.series, placeholder: "Select series" },
+              { key: "material", label: "Body material", type: "select", required: false, options: matOptions, placeholder: "Select material" },
+              { key: "materialOther", label: "Body material typed (only if Other)", type: "text", required: false, placeholder: "Type material" },
+              { key: "plate", label: "Weld plate", type: "select", required: false, options: mod.lists.plate, placeholder: "Select plate" },
+              { key: "bolt", label: "Bolts", type: "select", required: false, options: mod.lists.bolt, placeholder: "Select bolts" },
+              { key: "thread", label: "Thread", type: "select", required: false, options: mod.lists.thread, placeholder: "Select thread" }
             ];
           }
           if (mod.id === "nut") {

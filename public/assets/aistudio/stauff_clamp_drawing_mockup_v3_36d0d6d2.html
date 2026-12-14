@@ -1,0 +1,127 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stauff clamp drawing mockup v3 (detailed)</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:12px;background:#eef1f4;color:#1e293b}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 auto 12px;max-width:400px}
+.f{display:flex;flex-direction:column;gap:4px}
+.f label{font-size:13px;color:#64748b}
+select,button{font-size:14px;padding:6px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+.seg button.on{background:#dbeafe;border-color:#3b82f6;color:#1d4ed8}
+.pg{background:#fff;border-radius:8px;max-width:380px;margin:0 auto}
+#sz{font-size:13px;color:#64748b;text-align:center}
+</style></head><body>
+<div class="g">
+<div class="f"><label>Hole count</label><div class="seg"><button id="bS" class="on">Single</button><button id="bD">Double</button></div></div>
+<div class="f"><label>Pipe OD (mm)</label><select id="od"></select></div>
+<div class="f"><label>Series</label><select id="ser"><option>Standard</option><option>Heavy</option></select></div>
+<div class="f"><label>Body material</label><select id="mat"><option value="PP">PP green</option><option value="PA">PA black</option><option value="AL">AL aluminium</option></select></div>
+<div class="f"><label>Plate</label><select id="plate"><option value="single">Single</option><option value="elong">Elongated</option></select></div>
+<div class="f"><label>Bolts</label><select id="bolt"><option value="hex">Hex bolts</option><option value="sock">Socket cap</option></select></div>
+<div class="f"><label>Thread</label><select id="thr"><option value="Metric">Metric</option><option value="UNC">UNC</option></select></div>
+</div>
+<div class="pg" id="dr"></div>
+<p id="sz"></p>
+<script>
+var ods=["6","6.4","8","9.5","10","12","12.7","13.5","14","15","16","17.2","18","19","20","21.3","22","25","25.4","26.9","28","28.6","30","32","33.7","35","38","40","41.3","42","44.5","48.3","50.8","54","57.2","60.3","63.5","70","73","76.1","88.9","102","25/20"];
+var holes="SINGLE";
+var E={};["od","ser","mat","plate","bolt","thr"].forEach(function(k){E[k]=document.getElementById(k)});
+ods.forEach(function(o){var e=document.createElement("option");e.value=o;e.textContent=o==="25/20"?"25/20 (two sizes)":o;E.od.appendChild(e)});
+E.od.value="25";
+function wrap(t,n){var w=t.split(" "),l=[],c="";w.forEach(function(x){if(!c)c=x;else if((c+" "+x).length<=n)c+=" "+x;else{l.push(c);c=x}});if(c)l.push(c);return l}
+function R(x,y,w,h,f,s,rx,sw){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(rx||0)+'" fill="'+f+'" stroke="'+(s||"none")+'" stroke-width="'+(sw||1.1)+'"/>'}
+function Ln(a,b,c,d,s,w,x){return '<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+s+'" stroke-width="'+(w||1)+'"'+(x||"")+'/>'}
+function lit(x,y,w,h){return '<rect x="'+(x+1)+'" y="'+(y+1)+'" width="'+(w-2)+'" height="'+(h*0.26)+'" fill="#fff" opacity=".22"/><rect x="'+(x+1)+'" y="'+(y+h*0.76)+'" width="'+(w-2)+'" height="'+(h*0.24-1)+'" fill="#000" opacity=".13"/>'}
+function bolt(x,y,sock){
+  var s=R(x-10.5,y-2.5,21,2.5,"#D6DCE3","#64748B",0.5,0.8);
+  if(sock)return s+R(x-7,y-14,14,11.5,"#9AA3AE","#64748B",2.5,1.1)+'<rect x="'+(x-6)+'" y="'+(y-13)+'" width="12" height="2.6" fill="#fff" opacity=".4"/>';
+  return s+R(x-8.5,y-13,17,10.5,"#AEB6C0","#64748B",1.5,1.1)+Ln(x-3,y-13,x-3,y-2.5,"#64748B",.8)+Ln(x+3,y-13,x+3,y-2.5,"#64748B",.8)+'<rect x="'+(x-8)+'" y="'+(y-12.5)+'" width="16" height="2.6" fill="#fff" opacity=".4"/>';
+}
+function surf(x0,x1,y){var s=Ln(x0,y,x1,y,"#475569",1.6);for(var x=x0+6;x<x1;x+=7)s+=Ln(x,y,x-5,y+6,"#64748B",.9);return s}
+function fillet(L,Rr,y){return '<polygon points="'+L+','+(y-5)+' '+(L-6)+','+y+' '+L+','+y+'" fill="#475569"/><polygon points="'+Rr+','+(y-5)+' '+(Rr+6)+','+y+' '+Rr+','+y+'" fill="#475569"/>'}
+function balloon(x,y,n,tx,ty){return Ln(x-9,y,tx,ty,"#10302A",.9)+'<circle cx="'+tx+'" cy="'+ty+'" r="2" fill="#10302A"/><circle cx="'+x+'" cy="'+y+'" r="9" fill="#fff" stroke="#10302A" stroke-width="1.2"/><text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" font-size="11" font-weight="700" fill="#10302A">'+n+'</text>'}
+function cap(y,t){return '<text x="20" y="'+y+'" font-size="11.5" fill="#64748B">'+t+'</text>'}
+function ra(o){var n=parseFloat(o);if(isNaN(n))n=25;return Math.min(30,12+n*.18)}
+function draw(){
+  var parts=E.od.value.split("/"),o1=parts[0],o2=(holes==="DOUBLE"&&parts[1])?parts[1]:parts[0];
+  var heavy=E.ser.value==="Heavy",dbl=holes==="DOUBLE",elong=E.plate.value==="elong",sock=E.bolt.value==="sock";
+  var r1=ra(o1),r2=dbl?ra(o2):r1,mat=E.mat.value;
+  var pal={PP:["#2E9E5B","#1F7A44","#165C34"],PA:["#2B2F36","#454B55","#111318"],AL:["#C9D1DA","#94A3B8","#64748B"]}[mat];
+  var T=heavy?12:9,bh=heavy?112:96,ex=heavy?16:0,pe=elong?40:12;
+  var w=dbl?2*(r1+r2)+92+ex:2*r1+76+ex,cx=190,bx=cx-w/2,s="";
+  var st="STAUFF CLAMP "+holes+" HOLE "+o1+(dbl&&o2!==o1?"/"+o2:"")+"MM"+(heavy?" HEAVY":"")+(mat!=="PP"?" "+mat:"");
+  var lines=wrap(st,36),shift=(lines.length-1)*15;
+  lines.forEach(function(l,i){s+='<text x="190" y="'+(22+i*15)+'" text-anchor="middle" font-size="13" font-weight="700" fill="#10302A">'+l+'</text>'});
+  var c1=54+shift;
+  s+=cap(c1,"Front view, looking along the pipe");
+  var pw=heavy?100:118,px=360-pw;
+  s+=R(px,c1-13,pw,19,heavy?"#FAEEDA":"#EFEFEF",heavy?"#BA7517":"#B3B3B3",4,1)+'<text x="'+(px+pw/2)+'" y="'+(c1+1)+'" text-anchor="middle" font-size="11" font-weight="700" fill="'+(heavy?"#633806":"#444444")+'">'+(heavy?"HEAVY SERIES":"STANDARD SERIES")+'</text>';
+  var yc=c1+36,yb=yc+T,yw=yb+bh,hy=yb+bh/2,ys0=yw+T;
+  s+='<ellipse cx="190" cy="'+(ys0+10)+'" rx="'+(w/2+pe+6)+'" ry="4" fill="#0F172A" opacity=".1"/>';
+  s+=surf(bx-pe-26,bx+w+pe+26,ys0)+fillet(bx-pe,bx+w+pe,ys0);
+  var b1=bx+18,b2=bx+w-18;
+  s+=Ln(b1,yc+T,b1,yw,"#0F172A",1,' stroke-dasharray="3 2" opacity=".35"')+Ln(b2,yc+T,b2,yw,"#0F172A",1,' stroke-dasharray="3 2" opacity=".35"');
+  s+=bolt(b1,yc,sock)+bolt(b2,yc,sock);
+  s+=R(bx-6,yc,w+12,T,"#D6DCE3","#64748B",2)+lit(bx-6,yc,w+12,T);
+  s+=R(bx,yb,w,bh,pal[0],pal[2],4,1.2)+lit(bx,yb,w,bh);
+  s+=Ln(bx,hy,bx+w,hy,pal[1],1.6);
+  [6,10].forEach(function(d){s+=Ln(bx+d,yb+8,bx+d,yw-8,pal[2],1,' opacity=".35"')+Ln(bx+w-d,yb+8,bx+w-d,yw-8,pal[2],1,' opacity=".35"')});
+  s+=R(bx-pe,yw,w+2*pe,T,"#B7BFC9","#64748B",2)+lit(bx-pe,yw,w+2*pe,T);
+  if(elong)[bx-pe+14,bx+w+pe-14].forEach(function(x){s+='<circle cx="'+x+'" cy="'+(yw+T/2)+'" r="3" fill="#FFFFFF" stroke="#64748B" stroke-width="1"/>'});
+  var span=2*r1+2*r2+16,hc=dbl?[[cx-span/2+r1,r1],[cx+span/2-r2,r2]]:[[cx,r1]];
+  hc.forEach(function(h){
+    var x=h[0],r=h[1];
+    s+='<circle cx="'+x+'" cy="'+hy+'" r="'+(r+3)+'" fill="'+pal[1]+'" opacity=".55"/>';
+    for(var a=0;a<16;a++){var t=a*Math.PI/8;s+=Ln(x+Math.cos(t)*(r+.5),hy+Math.sin(t)*(r+.5),x+Math.cos(t)*(r+3.2),hy+Math.sin(t)*(r+3.2),pal[2],1,' opacity=".6"')}
+    s+='<circle cx="'+x+'" cy="'+hy+'" r="'+r+'" fill="#AEB6C0" stroke="#5B636E" stroke-width="1.2"/>';
+    s+='<circle cx="'+x+'" cy="'+hy+'" r="'+Math.max(r-3.2,1)+'" fill="#2B3440" stroke="#1F2937" stroke-width=".8"/>';
+    s+='<circle cx="'+(x-1.2)+'" cy="'+(hy-1.2)+'" r="'+Math.max(r-6.5,.8)+'" fill="#6B7280" opacity=".55"/>';
+  });
+  var ly=ys0+26,extra=0;
+  if(dbl&&o1===o2)s+='<text x="'+cx+'" y="'+ly+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="#10302A">2 x OD'+o1+'MM</text>';
+  else{
+    s+='<text x="'+hc[0][0]+'" y="'+ly+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="#10302A">OD'+o1+'MM</text>';
+    if(dbl){var st2=Math.abs(hc[1][0]-hc[0][0])<68;if(st2)extra=14;s+='<text x="'+hc[1][0]+'" y="'+(ly+(st2?14:0))+'" text-anchor="middle" font-size="11.5" font-weight="700" fill="#10302A">OD'+o2+'MM</text>'}
+  }
+  var bxr=bx+w;
+  s+=balloon(bxr+32,yc+T/2-12,1,bxr+3,yc+T/2);
+  s+=balloon(bxr+32,hy-22,2,bxr-6,hy-22);
+  var pend=bx+w+pe;
+  s+=balloon(Math.min(pend+24,364),yw+T/2+14,3,pend-4,yw+T/2);
+  var c2=ys0+52+extra;
+  s+=cap(c2,"Side view");
+  if(dbl)s+='<text x="360" y="'+c2+'" text-anchor="end" font-size="11" fill="#64748B">second pipe is behind the first</text>';
+  var ys=c2+38,ybs=ys+T,yws=ybs+bh,hys=ybs+bh/2,sw=heavy?70:60,ys1=yws+T;
+  var p1=cx-sw/2-52,p2=cx+sw/2+52;
+  s+='<ellipse cx="190" cy="'+(ys1+10)+'" rx="'+(sw/2+34)+'" ry="4" fill="#0F172A" opacity=".1"/>';
+  s+=surf(cx-sw/2-40,cx+sw/2+40,ys1)+fillet(cx-sw/2-10,cx+sw/2+10,ys1);
+  s+=R(p1,hys-r1,p2-p1,2*r1,"#B9C0C9","#5B636E",0,1.2)+'<rect x="'+(p1+1)+'" y="'+(hys-r1+2)+'" width="'+(p2-p1-2)+'" height="'+Math.max(r1*.45,2)+'" fill="#fff" opacity=".5"/><rect x="'+(p1+1)+'" y="'+(hys+r1*.55)+'" width="'+(p2-p1-2)+'" height="'+Math.max(r1*.45-1,1)+'" fill="#000" opacity=".12"/>';
+  s+='<ellipse cx="'+p1+'" cy="'+hys+'" rx="3" ry="'+r1+'" fill="#AEB6C0" stroke="#5B636E" stroke-width="1.1"/><ellipse cx="'+p2+'" cy="'+hys+'" rx="3" ry="'+r1+'" fill="#CBD2DA" stroke="#5B636E" stroke-width="1.1"/>';
+  s+=R(cx-sw/2,ybs,sw,bh,pal[0],pal[2],3,1.2)+lit(cx-sw/2,ybs,sw,bh);
+  s+=Ln(cx-sw/2,hys,cx+sw/2,hys,pal[1],1.6);
+  s+=Ln(cx-sw/2+4,ybs+7,cx+sw/2-4,ybs+7,pal[2],1,' opacity=".35"')+Ln(cx-sw/2+4,yws-7,cx+sw/2-4,yws-7,pal[2],1,' opacity=".35"');
+  s+=Ln(cx,ys+T,cx,yws,"#0F172A",1,' stroke-dasharray="3 2" opacity=".35"');
+  s+=bolt(cx,ys,sock);
+  s+=R(cx-sw/2-5,ys,sw+10,T,"#D6DCE3","#64748B",2)+lit(cx-sw/2-5,ys,sw+10,T);
+  s+=R(cx-sw/2-10,yws,sw+20,T,"#B7BFC9","#64748B",2)+lit(cx-sw/2-10,yws,sw+20,T);
+  var dx=p2+16,dy1=hys-r1,dy2=hys+r1;
+  s+=Ln(dx,dy1,dx,dy2,"#10302A",1)+'<polygon points="'+dx+','+dy1+' '+(dx-3)+','+(dy1+6)+' '+(dx+3)+','+(dy1+6)+'" fill="#10302A"/><polygon points="'+dx+','+dy2+' '+(dx-3)+','+(dy2-6)+' '+(dx+3)+','+(dy2-6)+'" fill="#10302A"/>';
+  s+=Ln(p2+3,dy1,dx+4,dy1,"#10302A",.8,' opacity=".6"')+Ln(p2+3,dy2,dx+4,dy2,"#10302A",.8,' opacity=".6"');
+  s+='<text x="'+(dx+9)+'" y="'+(hys+4)+'" font-size="11.5" font-weight="700" fill="#10302A">OD'+o1+'MM</text>';
+  var bolts=sock?"socket cap screws":"hex bolts",thr=E.thr.value,bodyS={PP:"PP green",PA:"PA black",AL:"AL aluminium"}[mat];
+  var L=["Cover plate and 2 "+bolts+", "+thr,"Body: "+bodyS+", "+E.ser.value+" series",(elong?"Elongated":"Single")+" weld plate, galvanized steel"];
+  var y0=ys1+28;
+  s+=R(14,y0,352,88,"#F8FAFC","#CBD5E1",8,1)+'<text x="28" y="'+(y0+20)+'" font-size="11.5" font-weight="700" fill="#0D3A2F">PARTS LIST</text>'+Ln(28,y0+26,352,y0+26,"#CBD5E1",1);
+  L.forEach(function(t,i){var yy=y0+44+i*19;s+='<circle cx="35" cy="'+(yy-4)+'" r="7.5" fill="#fff" stroke="#10302A" stroke-width="1"/><text x="35" y="'+(yy-.5)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="#10302A">'+(i+1)+'</text><text x="50" y="'+yy+'" font-size="11.5" font-weight="700" fill="#1E293B">'+t+'</text>'});
+  var H=y0+88+14;
+  var svg='<svg viewBox="0 0 380 '+H+'" width="100%" role="img" aria-label="Stauff clamp front and side view" style="display:block"><rect width="380" height="'+H+'" fill="#FFFFFF"/>'+s+'</svg>';
+  document.getElementById("dr").innerHTML=svg;
+  document.getElementById("sz").textContent="Drawing size: about "+(svg.length/1024).toFixed(1)+" KB";
+}
+function setH(v){holes=v;document.getElementById("bS").className=v==="SINGLE"?"on":"";document.getElementById("bD").className=v==="DOUBLE"?"on":"";draw()}
+document.getElementById("bS").onclick=function(){setH("SINGLE")};
+document.getElementById("bD").onclick=function(){setH("DOUBLE")};
+["od","ser","mat","plate","bolt","thr"].forEach(function(k){E[k].onchange=draw});
+draw();
+</script></body></html>

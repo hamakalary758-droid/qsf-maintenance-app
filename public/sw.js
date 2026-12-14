@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qsf-shell-v10';
+const CACHE_NAME = 'qsf-shell-v11';
 
 const PRECACHE_URLS = [
   '/',
@@ -35,7 +35,8 @@ const PRECACHE_URLS = [
   '/material/items/nipple.js',
   '/material/items/ubolt.js',
   '/material/items/cable.js',
-  '/material/items/washer.js'
+  '/material/items/washer.js',
+  '/material/items/stauffclamp.js'
 ];
 
 // Install event: pre-cache static app shell
