@@ -1775,9 +1775,21 @@ window.QS_MODULES.push({
 
       '<section class="card name-card card-stagger" style="--card-index: 3;">' +
         '<div class="name-card-top">' +
-          '<h2 class="name-card-title">Drawing</h2>' +
+          '<h2 class="name-card-title">Drawing &amp; 3D View</h2>' +
         '</div>' +
-        '<div id="brg-drawing-frame" class="drawing-frame"></div>' +
+        '<div style="display: flex; gap: 1rem; flex-wrap: wrap;">' +
+          '<div style="flex: 1; min-width: 260px;">' +
+            '<div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">2D Drawing</div>' +
+            '<div id="brg-drawing-frame" class="drawing-frame"></div>' +
+          '</div>' +
+          '<div style="flex: 1; min-width: 260px; display: flex; flex-direction: column;">' +
+            '<div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">3D Interactive View (Rotate &amp; Zoom)</div>' +
+            '<div style="position: relative; flex: 1; min-height: 240px; background: #0b1311; border-radius: 8px; overflow: hidden; border: 1px solid var(--card-border);">' +
+              '<div id="brg-3d-canvas-container" style="width: 100%; height: 100%; min-height: 240px;"></div>' +
+              '<div id="brg-3d-error" style="position: absolute; inset: 0; padding: 1rem; color: #f87171; font-size: 0.85rem; background: rgba(15,23,42,0.95); display: none; z-index: 10; overflow: auto;"></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
         '<details style="border-top: 1px solid var(--border-color, #E2E8F0); margin-top: 14px; padding-top: 12px;" ' + ((typeof window !== "undefined" && window.innerWidth > 700) ? 'open' : '') + '>' +
           '<summary class="brg-decoder-summary">Code decoder</summary>' +
           '<div id="brg-decoder-box" style="background:#0F172A; color:#E2E8F0; padding:12px 16px; border-radius:8px; font-size:13.5px; font-family:monospace; line-height:1.6; max-height: 25vh; overflow-y: auto; margin-top: 6px;" aria-live="polite">Type a bearing number to decode</div>' +
@@ -1977,6 +1989,13 @@ window.QS_MODULES.push({
 
     function updateDrawing() {
       drawingFrame.innerHTML = mod.buildDrawingSvg(readFieldValues(), nameBox.value);
+      const canvasContainer = document.getElementById("brg-3d-canvas-container");
+      const errorEl = document.getElementById("brg-3d-error");
+      if (canvasContainer && typeof window.renderSculta3D === "function") {
+        const values = readFieldValues();
+        const dims = mod.getDimensions(values.bearingNumber);
+        window.renderSculta3D(mod.id, values, canvasContainer, errorEl, dims);
+      }
     }
 
     function updateDecoder() {

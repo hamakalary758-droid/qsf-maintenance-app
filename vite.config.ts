@@ -15,6 +15,14 @@ export default defineConfig(() => {
     optimizeDeps: {
       include: ['react', 'react-dom', 'react/jsx-runtime'],
     },
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          material: path.resolve(__dirname, 'material/index.html'),
+        },
+      },
+    },
     server: {
       host: '0.0.0.0',
       port: 3000,
