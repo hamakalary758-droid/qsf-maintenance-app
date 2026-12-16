@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qsf-shell-v13';
+const CACHE_NAME = 'qsf-shell-v14';
 
 const PRECACHE_URLS = [
   '/',
@@ -37,8 +37,7 @@ const PRECACHE_URLS = [
   '/material/items/cable.js',
   '/material/items/washer.js',
   '/material/items/stauffclamp.js',
-  '/material/items/shaftkey.js',
-  '/node_modules/sculta-3d/wasm/sculta.wasm'
+  '/material/items/shaftkey.js'
 ];
 
 // Install event: pre-cache static app shell
@@ -65,7 +64,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch event: cache-first for same-origin static assets & navigation; network-only for Supabase
+// Fetch event: network-first for pages and scripts (saved copy only when offline)
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
@@ -74,12 +73,33 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Handle navigation requests and same-origin static assets
-  if (event.request.mode === 'navigate' || url.origin === self.location.origin) {
+  const isPageOrScript = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || event.request.destination === 'script';
+
+  if (isPageOrScript) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseToCache = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          return caches.match(event.request).then((cachedResponse) => {
+            if (cachedResponse) {
+              return cachedResponse;
+            }
+            if (event.request.mode === 'navigate') {
+              return caches.match('/index.html') || caches.match('/');
+            }
+          });
+        })
+    );
+  } else if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(event.request).then((cachedResponse) => {
         if (cachedResponse) {
-          // Cache-first: return cached asset, update cache in background if network is available
           fetch(event.request).then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
               const responseToCache = networkResponse.clone();
@@ -96,11 +116,7 @@ self.addEventListener('fetch', (event) => {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
           return networkResponse;
-        }).catch(() => {
-          if (event.request.mode === 'navigate') {
-            return caches.match('/index.html') || caches.match('/');
-          }
-        });
+        }).catch(() => {});
       })
     );
   }

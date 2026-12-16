@@ -4,6 +4,20 @@ import wasmUrl from "sculta-3d/sculta.wasm?url";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+
+if (typeof window !== 'undefined' && import.meta.env.DEV) {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (const reg of registrations) reg.unregister();
+    }).catch(() => {});
+  }
+  if ('caches' in window) {
+    caches.keys().then((keys) => {
+      for (const key of keys) caches.delete(key);
+    }).catch(() => {});
+  }
+}
 
 let scultaEnginePromise: Promise<any> | null = null;
 
@@ -78,16 +92,32 @@ function translateBolt(values: any) {
 
   const wrenchSizes: Record<number, number> = { 6: 10, 8: 13, 10: 16, 12: 18, 14: 21, 16: 24, 18: 27, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46 };
   const s = wrenchSizes[d] || (d * 1.5);
-  const k = Math.max(4, d * 0.7);
+  const boltType = String(values.type || values.boltType || "").trim().toUpperCase();
+  if (boltType && boltType !== "HEX") {
+    return { error: "3D for HEX bolts only" };
+  }
+
+  const k = d * 0.65;
+  const P = parseNum(values.pitch) || ({ 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2, 16: 2, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5 } as Record<number, number>)[d] || d * 0.13;
+  const half = String(values.thread || "").toUpperCase().includes("HALF");
+  const turns = Math.max(2, Math.floor((half ? L / 2 : L * 0.9) / P));
+  const T = turns * P;
+  const color = String(values.material || "").toUpperCase() === "HT" ? "(0.32,0.34,0.38)" : "(0.72,0.74,0.78)";
 
   const code = `units("mm")
 d = ${d}
 L = ${L}
 s = ${s}
 k = ${k}
-_head = cyl(s/sqrt(3), k, segs=6, z0=0)
-_shank = cyl(d/2, L + 0.5, segs=48, z0=k-0.5)
-bolt = _head | add(_shank)`;
+P = ${P}
+T = ${T}
+_hex = cyl(s/sqrt(3), k, segs=6, z0=L)
+_round = revolve([(0, L), (s*0.48, L), (s/sqrt(3)+0.05, L + k*0.18), (s/sqrt(3)+0.05, L + k*0.82), (s*0.48, L + k), (0, L + k)], segs=72)
+_head = _hex | intersect(_round)
+_face = cyl(s*0.47, 0.5, segs=72, z0=L-0.4)
+_plain = cyl(d/2, L - T + 0.2, segs=64, z0=T - 0.1)
+_thread = thread(d/2 - 0.55*P, d/2, P, ${turns}) | align_z0(0)
+bolt = _head | add(_face) | add(_plain) | add(_thread) | mat("steel", color=${color}, metallic=0.85, roughness=0.35)`;
   return { code };
 }
 
@@ -145,7 +175,7 @@ const activeRenderInstances = new WeakMap<HTMLElement, { stop: () => void; rende
 
   if (res.error) {
     if (renderTokens.get(containerEl) !== currentToken) return;
-    containerEl.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#d97706;font-weight:600;font-size:0.95rem;text-align:center;padding:1rem;">${res.error}</div>`;
+    containerEl.innerHTML = `<div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#d97706;font-weight:600;font-size:0.95rem;text-align:center;padding:1rem;">${res.error}<div style="position:absolute;bottom:4px;right:6px;font-size:10px;opacity:0.7;color:inherit;pointer-events:none;">3D v2</div></div>`;
     return;
   }
 
@@ -162,6 +192,11 @@ const activeRenderInstances = new WeakMap<HTMLElement, { stop: () => void; rende
       if (renderTokens.get(containerEl) !== currentToken) return;
 
       containerEl.innerHTML = "";
+      containerEl.style.position = containerEl.style.position || "relative";
+      const badge = document.createElement("div");
+      badge.textContent = "3D v2";
+      badge.style.cssText = "position:absolute;bottom:4px;right:6px;font-size:10px;color:#9adec6;opacity:0.7;pointer-events:none;z-index:10;background:rgba(0,0,0,0.3);padding:1px 4px;border-radius:3px;";
+      containerEl.appendChild(badge);
 
       const width = containerEl.clientWidth || 280;
       const height = containerEl.clientHeight || 220;
@@ -178,11 +213,15 @@ const activeRenderInstances = new WeakMap<HTMLElement, { stop: () => void; rende
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       containerEl.appendChild(renderer.domElement);
 
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.05;
 
-      const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
       scene.add(ambientLight);
 
       const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
@@ -222,9 +261,9 @@ const activeRenderInstances = new WeakMap<HTMLElement, { stop: () => void; rende
 
           const maxDim = Math.max(size.x, size.y, size.z);
           const fov = camera.fov * (Math.PI / 180);
-          const cameraDistance = Math.abs(maxDim / Math.sin(fov / 2)) * 0.9;
+          const cameraDistance = Math.abs(maxDim / Math.sin(fov / 2)) * 0.62;
 
-          camera.position.set(cameraDistance * 0.7, cameraDistance * 0.6, cameraDistance * 0.8);
+          camera.position.set(cameraDistance * 0.55, cameraDistance * 0.3, cameraDistance * 0.78);
           controls.target.set(0, 0, 0);
           controls.update();
 
@@ -273,6 +312,6 @@ const activeRenderInstances = new WeakMap<HTMLElement, { stop: () => void; rende
       errorEl.textContent = "3D Error: " + (err.message || String(err));
       errorEl.style.display = "block";
     }
-    containerEl.innerHTML = `<div style="padding:1rem;color:#f87171;font-size:0.85rem;">3D Error: ${err.message || String(err)}</div>`;
+    containerEl.innerHTML = `<div style="position:relative;width:100%;height:100%;padding:1rem;color:#f87171;font-size:0.85rem;display:flex;align-items:center;justify-content:center;">3D Error: ${err.message || String(err)}<div style="position:absolute;bottom:4px;right:6px;font-size:10px;opacity:0.7;color:inherit;pointer-events:none;">3D v2</div></div>`;
   }
 };
