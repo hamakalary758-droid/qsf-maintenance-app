@@ -2903,6 +2903,8 @@
     <script src="items/cable.js"></script>
     <script src="items/washer.js"></script>
     <script src="items/stauffclamp.js"></script>
+    <script src="items/shaftkey.js"></script>
+    <script src="explainer.js"></script>
     <script>
       const MODULES = window.QS_MODULES;
     </script>
@@ -4432,6 +4434,27 @@
               { key: "grit", label: "Grit", type: "select", required: true, options: mod.lists.grit, placeholder: "Select grit" }
             ];
           }
+          if (mod.id === "shaftkey") {
+            const matOptions = (mod.lists.material || []).map(function(item) {
+              return (typeof item === "object" && item !== null) ? item : item;
+            }).concat([{ code: "__OTHER__", label: "Other (type it)" }]);
+            const stdOptions = (mod.lists.standard || []).map(function(item) {
+              return (typeof item === "object" && item !== null) ? item : item;
+            }).concat([{ code: "__OTHER__", label: "Other (type it)" }]);
+
+            return [
+              { key: "type", label: "Key type", type: "select", required: true, options: mod.lists.type, placeholder: "Select type" },
+              { key: "material", label: "Material", type: "select", required: true, options: matOptions, placeholder: "Select material" },
+              { key: "materialOther", label: "Material typed (only if Other)", type: "text", required: false, placeholder: "Type material" },
+              { sectionTitle: "SIZE (MM)" },
+              { key: "s1", label: "Size 1", type: "number", required: true, placeholder: "e.g. 16" },
+              { key: "s2", label: "Size 2", type: "number", required: true, placeholder: "e.g. 10" },
+              { key: "s3", label: "Size 3", type: "number", required: true, placeholder: "e.g. 30" },
+              { key: "standard", label: "Standard", type: "select", required: false, options: stdOptions, placeholder: "Select standard" },
+              { key: "standardOther", label: "Standard typed (only if Other)", type: "text", required: false, placeholder: "Type standard" },
+              { key: "end", label: "End shape", type: "select", required: false, options: mod.lists.end, placeholder: "Select end shape" }
+            ];
+          }
           /* Automatic fallback for any future module */
           const autoSpec = [];
           if (mod.lists && typeof mod.lists === "object") {
@@ -4893,6 +4916,10 @@
           pageRoot.classList.remove("page-enter");
           void pageRoot.offsetWidth;
           renderRulesPage(moduleId);
+          if (typeof QS_EXPLAINER !== 'undefined' && moduleId) {
+            const mod = MODULES.find(function (m) { return m.id === moduleId; });
+            if (mod) QS_EXPLAINER.attachButton(pageRoot, mod);
+          }
           if (!prefersReducedMotion()) {
             pageRoot.classList.add("page-enter");
           }

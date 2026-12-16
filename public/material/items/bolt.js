@@ -67,6 +67,36 @@ window.QS_MODULES.push({
     }
   },
 
+  explainer: {
+    sample: { material: "MS", type: "HEX", diameter: "M12", length: "50", pitch: "1.75", thread: "FULL THD", grade: "G8.8", machine: "", withNut: "No" },
+    steps: [
+      { code: "MS", title: "Material: MS",
+        text: "What the bolt is made of. MS means mild steel, which is normal steel.",
+        pills: [["MS","mild steel"],["SS","stainless steel"],["GI","galvanized iron"],["HT","high tensile steel"],["COPPER","copper"]],
+        parts: ["bolt-all","material"] },
+      { code: "HEX", title: "Type: HEX",
+        text: "The shape of the head. HEX means six sides. You turn it with a spanner.",
+        pills: [["HEX","six sided head"],["ALLEN","socket head, Allen key"],["ANCHOR","anchor bolt"],["STUD","threaded rod"],["WEDGE ANCHOR","wedge anchor bolt"]],
+        parts: ["type"] },
+      { code: "BOLT", title: "The word BOLT",
+        text: "Always written, so anyone can see what the item is. It never changes.",
+        pills: [["BOLT","always written"],["WITH NUT","added after BOLT only when it comes with a nut"]],
+        parts: ["bolt-all"] },
+      { code: "M12X50X1.75", title: "Size: M12 X 50 X 1.75",
+        text: "Three numbers, always in this order: width 12 mm, then length 50 mm, then thread gap 1.75 mm.",
+        pills: [["M12","width (diameter) 12 mm"],["50","length 50 mm"],["1.75","thread gap (pitch)"]],
+        parts: ["diameter","length","pitch"] },
+      { code: "FULL THD", title: "Thread: FULL THD",
+        text: "The thread, the spiral grooves, covers the whole bolt. HALF THD means half of it. QTR THD means a quarter.",
+        pills: [["FULL THD","whole bolt"],["HALF THD","half"],["QTR THD","quarter"]],
+        parts: ["thread"] },
+      { code: "G8.8", title: "Strength grade: G8.8",
+        text: "How strong the bolt is. A bigger number means stronger. It is stamped on the head.",
+        pills: [["G8.8","strong"],["G10.9","stronger"],["G12.9","strongest"],["A2-70","stainless steel A2"]],
+        parts: ["grade"] }
+    ]
+  },
+
   /* Build SAP Short Text (max 40 chars) from current values */
   buildShortText: function (values) {
     const clean = function (v) {
@@ -393,8 +423,8 @@ window.QS_MODULES.push({
         const dMain = "M " + x1 + " " + ya + " Q " + cx + " " + yCtrl + " " + x2 + " " + yb;
         const dSub = "M " + x1 + " " + f2(ya + 1.1) + " Q " + cx + " " + f2(yCtrl + 1.1) + " " + x2 + " " + f2(yb + 1.1);
         parts.push(
-          '<path d="' + dMain + '" fill="none" stroke="' + c3 + '" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />' +
-          '<path d="' + dSub + '" fill="none" stroke="#FFFFFF" stroke-width="0.9" stroke-linecap="round" opacity="0.45" />'
+          '<path data-part="bolt-all thread" d="' + dMain + '" fill="none" stroke="' + c3 + '" stroke-width="1.6" stroke-linecap="round" opacity="0.8" />' +
+          '<path data-part="bolt-all thread" d="' + dSub + '" fill="none" stroke="#FFFFFF" stroke-width="0.9" stroke-linecap="round" opacity="0.45" />'
         );
       }
       return parts.join("");
@@ -404,7 +434,7 @@ window.QS_MODULES.push({
       if (y2 - y1 < 6) return "";
       const hxLine = f2(xL + Math.max(1.8, shankW * 0.22));
       const sw = Math.max(0.9, Math.min(1.8, shankW * 0.06));
-      return '<line x1="' + hxLine + '" y1="' + f2(y1) + '" x2="' + hxLine + '" y2="' + f2(y2) + '" stroke="#FFFFFF" stroke-width="' + f2(sw) + '" stroke-linecap="round" opacity="0.5" />';
+      return '<line data-part="bolt-all" x1="' + hxLine + '" y1="' + f2(y1) + '" x2="' + hxLine + '" y2="' + f2(y2) + '" stroke="#FFFFFF" stroke-width="' + f2(sw) + '" stroke-linecap="round" opacity="0.5" />';
     };
 
     const tipShadow = function (yBottom) {
@@ -442,13 +472,13 @@ window.QS_MODULES.push({
 
       shapeSvg =
         tipShadow(yTipEnd) +
-        '<path d="M ' + f2(xL) + ' ' + f2(yHeadBot) + ' H ' + f2(xR) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all" d="M ' + f2(xL) + ' ' + f2(yHeadBot) + ' H ' + f2(xR) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
         shankHighlight(yHeadBot + 3, yTip - 3) +
         (span ? drawCurvedThreads(span.y1, span.y2) : "") +
-        '<rect x="' + f2(aL) + '" y="' + f2(yHeadTop) + '" width="' + f2(allenW) + '" height="' + f2(allenH) + '" rx="2.5" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1.1" />' +
-        '<line x1="' + f2(aL + knurlInset) + '" y1="' + f2(yHeadTop + 3) + '" x2="' + f2(aL + knurlInset) + '" y2="' + f2(yHeadBot - 3) + '" stroke="' + c3 + '" stroke-width="0.9" opacity="0.7" />' +
-        '<line x1="' + f2(aR - knurlInset) + '" y1="' + f2(yHeadTop + 3) + '" x2="' + f2(aR - knurlInset) + '" y2="' + f2(yHeadBot - 3) + '" stroke="' + c3 + '" stroke-width="0.9" opacity="0.7" />' +
-        '<path d="M ' + f2(cx - sockW / 2) + ' ' + f2(yHeadTop) + ' v ' + f2(sockD) + ' l ' + f2(sockW / 2) + ' ' + f2(Math.max(2, sockD * 0.25)) + ' l ' + f2(sockW / 2) + ' ' + f2(-Math.max(2, sockD * 0.25)) + ' v ' + f2(-sockD) + '" fill="' + c3 + '" stroke="' + cs + '" stroke-width="0.9" stroke-dasharray="3 2" opacity="0.45" />';
+        '<rect data-part="bolt-all type" x="' + f2(aL) + '" y="' + f2(yHeadTop) + '" width="' + f2(allenW) + '" height="' + f2(allenH) + '" rx="2.5" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1.1" />' +
+        '<line data-part="bolt-all type" x1="' + f2(aL + knurlInset) + '" y1="' + f2(yHeadTop + 3) + '" x2="' + f2(aL + knurlInset) + '" y2="' + f2(yHeadBot - 3) + '" stroke="' + c3 + '" stroke-width="0.9" opacity="0.7" />' +
+        '<line data-part="bolt-all type" x1="' + f2(aR - knurlInset) + '" y1="' + f2(yHeadTop + 3) + '" x2="' + f2(aR - knurlInset) + '" y2="' + f2(yHeadBot - 3) + '" stroke="' + c3 + '" stroke-width="0.9" opacity="0.7" />' +
+        '<path data-part="bolt-all type" d="M ' + f2(cx - sockW / 2) + ' ' + f2(yHeadTop) + ' v ' + f2(sockD) + ' l ' + f2(sockW / 2) + ' ' + f2(Math.max(2, sockD * 0.25)) + ' l ' + f2(sockW / 2) + ' ' + f2(-Math.max(2, sockD * 0.25)) + ' v ' + f2(-sockD) + '" fill="' + c3 + '" stroke="' + cs + '" stroke-width="0.9" stroke-dasharray="3 2" opacity="0.45" />';
     } else if (type === "ANCHOR") {
       dimTopY = 58 + yOffset;
       const hookR = Math.max(12, Math.min(24, halfW + 10));
@@ -469,10 +499,10 @@ window.QS_MODULES.push({
 
       shapeSvg =
         tipShadow(yTipEnd) +
-        '<path d="' + hookPath + '" fill="none" stroke="' + cs + '" stroke-width="' + f2(shankW + 2) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
-        '<path d="' + hookPath + '" fill="none" stroke="url(#' + gHeadV + ')" stroke-width="' + f2(shankW) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
-        '<path d="M ' + f2(xL) + ' ' + f2(yBendCy) + ' H ' + f2(xR) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
-        '<line x1="' + f2(hookTailX) + '" y1="' + f2(dimTopY) + '" x2="' + f2(hookTailX) + '" y2="' + f2(dimTopY + shankW) + '" stroke="' + cs + '" stroke-width="1.1" />' +
+        '<path data-part="bolt-all type" d="' + hookPath + '" fill="none" stroke="' + cs + '" stroke-width="' + f2(shankW + 2) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all type" d="' + hookPath + '" fill="none" stroke="url(#' + gHeadV + ')" stroke-width="' + f2(shankW) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all" d="M ' + f2(xL) + ' ' + f2(yBendCy) + ' H ' + f2(xR) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<line data-part="bolt-all type" x1="' + f2(hookTailX) + '" y1="' + f2(dimTopY) + '" x2="' + f2(hookTailX) + '" y2="' + f2(dimTopY + shankW) + '" stroke="' + cs + '" stroke-width="1.1" />' +
         shankHighlight(yBendCy + 2, yTip - 3) +
         (span ? drawCurvedThreads(span.y1, span.y2) : "");
     } else if (type === "STUD") {
@@ -506,7 +536,7 @@ window.QS_MODULES.push({
 
       shapeSvg =
         tipShadow(yTipEnd) +
-        '<path d="M ' + f2(xL + chamfer) + ' ' + f2(yStudTopStart) + ' H ' + f2(xR - chamfer) + ' L ' + f2(xR) + ' ' + f2(yStudTop) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' V ' + f2(yStudTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all" d="M ' + f2(xL + chamfer) + ' ' + f2(yStudTopStart) + ' H ' + f2(xR - chamfer) + ' L ' + f2(xR) + ' ' + f2(yStudTop) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' V ' + f2(yStudTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
         shankHighlight(yStudTop + 3, yTip - 3) +
         studThreads;
     } else if (type === "WEDGE ANCHOR") {
@@ -539,16 +569,16 @@ window.QS_MODULES.push({
 
       shapeSvg =
         tipShadow(yTipEnd) +
-        '<path d="M ' + f2(xL + chamfer) + ' ' + f2(dimTopY) + ' H ' + f2(xR - chamfer) + ' L ' + f2(xR) + ' ' + f2(yTop) + ' V ' + f2(yClipBot) + ' L ' + f2(xR + 2.5) + ' ' + f2(yTipEnd) + ' H ' + f2(xL - 2.5) + ' L ' + f2(xL) + ' ' + f2(yClipBot) + ' V ' + f2(yTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all" d="M ' + f2(xL + chamfer) + ' ' + f2(dimTopY) + ' H ' + f2(xR - chamfer) + ' L ' + f2(xR) + ' ' + f2(yTop) + ' V ' + f2(yClipBot) + ' L ' + f2(xR + 2.5) + ' ' + f2(yTipEnd) + ' H ' + f2(xL - 2.5) + ' L ' + f2(xL) + ' ' + f2(yClipBot) + ' V ' + f2(yTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
         shankHighlight(yTop + 3, yClipTop - 3) +
         (thread ? drawCurvedThreads(yTop + 2, topThreadEnd) : "") +
-        '<rect x="' + f2(cx - nutW / 2) + '" y="' + f2(yNutTop) + '" width="' + f2(nutW) + '" height="' + f2(nutH) + '" rx="1.5" fill="url(#' + gHeadC + ')" stroke="' + cs + '" stroke-width="1" />' +
-        '<line x1="' + f2(cx - nutW / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(cx - nutW / 4) + '" y2="' + f2(yNutBot) + '" stroke="' + cs + '" stroke-width="0.9" />' +
-        '<line x1="' + f2(cx + nutW / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(cx + nutW / 4) + '" y2="' + f2(yNutBot) + '" stroke="' + cs + '" stroke-width="0.9" />' +
-        '<rect x="' + f2(cx - washW / 2) + '" y="' + f2(yWashTop) + '" width="' + f2(washW) + '" height="' + f2(washH) + '" rx="1" fill="url(#' + gWash + ')" stroke="' + cs + '" stroke-width="0.9" />' +
-        '<rect x="' + f2(cx - clipW / 2) + '" y="' + f2(yClipTop) + '" width="' + f2(clipW) + '" height="' + f2(clipH) + '" rx="1.5" fill="url(#' + gHeadL + ')" stroke="' + cs + '" stroke-width="1" />' +
-        '<line x1="' + f2(cx - clipW * 0.25) + '" y1="' + f2(yClipTop + 3) + '" x2="' + f2(cx - clipW * 0.25) + '" y2="' + f2(yClipBot - 3) + '" stroke="' + cs + '" stroke-width="0.9" />' +
-        '<line x1="' + f2(cx + clipW * 0.25) + '" y1="' + f2(yClipTop + 3) + '" x2="' + f2(cx + clipW * 0.25) + '" y2="' + f2(yClipBot - 3) + '" stroke="' + cs + '" stroke-width="0.9" />';
+        '<rect data-part="bolt-all type" x="' + f2(cx - nutW / 2) + '" y="' + f2(yNutTop) + '" width="' + f2(nutW) + '" height="' + f2(nutH) + '" rx="1.5" fill="url(#' + gHeadC + ')" stroke="' + cs + '" stroke-width="1" />' +
+        '<line data-part="bolt-all type" x1="' + f2(cx - nutW / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(cx - nutW / 4) + '" y2="' + f2(yNutBot) + '" stroke="' + cs + '" stroke-width="0.9" />' +
+        '<line data-part="bolt-all type" x1="' + f2(cx + nutW / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(cx + nutW / 4) + '" y2="' + f2(yNutBot) + '" stroke="' + cs + '" stroke-width="0.9" />' +
+        '<rect data-part="bolt-all type" x="' + f2(cx - washW / 2) + '" y="' + f2(yWashTop) + '" width="' + f2(washW) + '" height="' + f2(washH) + '" rx="1" fill="url(#' + gWash + ')" stroke="' + cs + '" stroke-width="0.9" />' +
+        '<rect data-part="bolt-all type" x="' + f2(cx - clipW / 2) + '" y="' + f2(yClipTop) + '" width="' + f2(clipW) + '" height="' + f2(clipH) + '" rx="1.5" fill="url(#' + gHeadL + ')" stroke="' + cs + '" stroke-width="1" />' +
+        '<line data-part="bolt-all type" x1="' + f2(cx - clipW * 0.25) + '" y1="' + f2(yClipTop + 3) + '" x2="' + f2(cx - clipW * 0.25) + '" y2="' + f2(yClipBot - 3) + '" stroke="' + cs + '" stroke-width="0.9" />' +
+        '<line data-part="bolt-all type" x1="' + f2(cx + clipW * 0.25) + '" y1="' + f2(yClipTop + 3) + '" x2="' + f2(cx + clipW * 0.25) + '" y2="' + f2(yClipBot - 3) + '" stroke="' + cs + '" stroke-width="0.9" />';
     } else {
       /* HEX or No Type chosen yet */
       dimTopY = 58 + yOffset;
@@ -574,13 +604,13 @@ window.QS_MODULES.push({
 
       shapeSvg =
         tipShadow(yTipEnd) +
-        '<path d="M ' + f2(xL) + ' ' + f2(yHeadBot) + ' H ' + f2(xR) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all" d="M ' + f2(xL) + ' ' + f2(yHeadBot) + ' H ' + f2(xR) + ' V ' + f2(yTip) + ' L ' + f2(xR - chamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(xL + chamfer) + ' L ' + f2(xL) + ' ' + f2(yTip) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
         shankHighlight(yHeadBot + 3, yTip - 3) +
         (span ? drawCurvedThreads(span.y1, span.y2) : "") +
-        '<path d="M ' + f2(hL) + ' ' + f2(yHeadMainBot) + ' V ' + f2(yHeadTop + hRound) + ' Q ' + f2(hL) + ' ' + f2(yHeadTop) + ' ' + f2(hL + fW) + ' ' + f2(yHeadTop) + ' V ' + f2(yHeadMainBot) + ' Z" fill="url(#' + gHeadL + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
-        '<path d="M ' + f2(hL + fW) + ' ' + f2(yHeadMainBot) + ' V ' + f2(yHeadTop) + ' Q ' + f2(cx) + ' ' + f2(yHeadTop - hRound * 0.65) + ' ' + f2(hR - fW) + ' ' + f2(yHeadTop) + ' V ' + f2(yHeadMainBot) + ' Z" fill="url(#' + gHeadC + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
-        '<path d="M ' + f2(hR - fW) + ' ' + f2(yHeadMainBot) + ' V ' + f2(yHeadTop) + ' Q ' + f2(hR) + ' ' + f2(yHeadTop) + ' ' + f2(hR) + ' ' + f2(yHeadTop + hRound) + ' V ' + f2(yHeadMainBot) + ' Z" fill="url(#' + gHeadR + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
-        '<rect x="' + f2(cx - washW / 2) + '" y="' + f2(yHeadMainBot) + '" width="' + f2(washW) + '" height="' + f2(washH) + '" rx="1" fill="url(#' + gWash + ')" stroke="' + cs + '" stroke-width="0.9" />';
+        '<path data-part="bolt-all type" d="M ' + f2(hL) + ' ' + f2(yHeadMainBot) + ' V ' + f2(yHeadTop + hRound) + ' Q ' + f2(hL) + ' ' + f2(yHeadTop) + ' ' + f2(hL + fW) + ' ' + f2(yHeadTop) + ' V ' + f2(yHeadMainBot) + ' Z" fill="url(#' + gHeadL + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all type" d="M ' + f2(hL + fW) + ' ' + f2(yHeadMainBot) + ' V ' + f2(yHeadTop) + ' Q ' + f2(cx) + ' ' + f2(yHeadTop - hRound * 0.65) + ' ' + f2(hR - fW) + ' ' + f2(yHeadTop) + ' V ' + f2(yHeadMainBot) + ' Z" fill="url(#' + gHeadC + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<path data-part="bolt-all type" d="M ' + f2(hR - fW) + ' ' + f2(yHeadMainBot) + ' V ' + f2(yHeadTop) + ' Q ' + f2(hR) + ' ' + f2(yHeadTop) + ' ' + f2(hR) + ' ' + f2(yHeadTop + hRound) + ' V ' + f2(yHeadMainBot) + ' Z" fill="url(#' + gHeadR + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<rect data-part="bolt-all type" x="' + f2(cx - washW / 2) + '" y="' + f2(yHeadMainBot) + '" width="' + f2(washW) + '" height="' + f2(washH) + '" rx="1" fill="url(#' + gWash + ')" stroke="' + cs + '" stroke-width="0.9" />';
     }
 
     /* Head view (right side, scaled radius min 14 .. max 30) */
@@ -596,20 +626,20 @@ window.QS_MODULES.push({
     let headShapeSvg = "";
     if (!type || type === "HEX") {
       headShapeSvg =
-        '<polygon points="' + hexPoints(hx, hy, hvRadius) + '" fill="url(#' + gHeadV + ')" stroke="' + cs + '" stroke-width="1.15" stroke-linejoin="round" />' +
-        '<circle cx="' + hx + '" cy="' + hy + '" r="' + f2(hvRadius * 0.72) + '" fill="none" stroke="' + cs + '" stroke-width="0.9" opacity="0.55" />';
+        '<polygon data-part="type" points="' + hexPoints(hx, hy, hvRadius) + '" fill="url(#' + gHeadV + ')" stroke="' + cs + '" stroke-width="1.15" stroke-linejoin="round" />' +
+        '<circle data-part="grade" cx="' + hx + '" cy="' + hy + '" r="' + f2(hvRadius * 0.72) + '" fill="none" stroke="' + cs + '" stroke-width="0.9" opacity="0.55" />';
     } else if (type === "ALLEN") {
       const allenR = f2(hvRadius * 0.92);
       const sockR = f2(Math.max(5.5, hvRadius * 0.42));
       headShapeSvg =
-        '<circle cx="' + hx + '" cy="' + hy + '" r="' + allenR + '" fill="url(#' + gHeadV + ')" stroke="' + cs + '" stroke-width="1.15" />' +
-        '<circle cx="' + hx + '" cy="' + hy + '" r="' + f2(allenR * 0.8) + '" fill="none" stroke="' + cs + '" stroke-width="0.9" opacity="0.5" />' +
-        '<polygon points="' + hexPoints(hx, hy, sockR) + '" fill="url(#' + gSock + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />';
+        '<circle data-part="type" cx="' + hx + '" cy="' + hy + '" r="' + allenR + '" fill="url(#' + gHeadV + ')" stroke="' + cs + '" stroke-width="1.15" />' +
+        '<circle data-part="type" cx="' + hx + '" cy="' + hy + '" r="' + f2(allenR * 0.8) + '" fill="none" stroke="' + cs + '" stroke-width="0.9" opacity="0.5" />' +
+        '<polygon data-part="type" points="' + hexPoints(hx, hy, sockR) + '" fill="url(#' + gSock + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />';
     } else {
       const rodR = f2(hvRadius * 0.78);
       headShapeSvg =
-        '<circle cx="' + hx + '" cy="' + hy + '" r="' + rodR + '" fill="url(#' + gHeadV + ')" stroke="' + cs + '" stroke-width="1.15" />' +
-        '<circle cx="' + hx + '" cy="' + hy + '" r="' + f2(rodR * 0.74) + '" fill="none" stroke="' + cs + '" stroke-width="0.9" opacity="0.55" />';
+        '<circle data-part="type" cx="' + hx + '" cy="' + hy + '" r="' + rodR + '" fill="url(#' + gHeadV + ')" stroke="' + cs + '" stroke-width="1.15" />' +
+        '<circle data-part="type" cx="' + hx + '" cy="' + hy + '" r="' + f2(rodR * 0.74) + '" fill="none" stroke="' + cs + '" stroke-width="0.9" opacity="0.55" />';
     }
 
     let headGradeSvg = "";
@@ -617,7 +647,7 @@ window.QS_MODULES.push({
       const gFs = gradeTextClean.length > 4 ? Math.max(7.5, Math.min(10, hvRadius * 0.42)) : Math.max(8.5, Math.min(11.5, hvRadius * 0.5));
       const gColor = (type === "ALLEN") ? "#FFFFFF" : gradeTextColor;
       headGradeSvg =
-        '<text x="' + hx + '" y="' + f2(hy + gFs * 0.34) + '" text-anchor="middle" font-size="' + f2(gFs) + '" font-weight="800" fill="' + gColor + '">' +
+        '<text data-part="grade" x="' + hx + '" y="' + f2(hy + gFs * 0.34) + '" text-anchor="middle" font-size="' + f2(gFs) + '" font-weight="800" fill="' + gColor + '">' +
           esc(gradeTextClean) +
         "</text>";
     }
@@ -647,10 +677,10 @@ window.QS_MODULES.push({
     const diaLabel = diameter ? ("Diameter: " + diameter) : "Diameter: ?";
     const diaColor = diameter ? reqColor : missingColor;
     const diaSvg =
-      '<line x1="' + (xLeftText + 4) + '" y1="' + f2(yDia) + '" x2="' + f2(xR) + '" y2="' + f2(yDia) + '" stroke="' + diaColor + '" stroke-width="1" />' +
-      '<polygon points="' + f2(xL) + "," + f2(yDia) + " " + f2(xL - 5) + "," + f2(yDia - 3) + " " + f2(xL - 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
-      '<polygon points="' + f2(xR) + "," + f2(yDia) + " " + f2(xR + 5) + "," + f2(yDia - 3) + " " + f2(xR + 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
-      '<text x="' + xLeftText + '" y="' + f2(yDia - 3) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + diaColor + '">' + esc(diaLabel) + "</text>";
+      '<line data-part="diameter" x1="' + (xLeftText + 4) + '" y1="' + f2(yDia) + '" x2="' + f2(xR) + '" y2="' + f2(yDia) + '" stroke="' + diaColor + '" stroke-width="1" />' +
+      '<polygon data-part="diameter" points="' + f2(xL) + "," + f2(yDia) + " " + f2(xL - 5) + "," + f2(yDia - 3) + " " + f2(xL - 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
+      '<polygon data-part="diameter" points="' + f2(xR) + "," + f2(yDia) + " " + f2(xR + 5) + "," + f2(yDia - 3) + " " + f2(xR + 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
+      '<text data-part="diameter" x="' + xLeftText + '" y="' + f2(yDia - 3) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + diaColor + '">' + esc(diaLabel) + "</text>";
 
     const lenLabel = length ? ("Length: " + length + " mm") : "Length: ?";
     const lenColor = length ? reqColor : missingColor;
@@ -659,12 +689,12 @@ window.QS_MODULES.push({
       yLenText = yDia + 15;
     }
     const lenSvg =
-      '<line x1="' + xLenArrow + '" y1="' + f2(dimTopY) + '" x2="' + f2(xL - 4) + '" y2="' + f2(dimTopY) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2" />' +
-      '<line x1="' + xLenArrow + '" y1="' + f2(yTipEnd) + '" x2="' + f2(xL - 4) + '" y2="' + f2(yTipEnd) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2" />' +
-      '<line x1="' + xLenArrow + '" y1="' + f2(dimTopY + 3) + '" x2="' + xLenArrow + '" y2="' + f2(yTipEnd - 3) + '" stroke="' + lenColor + '" stroke-width="1" />' +
-      '<polygon points="' + xLenArrow + "," + f2(dimTopY) + " " + (xLenArrow - 3) + "," + f2(dimTopY + 6) + " " + (xLenArrow + 3) + "," + f2(dimTopY + 6) + '" fill="' + lenColor + '" />' +
-      '<polygon points="' + xLenArrow + "," + f2(yTipEnd) + " " + (xLenArrow - 3) + "," + f2(yTipEnd - 6) + " " + (xLenArrow + 3) + "," + f2(yTipEnd - 6) + '" fill="' + lenColor + '" />' +
-      '<text x="' + xLeftText + '" y="' + f2(yLenText) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + lenColor + '">' + esc(lenLabel) + "</text>";
+      '<line data-part="length" x1="' + xLenArrow + '" y1="' + f2(dimTopY) + '" x2="' + f2(xL - 4) + '" y2="' + f2(dimTopY) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2" />' +
+      '<line data-part="length" x1="' + xLenArrow + '" y1="' + f2(yTipEnd) + '" x2="' + f2(xL - 4) + '" y2="' + f2(yTipEnd) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2 2" />' +
+      '<line data-part="length" x1="' + xLenArrow + '" y1="' + f2(dimTopY + 3) + '" x2="' + xLenArrow + '" y2="' + f2(yTipEnd - 3) + '" stroke="' + lenColor + '" stroke-width="1" />' +
+      '<polygon data-part="length" points="' + xLenArrow + "," + f2(dimTopY) + " " + (xLenArrow - 3) + "," + f2(dimTopY + 6) + " " + (xLenArrow + 3) + "," + f2(dimTopY + 6) + '" fill="' + lenColor + '" />' +
+      '<polygon data-part="length" points="' + xLenArrow + "," + f2(yTipEnd) + " " + (xLenArrow - 3) + "," + f2(yTipEnd - 6) + " " + (xLenArrow + 3) + "," + f2(yTipEnd - 6) + '" fill="' + lenColor + '" />' +
+      '<text data-part="length" x="' + xLeftText + '" y="' + f2(yLenText) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + lenColor + '">' + esc(lenLabel) + "</text>";
 
     let pitchSvg = "";
     if (pitch) {
@@ -672,24 +702,24 @@ window.QS_MODULES.push({
       const yPitchLabel = Math.max(yLenText + 16, yDia + 18, yPitchTarget + 4);
       const yPitchLine = yPitchLabel - 4;
       pitchSvg =
-        '<polyline points="' + (xLeftText + 4) + "," + f2(yPitchLine) + " " + (xLeftText + 10) + "," + f2(yPitchLine) + " " + f2(xL - 1) + "," + f2(yPitchTarget) + '" fill="none" stroke="' + optColor + '" stroke-width="1" />' +
-        '<circle cx="' + f2(xL - 1) + '" cy="' + f2(yPitchTarget) + '" r="2" fill="' + optColor + '" />' +
-        '<text x="' + xLeftText + '" y="' + f2(yPitchLabel) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + optColor + '">Pitch: ' + esc(pitch) + "</text>";
+        '<polyline data-part="pitch" points="' + (xLeftText + 4) + "," + f2(yPitchLine) + " " + (xLeftText + 10) + "," + f2(yPitchLine) + " " + f2(xL - 1) + "," + f2(yPitchTarget) + '" fill="none" stroke="' + optColor + '" stroke-width="1" />' +
+        '<circle data-part="pitch" cx="' + f2(xL - 1) + '" cy="' + f2(yPitchTarget) + '" r="2" fill="' + optColor + '" />' +
+        '<text data-part="pitch" x="' + xLeftText + '" y="' + f2(yPitchLabel) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + optColor + '">Pitch: ' + esc(pitch) + "</text>";
     }
 
     /* Fixed right-side label column (x = 236) */
     const xLabelCol = 236;
-    const rightPointer = function (yLabel, yTarget, xTarget, labelText, color) {
+    const rightPointer = function (yLabel, yTarget, xTarget, labelText, color, partName) {
       const fontSize = labelText.length > 15 ? "11" : "11.5";
       return (
-        '<polyline points="' + f2(xTarget) + "," + f2(yTarget) + " " + (xLabelCol - 10) + "," + f2(yLabel) + " " + (xLabelCol - 4) + "," + f2(yLabel) + '" fill="none" stroke="' + color + '" stroke-width="1" />' +
-        '<circle cx="' + f2(xTarget) + '" cy="' + f2(yTarget) + '" r="2" fill="' + color + '" />' +
-        '<text x="' + xLabelCol + '" y="' + f2(yLabel + 4) + '" text-anchor="start" font-size="' + fontSize + '" font-weight="700" fill="' + color + '">' + esc(labelText) + "</text>"
+        '<polyline data-part="' + partName + '" points="' + f2(xTarget) + "," + f2(yTarget) + " " + (xLabelCol - 10) + "," + f2(yLabel) + " " + (xLabelCol - 4) + "," + f2(yLabel) + '" fill="none" stroke="' + color + '" stroke-width="1" />' +
+        '<circle data-part="' + partName + '" cx="' + f2(xTarget) + '" cy="' + f2(yTarget) + '" r="2" fill="' + color + '" />' +
+        '<text data-part="' + partName + '" x="' + xLabelCol + '" y="' + f2(yLabel + 4) + '" text-anchor="start" font-size="' + fontSize + '" font-weight="700" fill="' + color + '">' + esc(labelText) + "</text>"
       );
     };
 
     const typeLabel = type ? ("Type: " + type) : "Type: ?";
-    const typeSvg = rightPointer(66 + yOffset, typeTargetY, typeTargetX, typeLabel, type ? reqColor : missingColor);
+    const typeSvg = rightPointer(66 + yOffset, typeTargetY, typeTargetX, typeLabel, type ? reqColor : missingColor, "type");
 
     let materialSvg = "";
     if (material) {
@@ -699,26 +729,26 @@ window.QS_MODULES.push({
       const matTargetX = (type === "ANCHOR") ? cx + halfW : xR;
       const matTargetY = Math.min(yTip - 6, yShankTop + 12);
       materialSvg =
-        '<polyline points="' + f2(matTargetX) + "," + f2(matTargetY) + " " + (xLabelCol - 10) + "," + yMat + " " + (xLabelCol - 4) + "," + yMat + '" fill="none" stroke="' + optColor + '" stroke-width="1" />' +
-        '<circle cx="' + f2(matTargetX) + '" cy="' + f2(matTargetY) + '" r="2" fill="' + optColor + '" />' +
-        '<circle cx="' + (xLabelCol + 4) + '" cy="' + yMat + '" r="5" fill="' + c2 + '" stroke="' + cs + '" stroke-width="1" />' +
-        '<text x="' + (xLabelCol + 13) + '" y="' + (yMat + 4) + '" text-anchor="start" font-size="' + matFs + '" font-weight="700" fill="' + optColor + '">' + esc(matText) + "</text>";
+        '<polyline data-part="material" points="' + f2(matTargetX) + "," + f2(matTargetY) + " " + (xLabelCol - 10) + "," + yMat + " " + (xLabelCol - 4) + "," + yMat + '" fill="none" stroke="' + optColor + '" stroke-width="1" />' +
+        '<circle data-part="material" cx="' + f2(matTargetX) + '" cy="' + f2(matTargetY) + '" r="2" fill="' + optColor + '" />' +
+        '<circle data-part="material" cx="' + (xLabelCol + 4) + '" cy="' + yMat + '" r="5" fill="' + c2 + '" stroke="' + cs + '" stroke-width="1" />' +
+        '<text data-part="material" x="' + (xLabelCol + 13) + '" y="' + (yMat + 4) + '" text-anchor="start" font-size="' + matFs + '" font-weight="700" fill="' + optColor + '">' + esc(matText) + "</text>";
     }
 
     let gradeSvg = "";
     let threadSvg = "";
     if (type === "WEDGE ANCHOR") {
       if (thread) {
-        threadSvg = rightPointer(122 + yOffset, thTargetY, xR, "Thread: " + thread, optColor);
+        threadSvg = rightPointer(122 + yOffset, thTargetY, xR, "Thread: " + thread, optColor, "thread");
       }
       const gradeLabel = grade ? ("Grade: " + grade) : "Grade: ?";
-      gradeSvg = rightPointer(150 + yOffset, Math.min(yTip - 4, yShankTop + shankLen * 0.52), xR, gradeLabel, grade ? reqColor : missingColor);
+      gradeSvg = rightPointer(150 + yOffset, Math.min(yTip - 4, yShankTop + shankLen * 0.52), xR, gradeLabel, grade ? reqColor : missingColor, "grade");
     } else {
       const gradeLabel = grade ? ("Grade: " + grade) : "Grade: ?";
       const gradeTargetY = Math.min(yTip - 6, yShankTop + Math.max(10, shankLen * 0.25));
-      gradeSvg = rightPointer(122 + yOffset, gradeTargetY, xR, gradeLabel, grade ? reqColor : missingColor);
+      gradeSvg = rightPointer(122 + yOffset, gradeTargetY, xR, gradeLabel, grade ? reqColor : missingColor, "grade");
       if (thread) {
-        threadSvg = rightPointer(150 + yOffset, thTargetY, xR, "Thread: " + thread, optColor);
+        threadSvg = rightPointer(150 + yOffset, thTargetY, xR, "Thread: " + thread, optColor, "thread");
       }
     }
 
