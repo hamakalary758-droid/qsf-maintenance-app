@@ -37,103 +37,96 @@ function parseNum(str: string): number | null {
   return m ? parseFloat(m[0]) : null;
 }
 
+const WRENCH: Record<number, number> = { 6: 10, 8: 13, 10: 16, 12: 18, 14: 21, 16: 24, 18: 27, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46 };
+const PITCH: Record<number, number> = { 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2, 16: 2, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5 };
+
 function translateBearing(values: any, dims: any) {
-  const brgNum = String(values.bearingNumber || "").trim();
-  if (!brgNum) {
-    return { error: "size missing: bearing number" };
-  }
-  if (!dims || !dims.bore || !dims.od || !dims.width) {
-    return { error: "size missing: bore, OD, or width (not in table)" };
-  }
-  const d = parseNum(dims.bore);
-  const D = parseNum(dims.od);
-  const B = parseNum(dims.width);
-  if (d === null) return { error: "size missing: bore" };
-  if (D === null) return { error: "size missing: OD" };
-  if (B === null) return { error: "size missing: width" };
+  const num = String(values.bearingNumber || "").toUpperCase().replace(/[\s-]+/g, "");
+  if (!num) return { error: "size missing: bearing number" };
+  const d = parseNum(dims?.bore), D = parseNum(dims?.od), B = parseNum(dims?.width);
+  if (d === null || D === null || B === null) return { error: "size missing: bore, OD or width (not in table)" };
 
-  const allText = [
-    values.bearingNumber,
-    values.suffix1,
-    values.suffix2,
-    values.suffix3,
-    values.suffix1Other,
-    values.suffix2Other,
-    values.suffix3Other
-  ].join(" ").toUpperCase();
-  const hasShield = allText.includes("Z") || allText.includes("2Z") || allText.includes("ZZ");
-
-  let code = `units("mm")
-d = ${d}
-D = ${D}
-B = ${B}
-t = (D - d) / 2
-pm = (D + d) / 4
-rr = t * 0.22
-outer = pipe(D/2, D/2 - t*0.22, B, segs=64)
-inner = pipe(d/2 + t*0.22, d/2, B, segs=64)
-n = 14
-r1 = sphere(rr, segs=16, at=[(pm*cos(2*pi*i/n), pm*sin(2*pi*i/n), -B*0.22) for i in range(n)])
-r2 = sphere(rr, segs=16, at=[(pm*cos(2*pi*i/n), pm*sin(2*pi*i/n), B*0.22) for i in range(n)])`;
-
-  if (hasShield) {
-    code += `
-s1 = pipe(D/2 - t*0.2, d/2 + t*0.2, 1.5, segs=64, at=(0, 0, B/2 - 1))
-s2 = pipe(D/2 - t*0.2, d/2 + t*0.2, 1.5, segs=64, at=(0, 0, 1 - B/2))`;
+  let type = String(values.drawingType || "Auto");
+  if (type === "Auto") {
+    type = /^(HMK|RNA|NKI|HK|NK|NA|BK)\d/.test(num) ? "Needle" : /^N[A-Z]*\d/.test(num) ? "Cylindrical"
+      : /^2[0-4]\d{3}/.test(num) ? "Spherical" : /^3[0-3]\d{3}/.test(num) ? "Tapered" : /^5[1-4]\d{3}/.test(num) ? "Thrust" : "Ball";
   }
+  type = type.split(" ")[0];
+  const t = (D - d) / 2, pm = (D + d) / 4, h = B / 2, c = Math.min(t, B) * 0.08;
+  const re = type === "Needle" ? Math.min(t * 0.24, B * 0.2) : Math.min(t * 0.27, B * (type === "Spherical" ? 0.2 : 0.38));
+  const n = Math.max(6, Math.floor((2 * Math.PI * pm) / (re * 2.3)));
+  const ring = (z: number) => `at=[(${pm}*cos(2*pi*i/${n}), ${pm}*sin(2*pi*i/${n}), ${z}) for i in range(${n})]`;
+  const steel = `mat("steel", color=(0.74,0.76,0.80), metallic=0.9, roughness=0.28)`;
+  const roll = `mat("roller", color=(0.55,0.58,0.63), metallic=0.9, roughness=0.22)`;
+
+  let code = `units("mm")\n`;
+  if (type === "Thrust") {
+    code += `low = pipe(${D / 2}, ${d / 2}, ${B * 0.32}, segs=96, at=(0,0,${-B * 0.34})) | ${steel}
+top = pipe(${D / 2}, ${d / 2}, ${B * 0.32}, segs=96, at=(0,0,${B * 0.34})) | ${steel}
+balls = sphere(${Math.min(t * 0.3, B * 0.22)}, segs=24, ${ring(0)}) | ${roll}`;
+    return { code };
+  }
+  const Ro = D / 2 - t * 0.27, Ri = d / 2 + t * 0.27;
+  const profile = (a: number, b: number) => `revolve([(${a},${-h}), (${b - c},${-h}), (${b},${-h + c}), (${b},${h - c}), (${b - c},${h}), (${a},${h}), (${a},${-h})], segs=96)`;
+  code += `outer = ${profile(Ro, D / 2)} | ${steel}
+inner = revolve([(${d / 2},${-h + c}), (${d / 2 + c},${-h}), (${Ri},${-h}), (${Ri},${h}), (${d / 2 + c},${h}), (${d / 2},${h - c}), (${d / 2},${-h + c})], segs=96) | ${steel}
+`;
+  if (type === "Spherical") {
+    const l = B * 0.17;
+    const barrel = `_b = revolve([(0,${-l}), (${re * 0.7},${-l}), (${re},0), (${re * 0.7},${l}), (0,${l})], segs=20)`;
+    code += `${barrel}
+r1 = _b | move(${pm},0,${-B * 0.22}) | radial(${n}, r=0) | ${roll}
+r2 = _b | move(${pm},0,${B * 0.22}) | radial(${n}, r=0) | ${roll}`;
+  } else if (type === "Cylindrical" || type === "Needle") {
+    code += `rollers = cyl(${re}, ${B * 0.64}, segs=20, ${ring(0)}) | ${roll}`;
+  } else if (type === "Tapered") {
+    code += `rollers = cone(${re}, ${re * 0.65}, ${B * 0.66}, ${ring(0)}) | ${roll}`;
+  } else {
+    code += `balls = sphere(${re}, segs=24, ${ring(0)}) | ${roll}`;
+  }
+
+  const sfx = [values.suffix1, values.suffix2, values.suffix3, values.suffix1Other, values.suffix2Other, values.suffix3Other].join(" ").toUpperCase();
+  const seal = /RS/.test(sfx), two = /2Z|ZZ|2RS/.test(sfx), one = two || seal || /(^| )Z( |$)/.test(sfx);
+  const cover = seal ? `mat("rubber", color=(0.08,0.08,0.09), roughness=0.8)` : `mat("shield", color=(0.66,0.69,0.73), metallic=0.9, roughness=0.4)`;
+  if (one) code += `\ns1 = pipe(${Ro + 0.2}, ${Ri - 0.2}, ${B * 0.04}, segs=96, at=(0,0,${h - B * 0.07})) | ${cover}`;
+  if (two) code += `\ns2 = pipe(${Ro + 0.2}, ${Ri - 0.2}, ${B * 0.04}, segs=96, at=(0,0,${-h + B * 0.07})) | ${cover}`;
   return { code };
 }
 
 function translateBolt(values: any) {
-  const d = parseNum(values.diameter);
-  const L = parseNum(values.length);
+  if (values.type && values.type !== "HEX") return { error: "3D for HEX bolts only" };
+  const d = parseNum(values.diameter), L = parseNum(values.length);
   if (d === null) return { error: "size missing: diameter" };
   if (L === null) return { error: "size missing: length" };
-
-  const wrenchSizes: Record<number, number> = { 6: 10, 8: 13, 10: 16, 12: 18, 14: 21, 16: 24, 18: 27, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46 };
-  const s = wrenchSizes[d] || (d * 1.5);
-  const boltType = String(values.type || values.boltType || "").trim().toUpperCase();
-  if (boltType && boltType !== "HEX") {
-    return { error: "3D for HEX bolts only" };
-  }
-
-  const k = d * 0.65;
-  const P = parseNum(values.pitch) || ({ 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2, 16: 2, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5 } as Record<number, number>)[d] || d * 0.13;
+  const s = WRENCH[d] || d * 1.5, k = d * 0.65;
+  const P = parseNum(values.pitch) || PITCH[d] || d * 0.13;
   const half = String(values.thread || "").toUpperCase().includes("HALF");
   const turns = Math.max(2, Math.floor((half ? L / 2 : L * 0.9) / P));
   const T = turns * P;
-  const color = String(values.material || "").toUpperCase() === "HT" ? "(0.32,0.34,0.38)" : "(0.72,0.74,0.78)";
-
+  const color = values.material === "HT" ? "(0.32,0.34,0.38)" : values.material === "COPPER" ? "(0.80,0.50,0.32)" : "(0.74,0.76,0.80)";
   const code = `units("mm")
-d = ${d}
-L = ${L}
-s = ${s}
-k = ${k}
-P = ${P}
-T = ${T}
-_hex = cyl(s/sqrt(3), k, segs=6, z0=L)
-_round = revolve([(0, L), (s*0.48, L), (s/sqrt(3)+0.05, L + k*0.18), (s/sqrt(3)+0.05, L + k*0.82), (s*0.48, L + k), (0, L + k)], segs=72)
-_head = _hex | intersect(_round)
-_face = cyl(s*0.47, 0.5, segs=72, z0=L-0.4)
-_plain = cyl(d/2, L - T + 0.2, segs=64, z0=T - 0.1)
-_thread = thread(d/2 - 0.55*P, d/2, P, ${turns}) | align_z0(0)
-bolt = _head | add(_face) | add(_plain) | add(_thread) | mat("steel", color=${color}, metallic=0.85, roughness=0.35)`;
+_round = revolve([(0,${L}), (${s * 0.48},${L}), (${s / Math.sqrt(3) + 0.05},${L + k * 0.18}), (${s / Math.sqrt(3) + 0.05},${L + k * 0.82}), (${s * 0.48},${L + k}), (0,${L + k})], segs=72)
+_head = cyl(${s / Math.sqrt(3)}, ${k}, segs=6, z0=${L}) | intersect(_round)
+_face = cyl(${s * 0.47}, 0.5, segs=72, z0=${L - 0.4})
+_plain = cyl(${d / 2}, ${L - T + 0.2}, segs=64, z0=${T - 0.1})
+_thread = thread(${d / 2 - 0.55 * P}, ${d / 2}, ${P}, ${turns}) | align_z0(0)
+bolt = _head | add(_face) | add(_plain) | add(_thread) | mat("steel", color=${color}, metallic=0.85, roughness=0.32)`;
   return { code };
 }
 
 function translateNut(values: any) {
   const d = parseNum(values.diameter);
   if (d === null) return { error: "size missing: diameter" };
-
-  const wrenchSizes: Record<number, number> = { 6: 10, 8: 13, 10: 16, 12: 18, 14: 21, 16: 24, 18: 27, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46 };
-  const s = wrenchSizes[d] || (d * 1.5);
-  const k = Math.max(3, d * 0.8);
-
-  const code = `units("mm")
-d = ${d}
-s = ${s}
-k = ${k}
-nut = cyl(s/sqrt(3), k, segs=6, z0=0) | cut(cyl(d/2, k + 2))`;
+  const type = String(values.type || "HEX");
+  const s = WRENCH[d] || d * 1.5, P = PITCH[d] || d * 0.13, R = s / Math.sqrt(3);
+  const k = type === "COUPLING" ? d * 3 : type === "THIN" || type === "JAM" ? d * 0.5 : d * 0.8;
+  const color = values.material === "HT" ? "(0.32,0.34,0.38)" : values.material === "COPPER" ? "(0.80,0.50,0.32)" : "(0.74,0.76,0.80)";
+  let code = `units("mm")
+_round = revolve([(0,0), (${s * 0.48},0), (${R + 0.05},${k * 0.14}), (${R + 0.05},${k * 0.86}), (${s * 0.48},${k}), (0,${k})], segs=72)
+_body = cyl(${R}, ${k}, segs=6, z0=0) | intersect(_round)
+_thread = thread(${d / 2 - 0.55 * P}, ${d / 2}, ${P}, ${Math.ceil(k / P) + 2}) | align_z0(${-P})
+nut = _body | cut(_thread) | mat("steel", color=${color}, metallic=0.85, roughness=0.32)`;
+  if (type === "NYLOC") code += `\ninsert = pipe(${s * 0.42}, ${d / 2}, ${d * 0.2}, segs=72, at=(0,0,${k + d * 0.1})) | mat("nylon", color=(0.10,0.35,0.85), roughness=0.6)`;
   return { code };
 }
 
@@ -202,7 +195,7 @@ const activeRenderInstances = new WeakMap<HTMLElement, { stop: () => void; rende
       const height = containerEl.clientHeight || 220;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0f172a);
+      scene.background = new THREE.Color(0xffffff);
 
       const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
       camera.position.set(50, 50, 50);
@@ -263,7 +256,8 @@ const activeRenderInstances = new WeakMap<HTMLElement, { stop: () => void; rende
           const fov = camera.fov * (Math.PI / 180);
           const cameraDistance = Math.abs(maxDim / Math.sin(fov / 2)) * 0.62;
 
-          camera.position.set(cameraDistance * 0.55, cameraDistance * 0.3, cameraDistance * 0.78);
+          if (modId === "bolt") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.3, cameraDistance * 0.78);
+          else camera.position.set(cameraDistance * 0.3, cameraDistance * 0.9, cameraDistance * 0.55);
           controls.target.set(0, 0, 0);
           controls.update();
 
