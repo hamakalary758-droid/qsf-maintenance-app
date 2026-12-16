@@ -507,7 +507,7 @@ window.QS_MODULES.push({
           return (
             '<div class="field-group">' +
               '<div class="field-label-row">' +
-                '<label class="field-label" for="shaftkey-' + d.k + '">' + escHtml(d.l) + '</label>' +
+                '<label class="field-label" for="shaftkey-' + d.k + '">' + escAttr(d.l) + '</label>' +
                 '<span class="field-tag is-required">Required</span>' +
               '</div>' +
               hintHtml +
@@ -569,7 +569,7 @@ window.QS_MODULES.push({
       bindFieldEvents();
     }
 
-    function readInputs() {
+    function readFieldValues() {
       const typeEl = document.getElementById("shaftkey-type");
       const matEl = document.getElementById("shaftkey-material");
       const matOEl = document.getElementById("shaftkey-material-other");
@@ -580,31 +580,40 @@ window.QS_MODULES.push({
       const s2El = document.getElementById("shaftkey-s2");
       const s3El = document.getElementById("shaftkey-s3");
 
-      values.type = typeEl ? typeEl.value : values.type;
-      values.material = matEl ? matEl.value : values.material;
-      values.materialOther = matOEl ? matOEl.value : values.materialOther;
-      values.standard = stdEl ? stdEl.value : values.standard;
-      values.standardOther = stdOEl ? stdOEl.value : values.standardOther;
-      values.end = endEl ? endEl.value : values.end;
-      values.s1 = s1El ? s1El.value : values.s1;
-      values.s2 = s2El ? s2El.value : values.s2;
-      values.s3 = s3El ? s3El.value : values.s3;
+      return {
+        type: typeEl ? typeEl.value : values.type,
+        material: matEl ? matEl.value : values.material,
+        materialOther: matOEl ? matOEl.value : values.materialOther,
+        standard: stdEl ? stdEl.value : values.standard,
+        standardOther: stdOEl ? stdOEl.value : values.standardOther,
+        end: endEl ? endEl.value : values.end,
+        s1: s1El ? s1El.value : values.s1,
+        s2: s2El ? s2El.value : values.s2,
+        s3: s3El ? s3El.value : values.s3
+      };
     }
 
-    function updateTexts() {
-      readInputs();
-      nameBox.value = mod.buildShortText(values);
-      longBox.value = mod.buildLongText(values);
+    function clearExportFeedback() {
+      exportFeedback.textContent = "";
+      exportFeedback.className = "add-export-feedback is-hidden";
+    }
 
+    function showExportFeedback(message, isError) {
+      exportFeedback.textContent = message;
+      exportFeedback.className = "add-export-feedback " + (isError ? "is-error" : "is-success");
+    }
+
+    function updateStatusDisplay() {
       const len = nameBox.value.length;
       const isOver = len > 40;
       const isNear = len >= 36 && !isOver;
+
       nameBox.classList.toggle("is-over", isOver);
       charCounter.classList.toggle("is-near", isNear);
       charCounter.classList.toggle("is-over", isOver);
       charCounter.textContent = isOver ? ("Too long: " + len + " / 40") : (len + " / 40");
 
-      const missing = mod.getMissingRequired(values);
+      const missing = mod.getMissingRequired(readFieldValues());
       if (missing.length > 0) {
         missingNote.textContent = "Missing: " + missing.join(", ");
         missingNote.classList.remove("is-hidden");
@@ -612,7 +621,28 @@ window.QS_MODULES.push({
         missingNote.textContent = "";
         missingNote.classList.add("is-hidden");
       }
+    }
+
+    function updateDrawing() {
+      if (drawingFrame && typeof mod.buildDrawingSvg === "function") {
+        drawingFrame.innerHTML = mod.buildDrawingSvg(readFieldValues(), nameBox.value);
+      }
+    }
+
+    function rebuildShortFromFields() {
+      nameBox.value = mod.buildShortText(readFieldValues());
+      updateStatusDisplay();
       updateDrawing();
+      clearExportFeedback();
+    }
+
+    function rebuildLongFromFields() {
+      longBox.value = mod.buildLongText(readFieldValues());
+    }
+
+    function rebuildAllFromFields() {
+      rebuildShortFromFields();
+      rebuildLongFromFields();
     }
 
     function bindFieldEvents() {
@@ -623,44 +653,51 @@ window.QS_MODULES.push({
       if (typeEl) {
         typeEl.addEventListener("change", function () {
           const oldType = values.type;
-          readInputs();
+          const currentVals = readFieldValues();
+          values = currentVals;
           if (values.type !== oldType) {
             values.s1 = "";
             values.s2 = "";
             values.s3 = "";
             renderFields();
           }
-          updateTexts();
+          rebuildAllFromFields();
         });
       }
 
       if (matEl) {
         matEl.addEventListener("change", function () {
-          readInputs();
+          values = readFieldValues();
           const otherIn = document.getElementById("shaftkey-material-other");
           if (otherIn) otherIn.style.display = matEl.value === "__OTHER__" ? "" : "none";
-          updateTexts();
+          rebuildAllFromFields();
         });
       }
 
       if (stdEl) {
         stdEl.addEventListener("change", function () {
           const oldStd = values.standard;
-          readInputs();
+          values = readFieldValues();
           const otherIn = document.getElementById("shaftkey-standard-other");
           if (otherIn) otherIn.style.display = stdEl.value === "__OTHER__" ? "" : "none";
           if (values.standard !== oldStd) {
             renderFields();
           }
-          updateTexts();
+          rebuildAllFromFields();
         });
       }
 
       ["shaftkey-material-other", "shaftkey-standard-other", "shaftkey-end", "shaftkey-s1", "shaftkey-s2", "shaftkey-s3"].forEach(function(id) {
         const el = document.getElementById(id);
         if (el) {
-          el.addEventListener("input", updateTexts);
-          el.addEventListener("change", updateTexts);
+          el.addEventListener("input", function() {
+            values = readFieldValues();
+            rebuildAllFromFields();
+          });
+          el.addEventListener("change", function() {
+            values = readFieldValues();
+            rebuildAllFromFields();
+          });
         }
       });
     }
@@ -687,12 +724,12 @@ window.QS_MODULES.push({
       }
     }
 
-    rebuildBtn.addEventListener("click", updateTexts);
+    rebuildBtn.addEventListener("click", rebuildShortFromFields);
     copyBtn.addEventListener("click", function () {
       copyTextarea(nameBox, copyBtn);
     });
 
-    longRebuildBtn.addEventListener("click", updateTexts);
+    longRebuildBtn.addEventListener("click", rebuildLongFromFields);
     longCopyBtn.addEventListener("click", function () {
       copyTextarea(longBox, longCopyBtn);
     });
@@ -707,14 +744,16 @@ window.QS_MODULES.push({
           nameBox.setSelectionRange(start, end);
         }
       }
-      updateTexts();
+      updateStatusDisplay();
+      updateDrawing();
+      clearExportFeedback();
     });
 
     addExportBtn.addEventListener("click", function () {
-      readInputs();
+      const currentValues = readFieldValues();
       const shortName = String(nameBox.value || "").trim();
       const longText = String(longBox.value || "").trim();
-      const missing = mod.getMissingRequired(values);
+      const missing = mod.getMissingRequired(currentValues);
       const reasons = [];
 
       if (missing.length > 0) {
@@ -727,8 +766,7 @@ window.QS_MODULES.push({
       }
 
       if (reasons.length > 0) {
-        exportFeedback.textContent = "Cannot add: " + reasons.join(". ") + ".";
-        exportFeedback.className = "add-export-feedback is-error";
+        showExportFeedback("Cannot add: " + reasons.join(". ") + ".", true);
         return;
       }
 
@@ -737,7 +775,7 @@ window.QS_MODULES.push({
         moduleName: mod.name,
         shortName: shortName,
         longText: longText,
-        fields: Object.assign({}, values),
+        fields: Object.assign({}, currentValues),
         sapDefaults: {
           materialType: mod.exportDefaults.materialType,
           baseUnit: mod.exportDefaults.baseUnit,
@@ -745,14 +783,13 @@ window.QS_MODULES.push({
         }
       });
 
-      exportFeedback.textContent = "Added. " + newCount + (newCount === 1 ? " item" : " items") + " in the list";
-      exportFeedback.className = "add-export-feedback is-success";
+      showExportFeedback("Added. " + newCount + (newCount === 1 ? " item" : " items") + " in the list", false);
     });
 
     backBtn.addEventListener("click", goBack);
 
     renderFields();
-    updateTexts();
+    rebuildAllFromFields();
   },
 
   /* Build clean Shaft key SVG drawing */
@@ -770,9 +807,6 @@ window.QS_MODULES.push({
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
-    };
-    const f2 = function (n) {
-      return Number(n.toFixed(2));
     };
     const wrapLines = function (text, maxChars) {
       const str = clean(text);
@@ -806,8 +840,6 @@ window.QS_MODULES.push({
     let mat = v.material === undefined ? "C45" : upper(v.material);
     if (mat === "__OTHER__") mat = upper(v.materialOther);
     const type = upper(v.type);
-    const std = upper(v.standard);
-    if (std === "__OTHER__") std = upper(v.standardOther);
     const end = upper(v.end);
     const s1 = clean(v.s1);
     const s2 = clean(v.s2);
@@ -834,7 +866,7 @@ window.QS_MODULES.push({
       "</defs>";
 
     const topText = clean(shortNameText);
-    const topLines = topText ? wrapLines(topText, 38) : ["C45 SHAFT KEY ?"];
+    const topLines = topText ? wrapLines(topText, 38) : ["SHAFT KEY ?"];
     const topIsPlaceholder = !topText;
     const topShift = Math.max(0, topLines.length - 1) * 15;
 
@@ -848,73 +880,257 @@ window.QS_MODULES.push({
       );
     }).join("");
 
-    const cx = 160;
-    const cy = Math.round(130 + topShift * 0.5);
-    const keyW = 140;
-    const keyH = 36;
+    const supportedTypes = ["FEATHER", "PARALLEL", "SQUARE", "SUNK", "SLIDE", "GIB HEAD", "TAPERED", "STEP", "L", "WOODRUFF", "DISC", "DOWEL", "TANGENTIAL", "KENNEDY", "SADDLE", "SPLINE"];
 
-    let endPath = "";
-    if (end === "SQ" || end === "1RND") {
-      endPath = "M " + (cx - keyW/2 + 10) + " " + (cy - keyH/2) +
-                " H " + (cx + keyW/2 - 10) +
-                " Q " + (cx + keyW/2) + " " + (cy - keyH/2) + " " + (cx + keyW/2) + " " + (cy - keyH/2 + 10) +
-                " V " + (cy + keyH/2 - 10) +
-                " Q " + (cx + keyW/2) + " " + (cy + keyH/2) + " " + (cx + keyW/2 - 10) + " " + (cy + keyH/2) +
-                " H " + (cx - keyW/2 + 10) +
-                " Q " + (cx - keyW/2) + " " + (cy + keyH/2) + " " + (cx - keyW/2) + " " + (cy + keyH/2 - 10) +
-                " V " + (cy - keyH/2 + 10) +
-                " Q " + (cx - keyW/2) + " " + (cy - keyH/2) + " " + (cx - keyW/2 + 10) + " " + (cy - keyH/2) + " Z";
-    } else {
-      const r = keyH / 2;
-      endPath = "M " + (cx - keyW/2 + r) + " " + (cy - r) +
-                " H " + (cx + keyW/2 - r) +
-                " A " + r + " " + r + " 0 0 1 " + (cx + keyW/2) + " " + cy +
-                " A " + r + " " + r + " 0 0 1 " + (cx + keyW/2 - r) + " " + (cy + r) +
-                " H " + (cx - keyW/2 + r) +
-                " A " + r + " " + r + " 0 0 1 " + (cx - keyW/2) + " " + cy +
-                " A " + r + " " + r + " 0 0 1 " + (cx - keyW/2 + r) + " " + (cy - r) + " Z";
+    if (!type || !supportedTypes.includes(type)) {
+      const fallbackMsg = !type ? "PICK A KEY TYPE" : "UNKNOWN KEY TYPE";
+      const totalH = 240 + topShift;
+      return (
+        '<svg viewBox="0 0 380 ' + totalH + '" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">' +
+          defsSvg +
+          topSvg +
+          '<rect x="40" y="' + (50 + topShift) + '" width="300" height="140" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5" />' +
+          '<text x="190" y="' + (125 + topShift) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#64748B">' + esc(fallbackMsg) + '</text>' +
+        '</svg>'
+      );
     }
 
-    const keySvg =
-      '<rect data-part="shaftkey-all" x="20" y="' + (cy - 70) + '" width="340" height="150" rx="12" fill="#FAFCFB" stroke="#E2E8F0" stroke-width="1" />' +
-      '<path data-part="shaftkey-all material" d="' + endPath + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />' +
-      '<line data-part="shaftkey-all" x1="' + (cx - keyW/2 + 20) + '" y1="' + cy + '" x2="' + (cx + keyW/2 - 20) + '" y2="' + cy + '" stroke="' + c3 + '" stroke-width="1" stroke-dasharray="4 2" opacity="0.6" />';
+    const s1Text = s1 ? s1 : "?";
+    const s2Text = s2 ? s2 : "?";
+    const s3Text = s3 ? s3 : "?";
 
-    const s1Text = s1 ? (s1) : "?";
-    const s2Text = s2 ? (s2) : "?";
-    const s3Text = s3 ? (s3) : "?";
+    const cx = 190;
+    const cy = Math.round(135 + topShift * 0.5);
+    const blockW = 160;
+    const blockH = 44;
 
-    const dimSvg =
-      '<g data-part="s3">' +
-        '<line x1="' + (cx - keyW/2) + '" y1="' + (cy + keyH/2 + 10) + '" x2="' + (cx - keyW/2) + '" y2="' + (cy + keyH/2 + 28) + '" stroke="#64748B" stroke-width="1" />' +
-        '<line x1="' + (cx + keyW/2) + '" y1="' + (cy + keyH/2 + 10) + '" x2="' + (cx + keyW/2) + '" y2="' + (cy + keyH/2 + 28) + '" stroke="#64748B" stroke-width="1" />' +
-        '<line x1="' + (cx - keyW/2) + '" y1="' + (cy + keyH/2 + 20) + '" x2="' + (cx + keyW/2) + '" y2="' + (cy + keyH/2 + 20) + '" stroke="#64748B" stroke-width="1" />' +
-        '<text x="' + cx + '" y="' + (cy + keyH/2 + 35) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#0D3A2F">Length: ' + esc(s3Text) + '</text>' +
-      '</g>' +
-      '<g data-part="s2">' +
-        '<line x1="' + (cx + keyW/2 + 10) + '" y1="' + (cy - keyH/2) + '" x2="' + (cx + keyW/2 + 28) + '" y2="' + (cy - keyH/2) + '" stroke="#64748B" stroke-width="1" />' +
-        '<line x1="' + (cx + keyW/2 + 10) + '" y1="' + (cy + keyH/2) + '" x2="' + (cx + keyW/2 + 28) + '" y2="' + (cy + keyH/2) + '" stroke="#64748B" stroke-width="1" />' +
-        '<line x1="' + (cx + keyW/2 + 20) + '" y1="' + (cy - keyH/2) + '" x2="' + (cx + keyW/2 + 20) + '" y2="' + (cy + keyH/2) + '" stroke="#64748B" stroke-width="1" />' +
-        '<text x="' + (cx + keyW/2 + 34) + '" y="' + (cy + 4) + '" text-anchor="start" font-size="11" font-weight="700" fill="#0D3A2F">Height: ' + esc(s2Text) + '</text>' +
-      '</g>' +
-      '<g data-part="s1">' +
-        '<text x="' + cx + '" y="' + (cy - keyH/2 - 10) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#0D3A2F">Width: ' + esc(s1Text) + '</text>' +
-      '</g>' +
-      '<g data-part="type">' +
-        '<text x="36" y="55" text-anchor="start" font-size="11.5" font-weight="700" fill="#0D3A2F">Type: ' + esc(type || "?") + '</text>' +
-      '</g>' +
-      '<g data-part="standard">' +
-        '<text x="36" y="73" text-anchor="start" font-size="11" font-weight="600" fill="#64748B">Standard: ' + esc(std || "None") + '</text>' +
-      '</g>' +
-      '<g data-part="end">' +
-        '<text x="36" y="91" text-anchor="start" font-size="11" font-weight="600" fill="#64748B">End: ' + esc(end || "None") + '</text>' +
-      '</g>';
+    let shapeSvg = "";
 
-    return '<svg viewBox="0 0 380 260" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">' +
-      defsSvg +
-      topSvg +
-      keySvg +
-      dimSvg +
-    '</svg>';
+    // 1. FEATHER & PARALLEL
+    if (type === "FEATHER" || type === "PARALLEL") {
+      let pathD = "";
+      const xL = cx - blockW/2;
+      const xR = cx + blockW/2;
+      const yT = cy - blockH/2;
+      const yB = cy + blockH/2;
+      const r = blockH / 2;
+      const sqRadius = 3;
+
+      if (end === "RND") {
+        pathD = "M " + (xL + r) + " " + yT +
+                " H " + (xR - r) +
+                " A " + r + " " + r + " 0 0 1 " + xR + " " + cy +
+                " A " + r + " " + r + " 0 0 1 " + (xR - r) + " " + yB +
+                " H " + (xL + r) +
+                " A " + r + " " + r + " 0 0 1 " + xL + " " + cy +
+                " A " + r + " " + r + " 0 0 1 " + (xL + r) + " " + yT + " Z";
+      } else if (end === "1RND") {
+        pathD = "M " + (xL + r) + " " + yT +
+                " H " + (xR - sqRadius) +
+                " Q " + xR + " " + yT + " " + xR + " " + (yT + sqRadius) +
+                " V " + (yB - sqRadius) +
+                " Q " + xR + " " + yB + " " + (xR - sqRadius) + " " + yB +
+                " H " + (xL + r) +
+                " A " + r + " " + r + " 0 0 1 " + xL + " " + cy +
+                " A " + r + " " + r + " 0 0 1 " + (xL + r) + " " + yT + " Z";
+      } else {
+        pathD = "M " + (xL + sqRadius) + " " + yT +
+                " H " + (xR - sqRadius) +
+                " Q " + xR + " " + yT + " " + xR + " " + (yT + sqRadius) +
+                " V " + (yB - sqRadius) +
+                " Q " + xR + " " + yB + " " + (xR - sqRadius) + " " + yB +
+                " H " + (xL + sqRadius) +
+                " Q " + xL + " " + yB + " " + xL + " " + (yB - sqRadius) +
+                " V " + (yT + sqRadius) +
+                " Q " + xL + " " + yT + " " + (xL + sqRadius) + " " + yT + " Z";
+      }
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 2. SQUARE
+    else if (type === "SQUARE") {
+      const sqSize = 50;
+      shapeSvg = '<rect x="' + (cx - sqSize/2) + '" y="' + (cy - sqSize/2) + '" width="' + sqSize + '" height="' + sqSize + '" rx="4" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" />';
+    }
+    // 3. SUNK
+    else if (type === "SUNK") {
+      const r = blockH / 2;
+      const pathD = "M " + (cx - blockW/2 + r) + " " + (cy - r) +
+                    " H " + (cx + blockW/2 - r) +
+                    " A " + r + " " + r + " 0 0 1 " + (cx + blockW/2) + " " + cy +
+                    " A " + r + " " + r + " 0 0 1 " + (cx + blockW/2 - r) + " " + (cy + r) +
+                    " H " + (cx - blockW/2 + r) +
+                    " A " + r + " " + r + " 0 0 1 " + (cx - blockW/2) + " " + cy +
+                    " A " + r + " " + r + " 0 0 1 " + (cx - blockW/2 + r) + " " + (cy - r) + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />' +
+                 '<circle cx="' + (cx - 30) + '" cy="' + cy + '" r="3" fill="' + cs + '" />' +
+                 '<circle cx="' + (cx + 30) + '" cy="' + cy + '" r="3" fill="' + cs + '" />';
+    }
+    // 4. SLIDE
+    else if (type === "SLIDE") {
+      const r = blockH / 2;
+      const pathD = "M " + (cx - blockW/2 + r) + " " + (cy - r) +
+                    " H " + (cx + blockW/2 - r) +
+                    " A " + r + " " + r + " 0 0 1 " + (cx + blockW/2) + " " + cy +
+                    " A " + r + " " + r + " 0 0 1 " + (cx + blockW/2 - r) + " " + (cy + r) +
+                    " H " + (cx - blockW/2 + r) +
+                    " A " + r + " " + r + " 0 0 1 " + (cx - blockW/2) + " " + cy +
+                    " A " + r + " " + r + " 0 0 1 " + (cx - blockW/2 + r) + " " + (cy - r) + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />' +
+                 '<line x1="' + (cx - blockW/2 + 15) + '" y1="' + cy + '" x2="' + (cx + blockW/2 - 25) + '" y2="' + cy + '" stroke="' + cs + '" stroke-width="1.5" stroke-dasharray="4 2" />' +
+                 '<rect x="' + (cx + blockW/2 - 22) + '" y="' + (cy - r - 6) + '" width="12" height="12" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" />';
+    }
+    // 5. GIB HEAD
+    else if (type === "GIB HEAD") {
+      const r = blockH / 2;
+      const pathD = "M " + (cx - blockW/2 + r) + " " + (cy - r) +
+                    " H " + (cx + blockW/2 - r) +
+                    " A " + r + " " + r + " 0 0 1 " + (cx + blockW/2) + " " + cy +
+                    " A " + r + " " + r + " 0 0 1 " + (cx + blockW/2 - r) + " " + (cy + r) +
+                    " H " + (cx - blockW/2 + r) +
+                    " A " + r + " " + r + " 0 0 1 " + (cx - blockW/2) + " " + cy +
+                    " A " + r + " " + r + " 0 0 1 " + (cx - blockW/2 + r) + " " + (cy - r) + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />' +
+                 '<path d="M ' + (cx - blockW/2) + ' ' + (cy - r - 10) + ' L ' + (cx - blockW/2 + 12) + ' ' + (cy - r) + ' V ' + (cy + r) + ' L ' + (cx - blockW/2) + ' ' + (cy + r + 6) + ' Z" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 6. TAPERED
+    else if (type === "TAPERED") {
+      const pathD = "M " + (cx - blockW/2) + " " + (cy - blockH/2 - 6) +
+                    " L " + (cx + blockW/2) + " " + (cy - blockH/2 + 6) +
+                    " L " + (cx + blockW/2) + " " + (cy + blockH/2) +
+                    " L " + (cx - blockW/2) + " " + (cy + blockH/2) + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 7. STEP
+    else if (type === "STEP") {
+      const pathD = "M " + (cx - blockW/2) + " " + (cy - blockH/2) +
+                    " H " + (cx + blockW/2) +
+                    " V " + (cy + blockH/2) +
+                    " H " + (cx) +
+                    " V " + (cy) +
+                    " H " + (cx - blockW/2) + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 8. L
+    else if (type === "L") {
+      const pathD = "M " + (cx - blockW/2) + " " + (cy - blockH) +
+                    " H " + (cx - blockW/2 + 25) +
+                    " V " + (cy + blockH/2 - 25) +
+                    " H " + (cx + blockW/2) +
+                    " V " + (cy + blockH/2) +
+                    " H " + (cx - blockW/2) + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 9. WOODRUFF (half-moon key)
+    else if (type === "WOODRUFF") {
+      const wR = 50;
+      const pathD = "M " + (cx - wR) + " " + cy + " A " + wR + " " + wR + " 0 0 1 " + (cx + wR) + " " + cy + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 10. DISC (half-disc head with stem)
+    else if (type === "DISC") {
+      const dR = 40;
+      const pathD = "M " + (cx - dR) + " " + cy + " A " + dR + " " + dR + " 0 0 1 " + (cx + dR) + " " + cy + " H " + (cx + 12) + " V " + (cy + 25) + " H " + (cx - 12) + " V " + cy + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 11. DOWEL (round cylinder with slightly rounded end)
+    else if (type === "DOWEL") {
+      const pathD = "M " + (cx - blockW/2 + 10) + " " + (cy - blockH/2) +
+                    " H " + (cx + blockW/2 - 15) +
+                    " Q " + (cx + blockW/2) + " " + (cy - blockH/2) + " " + (cx + blockW/2) + " " + cy +
+                    " Q " + (cx + blockW/2) + " " + (cy + blockH/2) + " " + (cx + blockW/2 - 15) + " " + (cy + blockH/2) +
+                    " H " + (cx - blockW/2 + 10) + " Z";
+      shapeSvg = '<path d="' + pathD + '" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 12. TANGENTIAL (two long wedge pieces side by side)
+    else if (type === "TANGENTIAL") {
+      shapeSvg = '<path d="M ' + (cx - blockW/2) + ' ' + (cy - blockH/2 - 4) + ' L ' + (cx + blockW/2) + ' ' + (cy - blockH/2 + 4) + ' V ' + cy + ' H ' + (cx - blockW/2) + ' Z" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.2" stroke-linejoin="round" />' +
+                 '<path d="M ' + (cx - blockW/2) + ' ' + cy + ' H ' + (cx + blockW/2) + ' V ' + (cy + blockH/2 + 4) + ' L ' + (cx - blockW/2) + ' ' + (cy + blockH/2 - 4) + ' Z" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.2" stroke-linejoin="round" />';
+    }
+    // 13. KENNEDY (ring with two square keys across it)
+    else if (type === "KENNEDY") {
+      shapeSvg = '<circle cx="' + cx + '" cy="' + cy + '" r="38" fill="none" stroke="' + cs + '" stroke-width="3" />' +
+                 '<rect x="' + (cx - 24) + '" y="' + (cy - 12) + '" width="48" height="24" rx="2" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" />';
+    }
+    // 14. SADDLE (curved saddle shape hugging a shaft)
+    else if (type === "SADDLE") {
+      shapeSvg = '<path d="M ' + (cx - blockW/2) + ' ' + (cy - blockH/2) + ' Q ' + cx + ' ' + (cy + blockH/2 + 15) + ' ' + (cx + blockW/2) + ' ' + (cy - blockH/2) + ' V ' + (cy - blockH/2 + 12) + ' Q ' + cx + ' ' + (cy + blockH/2 + 25) + ' ' + (cx - blockW/2) + ' ' + (cy - blockH/2 + 12) + ' Z" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" stroke-linejoin="round" />';
+    }
+    // 15. SPLINE (cylinder with teeth along length)
+    else if (type === "SPLINE") {
+      let teethSvg = '';
+      const toothCount = 8;
+      const stepX = blockW / toothCount;
+      for (let i = 0; i < toothCount; i++) {
+        const tx = cx - blockW/2 + i * stepX + stepX/2;
+        teethSvg += '<line x1="' + tx + '" y1="' + (cy - blockH/2) + '" x2="' + tx + '" y2="' + (cy + blockH/2) + '" stroke="' + cs + '" stroke-width="1.5" />';
+      }
+      shapeSvg = '<rect x="' + (cx - blockW/2) + '" y="' + (cy - blockH/2) + '" width="' + blockW + '" height="' + blockH + '" rx="4" fill="url(#' + gradId + ')" stroke="' + cs + '" stroke-width="1.5" />' + teethSvg;
+    }
+
+    const shadowSvg =
+      '<rect x="' + (cx - blockW/2 + 4) + '" y="' + (cy + blockH/2 + 4) + '" width="' + blockW + '" height="10" rx="5" fill="#0F172A" opacity="0.1" />';
+
+    let label1 = "", label2 = "", label3 = "";
+    if (type === "WOODRUFF") {
+      label1 = "W " + s1Text;
+      label2 = "D " + s2Text;
+    } else if (type === "DISC") {
+      label1 = "D " + s1Text;
+      label2 = "T " + s2Text;
+    } else if (type === "DOWEL") {
+      label1 = "D " + s1Text;
+      label2 = "L " + s2Text;
+    } else if (type === "TANGENTIAL") {
+      label1 = "T " + s1Text;
+      label2 = "W " + s2Text;
+      label3 = "L " + s3Text;
+    } else if (type === "KENNEDY") {
+      label1 = "S " + s1Text;
+      label2 = "L " + s2Text;
+    } else if (type === "SADDLE") {
+      label1 = "W " + s1Text;
+      label2 = "L " + s2Text;
+      label3 = "shaft D " + s3Text;
+    } else if (type === "SPLINE") {
+      label1 = s1Text + " teeth";
+      label2 = "OD " + s2Text;
+      label3 = "L " + s3Text;
+    } else {
+      label1 = "W " + s1Text;
+      label2 = "H " + s2Text + ((type === "TAPERED" || type === "GIB HEAD") ? " (thick end)" : "");
+      label3 = "L " + s3Text;
+    }
+
+    let topLabelY = cy - blockH/2 - 16;
+    if (type === "WOODRUFF") {
+      topLabelY = cy - 65;
+    } else if (type === "DISC") {
+      topLabelY = cy - 55;
+    } else if (type === "KENNEDY") {
+      topLabelY = cy - 53;
+    }
+
+    let dimSvg = '<text x="' + cx + '" y="' + topLabelY + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D3A2F">' + esc(label1) + '</text>';
+    if (label2) {
+      dimSvg += '<text x="' + (cx + blockW/2 + 16) + '" y="' + (cy + 4) + '" text-anchor="start" font-size="12" font-weight="700" fill="#0D3A2F">' + esc(label2) + '</text>';
+    }
+    if (label3) {
+      dimSvg += '<text x="' + cx + '" y="' + (cy + blockH/2 + 28) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#0D3A2F">' + esc(label3) + '</text>';
+    }
+
+    const totalHeight = 250 + topShift;
+
+    return (
+      '<svg viewBox="0 0 380 ' + totalHeight + '" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">' +
+        defsSvg +
+        '<rect x="0" y="0" width="380" height="' + totalHeight + '" fill="#FFFFFF" />' +
+        topSvg +
+        shadowSvg +
+        '<g class="bolt-shape-animate">' +
+          shapeSvg +
+        '</g>' +
+        dimSvg +
+      '</svg>'
+    );
   }
 });

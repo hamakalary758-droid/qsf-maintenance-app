@@ -121,3 +121,24 @@ tests.forEach((t, i) => {
     }
   }
 });
+
+console.log("\n--- Drawing SVG Tests (All 16 Types) ---");
+const drawingTypes = ["FEATHER", "PARALLEL", "SQUARE", "SUNK", "SLIDE", "GIB HEAD", "TAPERED", "STEP", "L", "WOODRUFF", "DISC", "DOWEL", "TANGENTIAL", "KENNEDY", "SADDLE", "SPLINE"];
+drawingTypes.forEach((dtype, idx) => {
+  const svg = mod.buildDrawingSvg({ type: dtype, s1: '16', s2: '10', s3: '50', material: 'C45' }, 'TEST SHAFT KEY');
+  const startsSvg = svg.trim().startsWith('<svg');
+  const endsSvg = svg.trim().endsWith('</svg>');
+  const hasUndefined = svg.includes('undefined');
+  const hasNan = svg.includes('NaN');
+  const svgPass = startsSvg && endsSvg && !hasUndefined && !hasNan;
+  if (!svgPass) allPassed = false;
+  console.log(`Drawing Test ${idx + 1} (${dtype}): ${svgPass ? 'PASS' : 'FAIL'} (Starts: ${startsSvg}, Ends: ${endsSvg}, No Undefined: ${!hasUndefined}, No NaN: ${!hasNan})`);
+});
+
+if (!allPassed) {
+  console.error("\nSome tests FAILED.");
+  process.exit(1);
+} else {
+  console.log("\nAll tests PASSED successfully!");
+}
+
