@@ -1,11 +1,33 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+function scultaWasmInlinePlugin() {
+  const virtualId = 'virtual:sculta-wasm';
+  const resolvedId = '\0' + virtualId;
+  return {
+    name: 'sculta-wasm-inline',
+    resolveId(id: string) {
+      if (id === virtualId) return resolvedId;
+    },
+    load(id: string) {
+      if (id === resolvedId) {
+        const wasmPath = path.resolve(__dirname, 'node_modules/sculta-3d/wasm/sculta.wasm');
+        const b64 = fs.readFileSync(wasmPath).toString('base64');
+        return {
+          code: `export default ${JSON.stringify(b64)};`,
+          map: { version: 3, sources: [], names: [], mappings: '' },
+        };
+      }
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), tailwindcss(), scultaWasmInlinePlugin()],
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

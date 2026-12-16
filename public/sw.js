@@ -68,8 +68,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Always network-only for Supabase requests or non-GET requests
-  if (url.hostname.includes('supabase.co') || event.request.method !== 'GET') {
+  // Always network-only for Supabase requests, non-GET requests, or Vite dev/module paths
+  if (
+    url.hostname.includes('supabase.co') ||
+    event.request.method !== 'GET' ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
     return;
   }
 
@@ -91,8 +96,9 @@ self.addEventListener('fetch', (event) => {
               return cachedResponse;
             }
             if (event.request.mode === 'navigate') {
-              return caches.match('/index.html') || caches.match('/');
+              return caches.match('/index.html').then((r) => r || caches.match('/')).then((r) => r || Response.error());
             }
+            return Response.error();
           });
         })
     );
@@ -116,7 +122,7 @@ self.addEventListener('fetch', (event) => {
           const responseToCache = networkResponse.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
           return networkResponse;
-        }).catch(() => {});
+        }).catch(() => Response.error());
       })
     );
   }

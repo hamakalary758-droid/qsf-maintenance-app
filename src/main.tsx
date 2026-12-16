@@ -25,6 +25,26 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       // Silently ignore — non-critical
     });
   });
+} else if (import.meta.env.DEV && typeof window !== 'undefined') {
+  const hadController = Boolean('serviceWorker' in navigator && navigator.serviceWorker.controller);
+  const swCleanup = 'serviceWorker' in navigator
+    ? navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.unregister()))).catch(() => [])
+    : Promise.resolve([]);
+  const cacheCleanup = 'caches' in window
+    ? caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => [])
+    : Promise.resolve([]);
+  if (hadController) {
+    Promise.all([swCleanup, cacheCleanup]).then(() => {
+      try {
+        if (!sessionStorage.getItem('qsf_sw_cleared')) {
+          sessionStorage.setItem('qsf_sw_cleared', '1');
+          window.location.reload();
+        }
+      } catch {
+        // Ignore sessionStorage errors
+      }
+    });
+  }
 }
 
 

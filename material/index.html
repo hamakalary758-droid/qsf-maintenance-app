@@ -16,6 +16,11 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script>
+      window.renderSculta3D = function (modId, values, el) {
+        if (el) el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:1rem;text-align:center;font-size:0.85rem;color:#f87171;">3D loader file (scultaViewer) did not start</div>';
+      };
+    </script>
     <script type="module" src="/src/scultaViewer.ts"></script>
     <link rel="stylesheet" href="/qsk/qsk-themes.css" />
     <script>
