@@ -152,14 +152,19 @@ window.QS_MODULES.push({
     } else if (end1 === end2 && size1 === size2) {
       endSizePart = formatEndPart(end1, size1);
     } else {
-      const part1 = formatEndPart(end1, size1);
-      const part2 = formatEndPart(end2, size2);
+      let first = { end: end1, size: size1 };
+      let second = { end: end2, size: size2 };
       const v1 = parseInchValue(size1);
       const v2 = parseInchValue(size2);
       if (!isNaN(v1) && !isNaN(v2) && v2 > v1) {
-        endSizePart = part2 + "X" + part1;
+        first = { end: end2, size: size2 };
+        second = { end: end1, size: size1 };
+      }
+      const sameEndType = (first.end === "W" && second.end === "W") || (first.end === "THD" && second.end === "THD");
+      if (sameEndType) {
+        endSizePart = first.end + (first.size || "?") + "X" + (second.size || "?");
       } else {
-        endSizePart = part1 + "X" + part2;
+        endSizePart = formatEndPart(first.end, first.size) + "X" + formatEndPart(second.end, second.size);
       }
     }
 

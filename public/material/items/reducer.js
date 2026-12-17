@@ -150,7 +150,10 @@ window.QS_MODULES.push({
 
     const matPart = material || "?";
     const typePart = reducerType || "?";
-    const sidesPart = formatEndPart(first.end, first.size) + "X" + formatEndPart(second.end, second.size);
+    const sameEndType = (first.end === "W" && second.end === "W") || (first.end === "THD" && second.end === "THD");
+    const sidesPart = sameEndType
+      ? (first.end + (first.size || "?") + "X" + (second.size || "?"))
+      : (formatEndPart(first.end, first.size) + "X" + formatEndPart(second.end, second.size));
     const hasThd = end1 === "THD" || end2 === "THD";
     const threadPart = hasThd ? (thread || "?") : "";
     const schPart = schedule || "?";

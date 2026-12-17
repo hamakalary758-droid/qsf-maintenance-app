@@ -157,11 +157,13 @@ window.QS_MODULES.push({
       const effSize2 = size2 || effSize1;
       const effSize3 = size3 || effSize1;
 
-      const allEndsExplicitAndEqual = Boolean(end1 && end2 && end3 && end1 === end2 && end2 === end3);
+      const allEndsSameType = (effEnd1 === "W" || effEnd1 === "THD") && effEnd2 === effEnd1 && effEnd3 === effEnd1;
       const allSizesEqual = Boolean(effSize1 && effSize1 === effSize2 && effSize2 === effSize3);
 
-      if (allEndsExplicitAndEqual && allSizesEqual) {
+      if (allEndsSameType && allSizesEqual) {
         endSizePart = effEnd1 + effSize1;
+      } else if (allEndsSameType) {
+        endSizePart = effEnd1 + (effSize1 || "?") + "X" + (effSize2 || "?") + "X" + (effSize3 || "?");
       } else {
         const p1 = (effEnd1 || "?") + (effSize1 || "?");
         const p2 = (end2 ? end2 : (effEnd2 && effEnd2 !== effEnd1 ? effEnd2 : "")) + (effSize2 || "?");

@@ -54,11 +54,6 @@ window.QS_MODULES.push({
     mmSize: ["20", "25", "32", "40", "50", "60", "75", "90", "110", "114", "140", "168"],
     threadSize: ["M6", "M8", "M10", "M12", "M16"],
     threadType: ["BSPP", "BSPT", "NPT"],
-    threadLength: [
-      { code: "FULL THD", label: "Full thread" },
-      { code: "HALF THD", label: "Half thread" },
-      { code: "QTR THD", label: "Quarter thread" }
-    ],
     finish: [
       { code: "HDG", label: "HDG (hot-dip galvanized)" },
       { code: "ZP", label: "ZP (zinc-plated)" }
@@ -87,11 +82,6 @@ window.QS_MODULES.push({
       "HANGER": "hanger",
       "LINED": "lined with rubber",
       "FLAT": "flat strap"
-    },
-    threadLength: {
-      "FULL THD": "full thread",
-      "HALF THD": "half thread",
-      "QTR THD": "quarter thread"
     },
     finish: {
       "HDG": "hot-dip galvanized",
@@ -183,10 +173,11 @@ window.QS_MODULES.push({
     const legRaw = upper(values.legLength).replace(/^L\s*=?\s*/, "").replace(/\s*MM$/, "").trim();
     const legPart = legRaw ? ("L" + legRaw) : "?";
     const threadSize = resolveChoiceUpper(values.threadSize, values.threadSizeOther);
-    const threadType = resolveChoiceUpper(values.threadType, values.threadTypeOther);
+    const threadLenRaw = upper(values.threadLength).replace(/^T\s*=?\s*/, "").replace(/\s*MM$/, "").trim();
+    const threadLenPart = threadLenRaw ? ("T" + threadLenRaw) : "?";
 
     const hasAnyField = Boolean(
-      kind || material || boltType || boltPipeSize || legRaw || threadSize || threadType || finish || values.threadLength
+      kind || material || boltType || boltPipeSize || legRaw || threadSize || values.threadType || finish || threadLenRaw
     );
     if (!hasAnyField) {
       return "";
@@ -199,7 +190,7 @@ window.QS_MODULES.push({
       boltPipeSize || "?",
       legPart,
       threadSize || "?",
-      threadType || "?",
+      threadLenPart,
       finish
     ].filter(Boolean).join(" ");
   },
@@ -306,13 +297,10 @@ window.QS_MODULES.push({
     const legRaw = clean(values.legLength).replace(/^L\s*=?\s*/i, "").replace(/\s*mm$/i, "").trim();
     const threadSize = resolveChoiceClean(values.threadSize, values.threadSizeOther);
     const threadType = resolveChoiceClean(values.threadType, values.threadTypeOther);
-    const threadLengthCode = upper(values.threadLength);
-    const threadLengthWord = threadLengthCode
-      ? (mod.meanings.threadLength[threadLengthCode] || threadLengthCode.toLowerCase())
-      : "";
+    const threadLenRaw = clean(values.threadLength).replace(/^T\s*=?\s*/i, "").replace(/\s*mm$/i, "").trim();
 
     const hasAnyField = Boolean(
-      kind || matRaw || typeRaw || pipeInch || legRaw || threadSize || threadType || threadLengthCode || finishRaw
+      kind || matRaw || typeRaw || pipeInch || legRaw || threadSize || threadType || threadLenRaw || finishRaw
     );
     if (!hasAnyField) {
       return "";
@@ -323,7 +311,7 @@ window.QS_MODULES.push({
     if (legRaw) specs.push("leg length " + legRaw + " mm");
     if (threadSize) specs.push("thread size " + upper(threadSize));
     if (threadType) specs.push("thread type " + upper(threadType));
-    if (threadLengthWord) specs.push(threadLengthWord);
+    if (threadLenRaw) specs.push("thread length " + threadLenRaw + " mm");
     if (finishWord) specs.push(finishWord);
 
     return specs.length > 0 ? (lead + " with " + specs.join(", ")) : lead;
@@ -359,6 +347,7 @@ window.QS_MODULES.push({
     if (!clean(values.legLength)) missing.push("Leg length");
     if (!resolveChoice(values.threadSize, values.threadSizeOther)) missing.push("Thread size");
     if (!resolveChoice(values.threadType, values.threadTypeOther)) missing.push("Thread type");
+    if (!clean(values.threadLength)) missing.push("Thread length");
     return missing;
   },
 
@@ -1074,12 +1063,10 @@ window.QS_MODULES.push({
 
           '<div class="field-group" data-ubolt-group="1">' +
             '<div class="field-label-row">' +
-              '<label class="field-label" for="ubolt-thread-length">Thread length (long text only)</label>' +
-              '<span class="field-tag is-optional">Optional</span>' +
+              '<label class="field-label" for="ubolt-thread-length">Thread length (mm)</label>' +
+              '<span class="field-tag is-required">Required</span>' +
             '</div>' +
-            '<select id="ubolt-thread-length" class="field-control">' +
-              makeOptionsHtml(mod.lists.threadLength, "Select thread length", false) +
-            '</select>' +
+            '<input id="ubolt-thread-length" type="number" inputmode="decimal" min="0" step="any" class="field-control" placeholder="e.g. 50" />' +
           '</div>' +
 
           /* U-CLAMP SPECIFIC FIELDS */

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qsf-shell-v14';
+const CACHE_NAME = 'qsf-shell-v16';
 
 const PRECACHE_URLS = [
   '/',

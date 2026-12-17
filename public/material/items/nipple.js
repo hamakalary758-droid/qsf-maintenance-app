@@ -207,7 +207,15 @@ window.QS_MODULES.push({
     };
 
     const matPart = material || "?";
-    const sidesPart = formatEndPart(first.end, first.size) + "X" + formatEndPart(second.end, second.size);
+    let sidesPart = "";
+    if (isHex && isBspp) {
+      sidesPart = "G" + (first.size || "?") + "X" + (second.size || "?");
+    } else if (!isHex && ((first.end === "W" && second.end === "W") || (first.end === "THD" && second.end === "THD"))) {
+      const endPrefix = first.end === "THD" && isBspp ? "G" : first.end;
+      sidesPart = endPrefix + (first.size || "?") + "X" + (second.size || "?");
+    } else {
+      sidesPart = formatEndPart(first.end, first.size) + "X" + formatEndPart(second.end, second.size);
+    }
     const lengthPart = isBarrelOrExt ? (lengthRaw ? ("L" + lengthRaw) : "L?") : "";
 
     const hasThreadedEnd = isHex || end1 === "THD" || end2 === "THD";
