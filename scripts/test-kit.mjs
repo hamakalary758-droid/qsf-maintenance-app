@@ -5,8 +5,10 @@ import { JSDOM } from "jsdom";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const kitPath = path.resolve(__dirname, "../public/material/kit.js");
+const kitExportPath = path.resolve(__dirname, "../public/material/kit-export.js");
 const kitViewerPath = path.resolve(__dirname, "../public/material/kit-viewer.js");
 const kitSource = fs.readFileSync(kitPath, "utf8");
+const kitExportSource = fs.readFileSync(kitExportPath, "utf8");
 const kitViewerSource = fs.readFileSync(kitViewerPath, "utf8");
 
 function buildBoltFixtureHtml() {
@@ -52,7 +54,7 @@ function loadKitIntoDom(html) {
     runScripts: "dangerously",
     url: "http://localhost/material/index.html"
   });
-  for (const src of [kitSource, kitViewerSource]) {
+  for (const src of [kitSource, kitExportSource, kitViewerSource]) {
     const scriptEl = dom.window.document.createElement("script");
     scriptEl.textContent = src;
     dom.window.document.head.appendChild(scriptEl);
@@ -200,6 +202,65 @@ report(
   "Viewer Check 5: clampZoom limits scale to 1..6 and resets tx/ty to (0,0) at scale 1",
   zoomOk,
   `low=${JSON.stringify(zLow)}, one=${JSON.stringify(zOne)}, highScale=${zHigh.scale}`
+);
+
+// --- Export button & popup menu checks ---
+
+// Export Check 1: Empty toolbar and export button counts on Bolt (2D + 3D) and Sandpaper (2D)
+const boltToolbar = boltCard.querySelector(".qsk-toolbar");
+const boltExportBtns = boltCard.querySelectorAll(".qsk-export-btn");
+const spExportBtns = spCard.querySelectorAll(".qsk-export-btn");
+report(
+  "Export Check 1: Toolbar has no Save buttons; Bolt has 2 round export buttons, Sandpaper has 1",
+  boltToolbar &&
+    boltToolbar.innerHTML === "" &&
+    boltExportBtns.length === 2 &&
+    spExportBtns.length === 1,
+  `toolbarEmpty=${boltToolbar ? boltToolbar.innerHTML === "" : false}, bolt=${boltExportBtns.length}, sandpaper=${spExportBtns.length}`
+);
+
+// Export Check 2: Clicking 2D export button opens popup on document.body with Save image & Save PDF; clicking again toggles closed
+const export2dBtn = boltCard.querySelector(".qsk-pane-2d .qsk-export-btn");
+export2dBtn.click();
+const menuOpen = boltDoc.getElementById("qsk-export-menu");
+const menuItems = menuOpen
+  ? Array.from(menuOpen.querySelectorAll("button")).map((b) => b.textContent.trim())
+  : [];
+const mountedOnBody = Boolean(menuOpen && menuOpen.parentElement === boltDoc.body && !boltCard.contains(menuOpen));
+export2dBtn.click();
+const menuToggledOff = !boltDoc.getElementById("qsk-export-menu");
+report(
+  "Export Check 2: Export popup mounts on document.body with Save image & Save PDF and toggles closed on second tap",
+  mountedOnBody && menuItems[0] === "Save image" && menuItems[1] === "Save PDF" && menuToggledOff,
+  `mountedOnBody=${mountedOnBody}, items=${JSON.stringify(menuItems)}, toggledOff=${menuToggledOff}`
+);
+
+// Export Check 3: Escape closes popup; outside click closes popup
+export2dBtn.click();
+const openBeforeEsc = Boolean(boltDoc.getElementById("qsk-export-menu"));
+boltDoc.dispatchEvent(new boltDom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+const closedAfterEsc = !boltDoc.getElementById("qsk-export-menu");
+
+const export3dBtn = boltCard.querySelector(".qsk-pane-3d .qsk-export-btn");
+export3dBtn.click();
+const openOn3d = Boolean(boltDoc.getElementById("qsk-export-menu"));
+boltRoot.click();
+const closedAfterOutside = !boltDoc.getElementById("qsk-export-menu");
+report(
+  "Export Check 3: 3D export button opens popup; Escape and outside click close it",
+  openBeforeEsc && closedAfterEsc && openOn3d && closedAfterOutside,
+  `esc=${openBeforeEsc && closedAfterEsc}, outside=${openOn3d && closedAfterOutside}`
+);
+
+// Export Check 4: Choosing an option closes the popup
+export3dBtn.click();
+const pdfOption = boltDoc.querySelector('#qsk-export-menu [data-qsk-export-action="pdf"]');
+if (pdfOption) pdfOption.click();
+const closedAfterChoice = !boltDoc.getElementById("qsk-export-menu");
+report(
+  "Export Check 4: Choosing an export option closes the popup",
+  Boolean(pdfOption) && closedAfterChoice,
+  `closed=${closedAfterChoice}`
 );
 
 if (!allPassed) {

@@ -274,70 +274,307 @@
     }, 5000);
   }
 
-  function registerButtons() {
-    if (!root.QSKit || typeof root.QSKit.addButton !== "function") return;
-
-    var downloadIcon =
+  var STYLE_ID = "qsk-export-styles";
+  var MENU_ID = "qsk-export-menu";
+  var DOWNLOAD_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>' +
       '<polyline points="7 10 12 15 17 10"></polyline>' +
-      '<line x1="12" y1="15" x2="12" y2="3"></line>';
-
-    var fileIcon =
+      '<line x1="12" y1="15" x2="12" y2="3"></line>' +
+    "</svg>";
+  var IMAGE_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>' +
+      '<circle cx="8.5" cy="8.5" r="1.5"></circle>' +
+      '<polyline points="21 15 16 10 5 21"></polyline>' +
+    "</svg>";
+  var PDF_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>' +
       '<polyline points="14 2 14 8 20 8"></polyline>' +
       '<line x1="16" y1="13" x2="8" y2="13"></line>' +
-      '<line x1="16" y1="17" x2="8" y2="17"></line>';
+      '<line x1="16" y1="17" x2="8" y2="17"></line>' +
+    "</svg>";
 
-    root.QSKit.addButton({
-      id: "save-image",
-      label: "Save image",
-      icon: downloadIcon,
-      show: function (ctx) {
-        return !!(ctx && ctx.drawingFrame);
-      },
-      onClick: function (ctx) {
-        drawingToCanvas(ctx)
-          .then(function (canvas) {
-            if (!canvas) return;
-            var name = getExportBaseName(ctx) + ".png";
-            canvas.toBlob(function (blob) {
-              if (blob) downloadBlob(blob, name);
-            }, "image/png");
-          })
-          .catch(function () {
-            showToast("Could not export image");
-          });
-      }
-    });
+  var activeMenu = null;
 
-    root.QSKit.addButton({
-      id: "save-pdf",
-      label: "Save PDF",
-      icon: fileIcon,
-      show: function (ctx) {
-        return !!(ctx && ctx.drawingFrame);
-      },
-      onClick: function (ctx) {
-        drawingToCanvas(ctx)
-          .then(function (canvas) {
-            if (!canvas) return;
-            var dataUrl = canvas.toDataURL("image/jpeg", 0.92);
-            var b64 = dataUrl.split(",")[1] || "";
-            var bin = atob(b64);
-            var jpegBytes = new Uint8Array(bin.length);
-            for (var i = 0; i < bin.length; i++) {
-              jpegBytes[i] = bin.charCodeAt(i);
-            }
-            var pdfBytes = makePdfFromJpeg(jpegBytes, canvas.width, canvas.height);
-            var pdfBlob = new Blob([pdfBytes], { type: "application/pdf" });
-            downloadBlob(pdfBlob, getExportBaseName(ctx) + ".pdf");
-          })
-          .catch(function () {
-            showToast("Could not export PDF");
-          });
-      }
-    });
+  function injectStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    var style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent =
+      ".qsk-pane {\n" +
+      "  position: relative;\n" +
+      "}\n" +
+      ".qsk-export-btn {\n" +
+      "  position: absolute;\n" +
+      "  top: 58px;\n" +
+      "  right: 6px;\n" +
+      "  z-index: 15;\n" +
+      "  width: 44px;\n" +
+      "  height: 44px;\n" +
+      "  padding: 0;\n" +
+      "  border-radius: 9999px;\n" +
+      "  border: 1px solid rgba(255,255,255,0.22);\n" +
+      "  background: rgba(15,23,42,0.58);\n" +
+      "  color: #ffffff;\n" +
+      "  display: inline-flex;\n" +
+      "  align-items: center;\n" +
+      "  justify-content: center;\n" +
+      "  cursor: pointer;\n" +
+      "}\n" +
+      ".qsk-export-btn:hover {\n" +
+      "  background: rgba(15,23,42,0.78);\n" +
+      "}\n" +
+      ".qsk-export-btn svg {\n" +
+      "  width: 20px;\n" +
+      "  height: 20px;\n" +
+      "  display: block;\n" +
+      "}\n" +
+      ".qsk-export-menu {\n" +
+      "  position: fixed;\n" +
+      "  z-index: 99990;\n" +
+      "  min-width: 156px;\n" +
+      "  padding: 6px;\n" +
+      "  border-radius: 12px;\n" +
+      "  border: 1px solid rgba(15,23,42,0.14);\n" +
+      "  background: #ffffff;\n" +
+      "  color: #0f172a;\n" +
+      "  box-shadow: 0 12px 28px rgba(15,23,42,0.24);\n" +
+      "  display: flex;\n" +
+      "  flex-direction: column;\n" +
+      "  gap: 4px;\n" +
+      "  box-sizing: border-box;\n" +
+      "}\n" +
+      ".qsk-export-menu-item {\n" +
+      "  display: flex;\n" +
+      "  align-items: center;\n" +
+      "  gap: 8px;\n" +
+      "  width: 100%;\n" +
+      "  min-height: 40px;\n" +
+      "  padding: 8px 12px;\n" +
+      "  border: none;\n" +
+      "  border-radius: 8px;\n" +
+      "  background: transparent;\n" +
+      "  color: #0f172a;\n" +
+      "  font-family: inherit;\n" +
+      "  font-size: 0.85rem;\n" +
+      "  font-weight: 600;\n" +
+      "  text-align: left;\n" +
+      "  white-space: nowrap;\n" +
+      "  cursor: pointer;\n" +
+      "}\n" +
+      ".qsk-export-menu-item:hover,\n" +
+      ".qsk-export-menu-item:focus-visible {\n" +
+      "  background: #eff9f5;\n" +
+      "  outline: none;\n" +
+      "}\n" +
+      ".qsk-export-menu-item svg {\n" +
+      "  width: 16px;\n" +
+      "  height: 16px;\n" +
+      "  flex-shrink: 0;\n" +
+      "  display: block;\n" +
+      "}\n";
+
+    var target = document.head || document.documentElement;
+    if (target) target.appendChild(style);
   }
 
-  registerButtons();
+  function exportAsImage(ctx) {
+    drawingToCanvas(ctx)
+      .then(function (canvas) {
+        if (!canvas) return;
+        var name = getExportBaseName(ctx) + ".png";
+        canvas.toBlob(function (blob) {
+          if (blob) downloadBlob(blob, name);
+        }, "image/png");
+      })
+      .catch(function () {
+        showToast("Could not export image");
+      });
+  }
+
+  function exportAsPdf(ctx) {
+    drawingToCanvas(ctx)
+      .then(function (canvas) {
+        if (!canvas) return;
+        var dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+        var b64 = dataUrl.split(",")[1] || "";
+        var bin = atob(b64);
+        var jpegBytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) {
+          jpegBytes[i] = bin.charCodeAt(i);
+        }
+        var pdfBytes = makePdfFromJpeg(jpegBytes, canvas.width, canvas.height);
+        var pdfBlob = new Blob([pdfBytes], { type: "application/pdf" });
+        downloadBlob(pdfBlob, getExportBaseName(ctx) + ".pdf");
+      })
+      .catch(function () {
+        showToast("Could not export PDF");
+      });
+  }
+
+  function closeMenu() {
+    if (!activeMenu) return;
+    var state = activeMenu;
+    activeMenu = null;
+    if (state.btn) {
+      state.btn.setAttribute("aria-expanded", "false");
+    }
+    if (state.menu && state.menu.parentNode) {
+      state.menu.parentNode.removeChild(state.menu);
+    }
+    document.removeEventListener("pointerdown", state.onOutside, true);
+    document.removeEventListener("click", state.onOutside, true);
+    document.removeEventListener("keydown", state.onKeyDown);
+    window.removeEventListener("resize", state.onViewportChange);
+    window.removeEventListener("scroll", state.onViewportChange, true);
+  }
+
+  function positionMenu(menu, btn) {
+    var rect = btn.getBoundingClientRect();
+    var vw = window.innerWidth || document.documentElement.clientWidth || 800;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 600;
+    var menuRect = menu.getBoundingClientRect();
+    var menuW = (menuRect && menuRect.width) || menu.offsetWidth || 164;
+    var menuH = (menuRect && menuRect.height) || menu.offsetHeight || 96;
+    var margin = 8;
+
+    var left = rect.left - menuW - 8;
+    if (left < margin) {
+      var rightSide = rect.right + 8;
+      if (rightSide + menuW <= vw - margin) {
+        left = rightSide;
+      } else {
+        left = Math.max(margin, Math.min(vw - menuW - margin, left));
+      }
+    }
+
+    var top = rect.top;
+    if (top + menuH > vh - margin) {
+      top = vh - menuH - margin;
+    }
+    if (top < margin) {
+      top = margin;
+    }
+
+    menu.style.left = Math.round(left) + "px";
+    menu.style.top = Math.round(top) + "px";
+  }
+
+  function openMenu(btn, ctx) {
+    injectStyles();
+    if (activeMenu && activeMenu.btn === btn) {
+      closeMenu();
+      return;
+    }
+    closeMenu();
+
+    var existing = document.getElementById(MENU_ID);
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+
+    var menu = document.createElement("div");
+    menu.id = MENU_ID;
+    menu.className = "qsk-export-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Save drawing");
+
+    var imgBtn = document.createElement("button");
+    imgBtn.type = "button";
+    imgBtn.className = "qsk-export-menu-item";
+    imgBtn.setAttribute("role", "menuitem");
+    imgBtn.setAttribute("data-qsk-export-action", "image");
+    imgBtn.innerHTML = IMAGE_ICON + "<span>Save image</span>";
+
+    var pdfBtn = document.createElement("button");
+    pdfBtn.type = "button";
+    pdfBtn.className = "qsk-export-menu-item";
+    pdfBtn.setAttribute("role", "menuitem");
+    pdfBtn.setAttribute("data-qsk-export-action", "pdf");
+    pdfBtn.innerHTML = PDF_ICON + "<span>Save PDF</span>";
+
+    imgBtn.addEventListener("click", function () {
+      closeMenu();
+      exportAsImage(ctx);
+    });
+
+    pdfBtn.addEventListener("click", function () {
+      closeMenu();
+      exportAsPdf(ctx);
+    });
+
+    menu.appendChild(imgBtn);
+    menu.appendChild(pdfBtn);
+
+    var host = document.body || document.documentElement;
+    if (!host) return;
+    menu.style.visibility = "hidden";
+    host.appendChild(menu);
+    positionMenu(menu, btn);
+    menu.style.visibility = "visible";
+
+    btn.setAttribute("aria-expanded", "true");
+
+    var state = {
+      menu: menu,
+      btn: btn,
+      ctx: ctx,
+      onOutside: function (e) {
+        if (!e || !e.target) return;
+        if (menu.contains(e.target) || btn.contains(e.target)) return;
+        closeMenu();
+      },
+      onKeyDown: function (e) {
+        if (e && (e.key === "Escape" || e.key === "Esc")) {
+          closeMenu();
+        }
+      },
+      onViewportChange: function () {
+        closeMenu();
+      }
+    };
+    activeMenu = state;
+
+    document.addEventListener("pointerdown", state.onOutside, true);
+    document.addEventListener("click", state.onOutside, true);
+    document.addEventListener("keydown", state.onKeyDown);
+    window.addEventListener("resize", state.onViewportChange);
+    window.addEventListener("scroll", state.onViewportChange, true);
+  }
+
+  function addExportButton(pane, mode, ctx) {
+    if (!pane) return;
+    if (pane.querySelector(".qsk-export-btn")) return;
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "qsk-export-btn";
+    btn.setAttribute("aria-label", "Save drawing");
+    btn.setAttribute("aria-haspopup", "menu");
+    btn.setAttribute("aria-expanded", "false");
+    btn.setAttribute("data-qsk-export-target", mode);
+    btn.innerHTML = DOWNLOAD_ICON;
+    btn.addEventListener("click", function () {
+      openMenu(btn, ctx);
+    });
+    pane.appendChild(btn);
+  }
+
+  function attachToContext(ctx) {
+    if (!ctx) return;
+    closeMenu();
+    injectStyles();
+    if (ctx.pane2d) {
+      addExportButton(ctx.pane2d, "2d", ctx);
+    }
+    if (ctx.pane3d) {
+      addExportButton(ctx.pane3d, "3d", ctx);
+    }
+  }
+
+  if (root.QSKit && typeof root.QSKit.onInit === "function") {
+    root.QSKit.onInit(attachToContext);
+  }
 })(typeof window !== "undefined" ? window : globalThis);
