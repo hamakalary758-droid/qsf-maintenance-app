@@ -6,9 +6,32 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { parseNum, WRENCH, PITCH, translateBearing, translateBolt, translateNut, gradeLabel, fitDistance } from "./scultaShapes";
+import {
+  parseNum,
+  WRENCH,
+  PITCH,
+  translateBearing,
+  translateBolt,
+  translateNut,
+  translatePipe,
+  translateElbow,
+  translateTee,
+  translateReducer,
+  translateNipple,
+  gradeLabel,
+  fitDistance
+} from "./scultaShapes";
 
-export { translateBearing, translateBolt, translateNut };
+export {
+  translateBearing,
+  translateBolt,
+  translateNut,
+  translatePipe,
+  translateElbow,
+  translateTee,
+  translateReducer,
+  translateNipple
+};
 
 if (typeof window !== 'undefined' && import.meta.env.DEV) {
   if ('serviceWorker' in navigator) {
@@ -105,8 +128,8 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     errorEl.textContent = "";
   }
 
-  if (["bearing", "bolt", "nut"].indexOf(modId) === -1) {
-    containerEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1rem;">3D view available for Bearing, Bolt, and Nut (Batch 1)</div>';
+  if (["bearing", "bolt", "nut", "pipe", "elbow", "tee", "reducer", "nipple"].indexOf(modId) === -1) {
+    containerEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1rem;">3D view is not available for this item yet</div>';
     return;
   }
 
@@ -117,6 +140,16 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     res = translateBolt(values);
   } else if (modId === "nut") {
     res = translateNut(values);
+  } else if (modId === "pipe") {
+    res = translatePipe(values);
+  } else if (modId === "elbow") {
+    res = translateElbow(values);
+  } else if (modId === "tee") {
+    res = translateTee(values);
+  } else if (modId === "reducer") {
+    res = translateReducer(values);
+  } else if (modId === "nipple") {
+    res = translateNipple(values);
   }
 
   if (res.error) {
@@ -365,6 +398,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           const cameraDistance = fitDistance(radius, camera.fov, curAspect);
 
           if (modId === "bolt") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.8, cameraDistance * 0.78);
+          else if (modId === "pipe" || modId === "elbow" || modId === "tee" || modId === "reducer" || modId === "nipple") camera.position.set(cameraDistance * 0.62, cameraDistance * 0.48, cameraDistance * 0.62);
           else camera.position.set(cameraDistance * 0.3, cameraDistance * 0.9, cameraDistance * 0.55);
           camera.position.normalize().multiplyScalar(cameraDistance);
           controls.target.set(0, 0, 0);

@@ -242,3 +242,768 @@ nut = _body | cut(_thread) | ${mat}`;
   if (type === "NYLOC") code += `\ninsert = pipe(${s * 0.42}, ${d / 2}, ${d * 0.2}, segs=72, at=(0,0,${k + d * 0.1})) | mat("nylon", color=(0.10,0.35,0.85), roughness=0.6)`;
   return { code };
 }
+
+/* ---------- Pipes & Fittings 3D Helpers ---------- */
+
+const PIPE_INCH_OD_MM: Record<string, number> = {
+  "1/8": 10.3,
+  "1/4": 13.7,
+  "3/8": 17.1,
+  "1/2": 21.3,
+  "3/4": 26.7,
+  "1": 33.4,
+  "1.1/4": 42.2,
+  "1.1/2": 48.3,
+  "2": 60.3,
+  "2.1/2": 73.0,
+  "3": 88.9,
+  "4": 114.3,
+  "5": 141.3,
+  "6": 168.3,
+  "8": 219.1,
+  "10": 273.1,
+  "12": 323.9,
+  "14": 355.6,
+  "16": 406.4,
+  "18": 457.2,
+  "20": 508.0,
+  "24": 609.6
+};
+
+const PIPE_INCH_ORDER = [
+  "1/8", "1/4", "3/8", "1/2", "3/4", "1", "1.1/4", "1.1/2",
+  "2", "2.1/2", "3", "4", "5", "6", "8", "10", "12", "14", "16", "18", "20", "24"
+];
+
+function cleanStr(v: any): string {
+  return String(v || "").trim().replace(/\s+/g, " ");
+}
+
+function resolveChoiceRaw(choice: any, otherVal: any): string {
+  if (choice === "__OTHER__") return cleanStr(otherVal);
+  return cleanStr(choice);
+}
+
+function normalizeFittingMaterialCode(choice: any, otherVal?: any): string {
+  const raw = resolveChoiceRaw(choice, otherVal).toUpperCase();
+  if (!raw) return "";
+  if (raw === "STEEL" || raw === "MILD STEEL") return "MS";
+  if (raw === "GALVANIZED" || raw === "GALVANISED" || raw === "GALVANIZED IRON") return "GI";
+  if (raw === "CARBON STEEL") return "CS";
+  if (raw === "STAINLESS STEEL") return "SS";
+  if (raw === "CAST IRON") return "CI";
+  return raw;
+}
+
+export function fittingMaterial(choice: any, otherVal?: any): string {
+  const code = normalizeFittingMaterialCode(choice, otherVal);
+  if (code === "CS") {
+    return `mat("steel", color=(0.38,0.42,0.47), metallic=0.88, roughness=0.38)`;
+  }
+  if (code === "CI") {
+    return `mat("iron", color=(0.28,0.31,0.35), metallic=0.65, roughness=0.60)`;
+  }
+  if (code === "PVC") {
+    return `mat("pvc", color=(0.68,0.74,0.80), metallic=0.05, roughness=0.42)`;
+  }
+  if (code === "BRASS") {
+    return `mat("brass", color=(0.82,0.65,0.28), metallic=0.92, roughness=0.25)`;
+  }
+  return steelMaterial(code);
+}
+
+function normalizeInchKey(choice: any, otherVal?: any): string {
+  const raw = resolveChoiceRaw(choice, otherVal).replace(/"/g, "").trim().toUpperCase();
+  return raw;
+}
+
+function parseInchNumeric(sizeStr: string): number {
+  if (!sizeStr) return NaN;
+  const s = String(sizeStr).replace(/"/g, "").trim();
+  const mixed = s.match(/^(\d+)[.\s-]+(\d+)\/(\d+)$/);
+  if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
+  const frac = s.match(/^(\d+)\/(\d+)$/);
+  if (frac) return Number(frac[1]) / Number(frac[2]);
+  const num = parseFloat(s);
+  return isNaN(num) ? NaN : num;
+}
+
+function inchToOdMm(inchKey: string): number {
+  if (PIPE_INCH_OD_MM[inchKey]) return PIPE_INCH_OD_MM[inchKey];
+  const val = parseInchNumeric(inchKey);
+  if (!isNaN(val) && val > 0) {
+    return Math.max(10.3, val * 25.4 + 6);
+  }
+  return 60.3;
+}
+
+function stepDownInchSize(inchKey: string): string {
+  const idx = PIPE_INCH_ORDER.indexOf(inchKey);
+  if (idx > 0) return PIPE_INCH_ORDER[idx - 1];
+  const val = parseInchNumeric(inchKey);
+  if (!isNaN(val) && val > 0.2) return String(Number((val * 0.7).toFixed(2)));
+  return "1/4";
+}
+
+function normalizeScheduleKey(choice: any, otherVal?: any): string {
+  const raw = resolveChoiceRaw(choice, otherVal).toUpperCase();
+  if (!raw) return "";
+  if (/^SCH/.test(raw) || /#/.test(raw) || /CLASS|LB/.test(raw)) return raw;
+  return "SCH" + raw;
+}
+
+function scheduleWallMm(odMm: number, schKey: string): number {
+  const s = String(schKey || "SCH40").toUpperCase();
+  let factor = 0.068;
+  if (s.includes("10S") || s.includes("SCH10") || s === "10") factor = 0.045;
+  else if (s.includes("20") || s === "SCH20") factor = 0.052;
+  else if (s.includes("30") || s === "SCH30") factor = 0.060;
+  else if (s.includes("40") || s.includes("STD") || s.includes("150#")) factor = 0.070;
+  else if (s.includes("60") || s.includes("300#")) factor = 0.088;
+  else if (s.includes("80") || s.includes("XS") || s.includes("600#") || s.includes("2000#")) factor = 0.112;
+  else if (s.includes("120") || s.includes("3000#")) factor = 0.145;
+  else if (s.includes("160") || s.includes("XXS") || s.includes("6000#")) factor = 0.180;
+  return Math.max(1.8, Math.min(odMm * 0.34, Math.max(odMm * factor, 2.2)));
+}
+
+function calcPipeRadii(odMm: number, wallMm: number) {
+  const rOut = odMm / 2;
+  const wall = Math.max(1.5, Math.min(wallMm, rOut * 0.68));
+  const rIn = Math.max(0.8, rOut - wall);
+  return { od: odMm, rOut, rIn, wall };
+}
+
+function f(n: number): string {
+  return Number(n.toFixed(3)).toString();
+}
+
+function isThreadedEnd(endCode: string, threadVal?: string): boolean {
+  const e = cleanStr(endCode).toUpperCase();
+  if (e === "THD" || e === "BSPP" || e === "BSPT" || e === "NPT") return true;
+  if (!e && cleanStr(threadVal).toUpperCase() === "BSPP") return true;
+  return false;
+}
+
+function isWeldEnd(endCode: string): boolean {
+  return cleanStr(endCode).toUpperCase() === "W";
+}
+
+function buildFemaleEndModifiers(
+  tag: string,
+  rOut: number,
+  rIn: number,
+  wall: number,
+  endCode: string,
+  threadVal: string,
+  mouthPos: [number, number, number],
+  rotArgs: [number, number, number],
+  segs = 32
+): { defs: string[]; adds: string[]; cuts: string[] } {
+  const defs: string[] = [];
+  const adds: string[] = [];
+  const cuts: string[] = [];
+  const rotMove = `rot(${f(rotArgs[0])},${f(rotArgs[1])},${f(rotArgs[2])}) | move(${f(mouthPos[0])},${f(mouthPos[1])},${f(mouthPos[2])})`;
+
+  if (isThreadedEnd(endCode, threadVal)) {
+    const collarR = rOut + Math.max(2.0, wall * 0.55);
+    const collarLen = Math.min(26, Math.max(8, rOut * 0.48));
+    const shoulder = Math.min(4, collarLen * 0.25);
+    defs.push(
+      `_col_${tag} = revolve([(0,0), (${f(collarR)},0), (${f(collarR)},${f(-collarLen + shoulder)}), (${f(rOut)},${f(-collarLen)}), (0,${f(-collarLen)})], segs=${segs}) | ${rotMove}`
+    );
+    adds.push(`_col_${tag}`);
+
+    const tDepth = Math.max(0.65, Math.min(1.8, wall * 0.42, rOut * 0.05));
+    const pitch = Math.max(1.2, Math.min(2.8, tDepth * 1.55));
+    const tMaxLen = collarLen * 0.82;
+    const turns = Math.max(3, Math.min(7, Math.floor(tMaxLen / pitch)));
+    const actualLen = turns * pitch;
+    const rMinor = Math.max(0.4, rIn - 0.15);
+    const rMajor = rIn + tDepth;
+    defs.push(
+      `_thd_${tag} = thread(${f(rMinor)}, ${f(rMajor)}, ${f(pitch)}, ${turns}, segs=${Math.min(24, segs)}) | align_z0(${f(-actualLen - 0.4)}) | ${rotMove}`
+    );
+    cuts.push(`_thd_${tag}`);
+  } else if (isWeldEnd(endCode)) {
+    const bLen = Math.max(1.5, Math.min(7, wall * 0.85));
+    const bDrop = Math.max(1.0, Math.min(wall * 0.58, rOut - rIn - 0.6));
+    if (bDrop > 0.4) {
+      defs.push(
+        `_bev_${tag} = revolve([(${f(rOut - bDrop)},0.25), (${f(rOut + 0.6)},0.25), (${f(rOut + 0.6)},${f(-bLen)}), (${f(rOut)},${f(-bLen)})], segs=${segs}) | ${rotMove}`
+      );
+      cuts.push(`_bev_${tag}`);
+    }
+  }
+  return { defs, adds, cuts };
+}
+
+export function translatePipe(values: any): { code?: string; error?: string } {
+  const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
+  if (!matCode) return { error: "size missing: material" };
+
+  const shape = cleanStr(values?.shape) || "Round";
+  const mat = fittingMaterial(values?.material, values?.materialOther);
+
+  if (shape === "Square") {
+    const w = parseNum(values?.sqWidth);
+    const h = parseNum(values?.sqHeight);
+    const t = parseNum(values?.sqThk);
+    if (w === null || w <= 0 || h === null || h <= 0 || t === null || t <= 0) {
+      return { error: "size missing: square pipe dimensions" };
+    }
+    const maxWall = Math.min(w, h) * 0.44;
+    const tSafe = Math.max(0.5, Math.min(t, maxWall));
+    const iw = Math.max(1, w - 2 * tSafe);
+    const ih = Math.max(1, h - 2 * tSafe);
+    const L = Math.max(40, Math.max(w, h) * 2.6);
+    const hw = w / 2, hh = h / 2;
+    const hiw = iw / 2, hih = ih / 2;
+
+    const code = `units("mm")
+pipe_part = extrude2d([(${f(-hw)},${f(-hh)}), (${f(hw)},${f(-hh)}), (${f(hw)},${f(hh)}), (${f(-hw)},${f(hh)})], z0=${f(-L / 2)}, z1=${f(L / 2)}, holes=[[(${f(-hiw)},${f(-hih)}), (${f(-hiw)},${f(hih)}), (${f(hiw)},${f(hih)}), (${f(hiw)},${f(-hih)})]]) | rot(0,90,0) | ${mat}`;
+    return { code };
+  }
+
+  const pipeType = resolveChoiceRaw(values?.pipeType, values?.pipeTypeOther).toUpperCase();
+  if (!pipeType) return { error: "size missing: pipe type" };
+
+  const sizeSystem = cleanStr(values?.sizeSystem) || "Inch";
+  let odMm = 0;
+  let thkMm = 0;
+
+  if (sizeSystem === "mm") {
+    const od = parseNum(values?.mmOd);
+    const thk = parseNum(values?.mmThk);
+    if (od === null || od <= 0 || thk === null || thk <= 0) {
+      return { error: "size missing: diameter or thickness" };
+    }
+    odMm = od;
+    thkMm = thk;
+  } else {
+    const inchKey = normalizeInchKey(values?.inchSize, values?.inchSizeOther);
+    const schKey = normalizeScheduleKey(values?.schedule, values?.scheduleOther);
+    if (!inchKey || !schKey) {
+      return { error: "size missing: size or schedule" };
+    }
+    odMm = inchToOdMm(inchKey);
+    thkMm = scheduleWallMm(odMm, schKey);
+  }
+
+  const { rOut, rIn } = calcPipeRadii(odMm, thkMm);
+  const L = Math.max(50, odMm * 3.0);
+  const code = `units("mm")
+pipe_part = pipe(${f(rOut)}, ${f(rIn)}, ${f(L)}, segs=64, axis=x) | ${mat}`;
+  return { code };
+}
+
+export function translateElbow(values: any): { code?: string; error?: string } {
+  const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
+  if (!matCode) return { error: "size missing: material" };
+
+  const rawAngle = resolveChoiceRaw(values?.angle, values?.angleOther).replace(/°|degree|degrees|deg|d$/gi, "").trim();
+  const angParsed = parseNum(rawAngle);
+  if (angParsed === null || angParsed <= 0) return { error: "size missing: angle" };
+  const angDeg = Math.max(10, Math.min(180, angParsed));
+  const angRad = (angDeg * Math.PI) / 180;
+
+  const s1Raw = normalizeInchKey(values?.size1, values?.size1Other);
+  const s2Raw = normalizeInchKey(values?.size2, values?.size2Other);
+  const effS1 = s1Raw || s2Raw || "2";
+  const effS2 = s2Raw || effS1;
+
+  const e1 = cleanStr(values?.end1).toUpperCase();
+  const e2 = cleanStr(values?.end2).toUpperCase() || e1;
+  const sch = normalizeScheduleKey(values?.schedule, values?.scheduleOther) || "SCH40";
+
+  const od1 = inchToOdMm(effS1);
+  const od2 = inchToOdMm(effS2);
+  const p1 = calcPipeRadii(od1, scheduleWallMm(od1, sch));
+  const p2 = calcPipeRadii(od2, scheduleWallMm(od2, sch));
+  const mat = fittingMaterial(values?.material, values?.materialOther);
+
+  const maxR = Math.max(p1.rOut, p2.rOut);
+  const R = Math.max(maxR * 2.5, 42);
+  const ext1 = Math.max(p1.rOut * 0.45, 10);
+  const ext2 = Math.max(p2.rOut * 0.45, 10);
+
+  const lines: string[] = [`units("mm")`];
+  const adds: string[] = [];
+  const cuts: string[] = [];
+
+  const equalEnds = Math.abs(p1.rOut - p2.rOut) < 0.05 && Math.abs(p1.rIn - p2.rIn) < 0.05;
+  const m2x = R - R * Math.cos(angRad) + ext2 * Math.sin(angRad);
+  const m2z = R * Math.sin(angRad) + ext2 * Math.cos(angRad);
+
+  if (equalEnds) {
+    const arcSteps = Math.max(12, Math.round((angDeg / 90) * 16));
+    const arcPts: string[] = [];
+    for (let k = 0; k <= arcSteps; k++) {
+      const th = (angRad * k) / arcSteps;
+      arcPts.push(`(${f(R - R * Math.cos(th))}, 0, ${f(R * Math.sin(th))})`);
+    }
+    const iExt1 = ext1 + 3;
+    const iExt2 = ext2 + 3;
+    const im2x = R - R * Math.cos(angRad) + iExt2 * Math.sin(angRad);
+    const im2z = R * Math.sin(angRad) + iExt2 * Math.cos(angRad);
+
+    lines.push(`def _ring(r, n=40) = [(r*cos(2*pi*i/n), r*sin(2*pi*i/n)) for i in range(n)]`);
+    lines.push(`_arc_o = [(0,0,${f(-ext1)}), ${arcPts.join(", ")}, (${f(m2x)}, 0, ${f(m2z)})]`);
+    lines.push(`_arc_i = [(0,0,${f(-iExt1)}), ${arcPts.join(", ")}, (${f(im2x)}, 0, ${f(im2z)})]`);
+    lines.push(`_body = sweep(_ring(${f(p1.rOut)}), _arc_o)`);
+    lines.push(`_bore = sweep(_ring(${f(p1.rIn)}), _arc_i)`);
+    cuts.push("_bore");
+  } else {
+    const segs = 28;
+    const N = 8;
+    lines.push(`_o_s = cyl(${f(p1.rOut)}, ${f(ext1 + 1)}, segs=${segs}, z0=${f(-ext1)})`);
+    lines.push(`_i_s = cyl(${f(p1.rIn)}, ${f(ext1 + 4)}, segs=${segs}, z0=${f(-ext1 - 2)})`);
+    cuts.push("_i_s");
+
+    for (let k = 0; k < N; k++) {
+      const t0 = k / N;
+      const t1 = (k + 1) / N;
+      const th0 = angRad * t0;
+      const th1 = angRad * t1;
+      const x0 = R - R * Math.cos(th0), z0 = R * Math.sin(th0);
+      const x1 = R - R * Math.cos(th1), z1 = R * Math.sin(th1);
+      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      const segLen = Math.hypot(x1 - x0, z1 - z0) + 0.5;
+      const midDeg = ((th0 + th1) / 2) * (180 / Math.PI);
+      const raO = p1.rOut + (p2.rOut - p1.rOut) * t0;
+      const rbO = p1.rOut + (p2.rOut - p1.rOut) * t1;
+      const raI = p1.rIn + (p2.rIn - p1.rIn) * t0;
+      const rbI = p1.rIn + (p2.rIn - p1.rIn) * t1;
+
+      lines.push(`_ok${k} = cone(${f(raO)}, ${f(rbO)}, ${f(segLen)}, segs=${segs}, at=(0,0,${f(-segLen / 2)})) | rot(0,${f(midDeg)},0) | move(${f(mx)},0,${f(mz)})`);
+      lines.push(`_sp${k} = sphere(${f(rbO)}, segs=18, at=(${f(x1)},0,${f(z1)}))`);
+      lines.push(`_ik${k} = cone(${f(raI)}, ${f(rbI)}, ${f(segLen + 0.8)}, segs=${segs}, at=(0,0,${f(-(segLen + 0.8) / 2)})) | rot(0,${f(midDeg)},0) | move(${f(mx)},0,${f(mz)})`);
+      lines.push(`_si${k} = sphere(${f(rbI)}, segs=18, at=(${f(x1)},0,${f(z1)}))`);
+      adds.push(`_ok${k}`, `_sp${k}`);
+      cuts.push(`_ik${k}`, `_si${k}`);
+    }
+
+    const ex = R - R * Math.cos(angRad), ez = R * Math.sin(angRad);
+    lines.push(`_o_e = cyl(${f(p2.rOut)}, ${f(ext2 + 1)}, segs=${segs}, z0=-1) | rot(0,${f(angDeg)},0) | move(${f(ex)},0,${f(ez)})`);
+    lines.push(`_i_e = cyl(${f(p2.rIn)}, ${f(ext2 + 4)}, segs=${segs}, z0=-1) | rot(0,${f(angDeg)},0) | move(${f(ex)},0,${f(ez)})`);
+    adds.push("_o_e");
+    cuts.push("_i_e");
+  }
+
+  const mod1 = buildFemaleEndModifiers("e1", p1.rOut, p1.rIn, p1.wall, e1, "", [0, 0, -ext1], [0, 180, 0], equalEnds ? 36 : 28);
+  const mod2 = buildFemaleEndModifiers("e2", p2.rOut, p2.rIn, p2.wall, e2, "", [m2x, 0, m2z], [0, angDeg, 0], equalEnds ? 36 : 28);
+
+  lines.push(...mod1.defs, ...mod2.defs);
+
+  let expr = equalEnds ? "_body" : "_o_s";
+  for (const a of adds) expr += ` | add(${a})`;
+  for (const a of mod1.adds) expr += ` | add(${a})`;
+  for (const a of mod2.adds) expr += ` | add(${a})`;
+  for (const c of cuts) expr += ` | cut(${c})`;
+  for (const c of mod1.cuts) expr += ` | cut(${c})`;
+  for (const c of mod2.cuts) expr += ` | cut(${c})`;
+
+  lines.push(`elbow = ${expr} | ${mat}`);
+  return { code: lines.join("\n") };
+}
+
+export function translateTee(values: any): { code?: string; error?: string } {
+  const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
+  if (!matCode) return { error: "size missing: material" };
+
+  const special = resolveChoiceRaw(values?.special, values?.specialOther).toUpperCase();
+  const s1Raw = normalizeInchKey(values?.size1, values?.size1Other);
+  const s2Raw = normalizeInchKey(values?.size2, values?.size2Other);
+  const s3Raw = normalizeInchKey(values?.size3, values?.size3Other);
+
+  const effS1 = s1Raw || "2";
+  const effS2 = s2Raw || effS1;
+  const effS3 = s3Raw || effS1;
+
+  const e1 = cleanStr(values?.end1).toUpperCase();
+  const e2 = cleanStr(values?.end2).toUpperCase() || e1;
+  const e3 = cleanStr(values?.end3).toUpperCase() || e1;
+  const threadStr = resolveChoiceRaw(values?.thread, values?.threadOther).toUpperCase();
+  const sch = normalizeScheduleKey(values?.schedule, values?.scheduleOther) || "SCH40";
+
+  const od1 = inchToOdMm(effS1);
+  const od2 = inchToOdMm(effS2);
+  const od3 = inchToOdMm(effS3);
+
+  const p1 = calcPipeRadii(od1, scheduleWallMm(od1, sch));
+  const p2 = calcPipeRadii(od2, scheduleWallMm(od2, sch));
+  const p3 = calcPipeRadii(od3, scheduleWallMm(od3, sch));
+  const mat = fittingMaterial(values?.material, values?.materialOther);
+
+  const maxR = Math.max(p1.rOut, p2.rOut, p3.rOut);
+  const segs = 40;
+  const lines: string[] = [`units("mm")`];
+  const adds: string[] = [];
+  const cuts: string[] = [];
+
+  if (special === "CRN") {
+    const armLen = Math.max(maxR * 2.4, 48);
+    lines.push(`_c = sphere(${f(maxR * 1.04)}, segs=28, at=(0,0,0))`);
+    lines.push(`_o1 = cyl(${f(p1.rOut)}, ${f(armLen)}, segs=${segs}, z0=0) | rot(0,90,0)`);
+    lines.push(`_o2 = cyl(${f(p2.rOut)}, ${f(armLen)}, segs=${segs}, z0=0) | rot(-90,0,0)`);
+    lines.push(`_o3 = cyl(${f(p3.rOut)}, ${f(armLen)}, segs=${segs}, z0=0)`);
+
+    const minInnerR = Math.min(p1.rIn, p2.rIn, p3.rIn);
+    lines.push(`_ci = sphere(${f(minInnerR)}, segs=24, at=(0,0,0))`);
+    lines.push(`_i1 = cyl(${f(p1.rIn)}, ${f(armLen + 4)}, segs=${segs}, z0=-1) | rot(0,90,0)`);
+    lines.push(`_i2 = cyl(${f(p2.rIn)}, ${f(armLen + 4)}, segs=${segs}, z0=-1) | rot(-90,0,0)`);
+    lines.push(`_i3 = cyl(${f(p3.rIn)}, ${f(armLen + 4)}, segs=${segs}, z0=-1)`);
+
+    adds.push("_o1", "_o2", "_o3");
+    cuts.push("_ci", "_i1", "_i2", "_i3");
+
+    const m1 = buildFemaleEndModifiers("t1", p1.rOut, p1.rIn, p1.wall, e1, threadStr, [armLen, 0, 0], [0, 90, 0], 32);
+    const m2 = buildFemaleEndModifiers("t2", p2.rOut, p2.rIn, p2.wall, e2, threadStr, [0, armLen, 0], [-90, 0, 0], 32);
+    const m3 = buildFemaleEndModifiers("t3", p3.rOut, p3.rIn, p3.wall, e3, threadStr, [0, 0, armLen], [0, 0, 0], 32);
+    lines.push(...m1.defs, ...m2.defs, ...m3.defs);
+    adds.push(...m1.adds, ...m2.adds, ...m3.adds);
+    cuts.push(...m1.cuts, ...m2.cuts, ...m3.cuts);
+
+    let expr = "_c";
+    for (const a of adds) expr += ` | add(${a})`;
+    for (const c of cuts) expr += ` | cut(${c})`;
+    lines.push(`tee = ${expr} | ${mat}`);
+    return { code: lines.join("\n") };
+  }
+
+  const branchTiltDeg = special === "LAT" ? 45 : special === "VAR" ? 30 : 0;
+  const branchRad = (branchTiltDeg * Math.PI) / 180;
+  const halfRun = Math.max(maxR * 2.6, p3.rOut * 2.2 + 18, 52) + (special === "LAT" ? p3.rOut * 0.65 : 0);
+  const branchLen = Math.max(maxR * 2.6, 52) + (special === "LAT" ? maxR * 0.6 : 0);
+
+  // Run left (-X)
+  lines.push(`_o1 = cyl(${f(p1.rOut)}, ${f(halfRun)}, segs=${segs}, z0=0) | rot(0,-90,0)`);
+  lines.push(`_i1 = cyl(${f(p1.rIn)}, ${f(halfRun + 4)}, segs=${segs}, z0=-2) | rot(0,-90,0)`);
+
+  // Run right (+X): match p2 smoothly if unequal to p1
+  if (Math.abs(p1.rOut - p2.rOut) < 0.05 && Math.abs(p1.rIn - p2.rIn) < 0.05) {
+    lines.push(`_o2 = cyl(${f(p2.rOut)}, ${f(halfRun + 2)}, segs=${segs}, z0=-2) | rot(0,90,0)`);
+    lines.push(`_i2 = cyl(${f(p2.rIn)}, ${f(halfRun + 4)}, segs=${segs}, z0=-2) | rot(0,90,0)`);
+  } else {
+    const transStart = Math.max(p3.rOut * 0.75, 10);
+    const transEnd = Math.min(halfRun - 10, transStart + Math.max(Math.abs(p1.rOut - p2.rOut) * 1.6, 16));
+    lines.push(
+      `_o2 = revolve([(0,-2), (${f(p1.rOut)},-2), (${f(p1.rOut)},${f(transStart)}), (${f(p2.rOut)},${f(transEnd)}), (${f(p2.rOut)},${f(halfRun)}), (0,${f(halfRun)})], segs=${segs}) | rot(0,90,0)`
+    );
+    lines.push(
+      `_i2 = revolve([(0,-2), (${f(p1.rIn)},-2), (${f(p1.rIn)},${f(transStart)}), (${f(p2.rIn)},${f(transEnd)}), (${f(p2.rIn)},${f(halfRun + 3)}), (0,${f(halfRun + 3)})], segs=${segs}) | rot(0,90,0)`
+    );
+  }
+
+  // Branch (+Z rotated toward +X by branchTiltDeg)
+  lines.push(`_o3 = cyl(${f(p3.rOut)}, ${f(branchLen)}, segs=${segs}, z0=0) | rot(0,${f(branchTiltDeg)},0)`);
+  lines.push(`_i3 = cyl(${f(p3.rIn)}, ${f(branchLen + 4)}, segs=${segs}, z0=-2) | rot(0,${f(branchTiltDeg)},0)`);
+  adds.push("_o2", "_o3");
+  cuts.push("_i1", "_i2", "_i3");
+
+  if (special === "SWP") {
+    const Rswp = Math.max(p3.rOut * 1.4, 24);
+    const rSwpStr = f(Rswp);
+    lines.push(`def _swp_r(r, n=28) = [(r*cos(2*pi*i/n), r*sin(2*pi*i/n)) for i in range(n)]`);
+    lines.push(`_swp_o = sweep(_swp_r(${f(p3.rOut * 0.96)}), [(${rSwpStr} - ${rSwpStr}*cos(0.5*pi*k/16), 0, ${rSwpStr} - ${rSwpStr}*sin(0.5*pi*k/16)) for k in range(17)])`);
+    lines.push(`_swp_i = sweep(_swp_r(${f(p3.rIn * 0.96)}), [(${rSwpStr} - ${rSwpStr}*cos(0.5*pi*k/16), 0, ${rSwpStr} - ${rSwpStr}*sin(0.5*pi*k/16)) for k in range(17)])`);
+    adds.push("_swp_o");
+    cuts.push("_swp_i");
+  }
+
+  const m1 = buildFemaleEndModifiers("t1", p1.rOut, p1.rIn, p1.wall, e1, threadStr, [-halfRun, 0, 0], [0, -90, 0], 32);
+  const m2 = buildFemaleEndModifiers("t2", p2.rOut, p2.rIn, p2.wall, e2, threadStr, [halfRun, 0, 0], [0, 90, 0], 32);
+  const m3 = buildFemaleEndModifiers(
+    "t3",
+    p3.rOut,
+    p3.rIn,
+    p3.wall,
+    e3,
+    threadStr,
+    [branchLen * Math.sin(branchRad), 0, branchLen * Math.cos(branchRad)],
+    [0, branchTiltDeg, 0],
+    32
+  );
+
+  lines.push(...m1.defs, ...m2.defs, ...m3.defs);
+  adds.push(...m1.adds, ...m2.adds, ...m3.adds);
+  cuts.push(...m1.cuts, ...m2.cuts, ...m3.cuts);
+
+  let expr = "_o1";
+  for (const a of adds) expr += ` | add(${a})`;
+  for (const c of cuts) expr += ` | cut(${c})`;
+  lines.push(`tee = ${expr} | ${mat}`);
+  return { code: lines.join("\n") };
+}
+
+export function translateReducer(values: any): { code?: string; error?: string } {
+  const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
+  if (!matCode) return { error: "size missing: material" };
+
+  const reducerType = cleanStr(values?.reducerType).toUpperCase();
+  const isEcc = reducerType === "ECC";
+
+  const s1Raw = normalizeInchKey(values?.size1, values?.size1Other);
+  const s2Raw = normalizeInchKey(values?.size2, values?.size2Other);
+  const e1Raw = cleanStr(values?.end1).toUpperCase();
+  const e2Raw = cleanStr(values?.end2).toUpperCase();
+  const threadStr = resolveChoiceRaw(values?.thread, values?.threadOther).toUpperCase();
+  const sch = normalizeScheduleKey(values?.schedule, values?.scheduleOther) || "SCH40";
+
+  let big = { end: e1Raw, size: s1Raw };
+  let small = { end: e2Raw, size: s2Raw };
+
+  if (!big.size && !small.size) {
+    big.size = "3";
+    small.size = "2";
+  } else if (big.size && !small.size) {
+    small.size = stepDownInchSize(big.size);
+  } else if (!big.size && small.size) {
+    big.size = small.size;
+    small.size = stepDownInchSize(big.size);
+  } else {
+    const v1 = parseInchNumeric(big.size);
+    const v2 = parseInchNumeric(small.size);
+    if (!isNaN(v1) && !isNaN(v2) && v2 > v1) {
+      const tmp = big;
+      big = small;
+      small = tmp;
+    }
+  }
+
+  const odBig = inchToOdMm(big.size);
+  const odSmall = inchToOdMm(small.size);
+  const pBig = calcPipeRadii(odBig, scheduleWallMm(odBig, sch));
+  const pSmall = calcPipeRadii(odSmall, scheduleWallMm(odSmall, sch));
+  const mat = fittingMaterial(values?.material, values?.materialOther);
+
+  const stub = Math.max(pBig.rOut * 0.48, 16);
+  const taperLen = Math.max(Math.abs(pBig.rOut - pSmall.rOut) * 2.5, pBig.rOut * 1.15, 32);
+  const halfLen = stub + taperLen / 2;
+  const xTaper0 = -taperLen / 2;
+  const xTaper1 = taperLen / 2;
+  const segs = 48;
+
+  const lines: string[] = [`units("mm")`];
+  const adds: string[] = [];
+  const cuts: string[] = [];
+  let smallZOff = 0;
+
+  if (!isEcc) {
+    lines.push(
+      `_body = revolve([(${f(pBig.rIn)},${f(-halfLen)}), (${f(pBig.rOut)},${f(-halfLen)}), (${f(pBig.rOut)},${f(xTaper0)}), (${f(pSmall.rOut)},${f(xTaper1)}), (${f(pSmall.rOut)},${f(halfLen)}), (${f(pSmall.rIn)},${f(halfLen)}), (${f(pSmall.rIn)},${f(xTaper1)}), (${f(pBig.rIn)},${f(xTaper0)})], segs=${segs}) | rot(0,90,0)`
+    );
+  } else {
+    smallZOff = -(pBig.rOut - pSmall.rOut);
+    // loft expects Z-ordered cross sections; in Sculta rot(0,90,0) maps +Z -> +X and -X -> +Z, so offsetting Y in 2D profile or X before rot:
+    // rot(0,90,0): (x, y, z) -> (z, y, -x), so to shift -Z downward after rot(0,90,0), shift +X in pre-rotated loft!
+    const xShift = -smallZOff;
+    lines.push(`def _c(r, dx=0, n=48) = [(r*cos(2*pi*i/n) + dx, r*sin(2*pi*i/n)) for i in range(n)]`);
+    lines.push(`_o1 = cyl(${f(pBig.rOut)}, ${f(stub + 1)}, segs=${segs}, z0=${f(-halfLen)}) | rot(0,90,0)`);
+    lines.push(`_o2 = loft([(${f(xTaper0)}, _c(${f(pBig.rOut)}, 0)), (${f(xTaper1)}, _c(${f(pSmall.rOut)}, ${f(xShift)}))], segs=${segs}) | rot(0,90,0)`);
+    lines.push(`_o3 = cyl(${f(pSmall.rOut)}, ${f(stub + 1)}, segs=${segs}, z0=${f(xTaper1 - 1)}) | rot(0,90,0) | move(0,0,${f(smallZOff)})`);
+    lines.push(`_i1 = cyl(${f(pBig.rIn)}, ${f(stub + 4)}, segs=${segs}, z0=${f(-halfLen - 2)}) | rot(0,90,0)`);
+    lines.push(`_i2 = loft([(${f(xTaper0 - 1)}, _c(${f(pBig.rIn)}, 0)), (${f(xTaper1 + 1)}, _c(${f(pSmall.rIn)}, ${f(xShift)}))], segs=${segs}) | rot(0,90,0)`);
+    lines.push(`_i3 = cyl(${f(pSmall.rIn)}, ${f(stub + 4)}, segs=${segs}, z0=${f(xTaper1 - 1)}) | rot(0,90,0) | move(0,0,${f(smallZOff)})`);
+    adds.push("_o2", "_o3");
+    cuts.push("_i1", "_i2", "_i3");
+  }
+
+  const m1 = buildFemaleEndModifiers("r1", pBig.rOut, pBig.rIn, pBig.wall, big.end, threadStr, [-halfLen, 0, 0], [0, -90, 0], 36);
+  const m2 = buildFemaleEndModifiers("r2", pSmall.rOut, pSmall.rIn, pSmall.wall, small.end, threadStr, [halfLen, 0, smallZOff], [0, 90, 0], 36);
+  lines.push(...m1.defs, ...m2.defs);
+  adds.push(...m1.adds, ...m2.adds);
+  cuts.push(...m1.cuts, ...m2.cuts);
+
+  let expr = isEcc ? "_o1" : "_body";
+  for (const a of adds) expr += ` | add(${a})`;
+  for (const c of cuts) expr += ` | cut(${c})`;
+  lines.push(`reducer = ${expr} | ${mat}`);
+  return { code: lines.join("\n") };
+}
+
+export function translateNipple(values: any): { code?: string; error?: string } {
+  const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
+  if (!matCode) return { error: "size missing: material" };
+
+  let nippleType = resolveChoiceRaw(values?.type, values?.typeOther).toUpperCase();
+  if (nippleType === "NONE" || nippleType === "PLAIN") nippleType = "";
+  const isHex = nippleType === "HEX";
+  const isBarrelOrExt = nippleType === "BARREL" || nippleType === "EXTENSION";
+
+  const s1Raw = normalizeInchKey(values?.size1, values?.size1Other);
+  const s2Raw = normalizeInchKey(values?.size2, values?.size2Other);
+  const e1Raw = isHex ? "THD" : cleanStr(values?.end1).toUpperCase();
+  const e2Raw = isHex ? "THD" : cleanStr(values?.end2).toUpperCase();
+  let threadStr = resolveChoiceRaw(values?.thread, values?.threadOther).toUpperCase();
+  if (threadStr.includes("CONICAL")) threadStr = "BSPT";
+  const classSch = normalizeScheduleKey(values?.classOrSch, values?.classOrSchOther) || "SCH40";
+
+  let left = { end: e1Raw, size: s1Raw };
+  let right = { end: e2Raw, size: s2Raw };
+
+  if (!left.size && !right.size) {
+    left.size = "2";
+    right.size = nippleType === "REDUCING" ? "1" : "2";
+  } else if (left.size && !right.size) {
+    right.size = nippleType === "REDUCING" ? stepDownInchSize(left.size) : left.size;
+  } else if (!left.size && right.size) {
+    left.size = right.size;
+    right.size = nippleType === "REDUCING" ? stepDownInchSize(left.size) : left.size;
+  } else {
+    const v1 = parseInchNumeric(left.size);
+    const v2 = parseInchNumeric(right.size);
+    if (!isNaN(v1) && !isNaN(v2) && v2 > v1) {
+      const tmp = left;
+      left = right;
+      right = tmp;
+    }
+  }
+
+  const odLeft = inchToOdMm(left.size);
+  const odRight = inchToOdMm(right.size);
+  const pLeft = calcPipeRadii(odLeft, scheduleWallMm(odLeft, classSch));
+  const pRight = calcPipeRadii(odRight, scheduleWallMm(odRight, classSch));
+  const mat = fittingMaterial(values?.material, values?.materialOther);
+
+  const isReducing = nippleType === "REDUCING" || Math.abs(pLeft.rOut - pRight.rOut) > 0.2;
+  const parsedLen = isBarrelOrExt ? parseNum(values?.length) : null;
+  let totalLen = parsedLen !== null && parsedLen > 0
+    ? Math.max(40, Math.min(800, parsedLen))
+    : isBarrelOrExt
+      ? Math.max(120, Math.max(odLeft, odRight) * 2.4)
+      : isReducing
+        ? Math.max(70, Math.max(odLeft, odRight) * 1.6)
+        : Math.max(55, Math.max(odLeft, odRight) * 1.45);
+
+  const halfL = totalLen / 2;
+  const leftThreaded = isHex || isThreadedEnd(left.end, threadStr);
+  const rightThreaded = isHex || isThreadedEnd(right.end, threadStr);
+  const leftBevel = !isHex && isWeldEnd(left.end);
+  const rightBevel = !isHex && isWeldEnd(right.end);
+
+  const makeMaleSpecs = (p: { rOut: number; rIn: number; wall: number }, threaded: boolean) => {
+    const tDepth = Math.max(0.65, Math.min(2.0, p.wall * 0.42, p.rOut * 0.055));
+    const pitch = Math.max(1.2, Math.min(3.0, tDepth * 1.45));
+    const targetLen = Math.min(totalLen * 0.34, Math.max(10, p.rOut * 0.55));
+    const turns = threaded ? Math.max(3, Math.min(16, Math.floor(targetLen / pitch))) : 0;
+    const thdLen = turns * pitch;
+    const rMinor = Math.max(p.rIn + 0.5, p.rOut - tDepth);
+    return { tDepth, pitch, turns, thdLen, rMinor };
+  };
+
+  const tL = makeMaleSpecs(pLeft, leftThreaded);
+  const tR = makeMaleSpecs(pRight, rightThreaded);
+  const minPipeLen = (leftThreaded ? tL.thdLen : 0) + (rightThreaded ? tR.thdLen : 0) + (isHex ? Math.max(12, totalLen * 0.25) : 12);
+  if (totalLen < minPipeLen) {
+    totalLen = minPipeLen;
+  }
+  const hL = totalLen / 2;
+  const segs = 48;
+
+  const lines: string[] = [`units("mm")`];
+  const adds: string[] = [];
+  const cuts: string[] = [];
+
+  if (!isReducing) {
+    const rO = pLeft.rOut;
+    const rI = pLeft.rIn;
+    const xLPlain = leftThreaded ? -hL + tL.thdLen : -hL;
+    const xRPlain = rightThreaded ? hL - tR.thdLen : hL;
+    const rLeftEnd = leftThreaded ? tL.rMinor : rO;
+    const rRightEnd = rightThreaded ? tR.rMinor : rO;
+
+    const pts: string[] = [];
+    if (leftThreaded) {
+      pts.push(`(${f(rLeftEnd)},${f(-hL)})`, `(${f(rLeftEnd)},${f(xLPlain + 0.2)})`, `(${f(rO)},${f(xLPlain)})`);
+    } else if (leftBevel) {
+      const bLen = Math.max(1.5, Math.min(6, pLeft.wall * 0.8));
+      const bRad = Math.max(rI + 0.5, rO - pLeft.wall * 0.55);
+      pts.push(`(${f(bRad)},${f(-hL)})`, `(${f(rO)},${f(-hL + bLen)})`);
+    } else {
+      pts.push(`(${f(rO)},${f(-hL)})`);
+    }
+
+    if (rightThreaded) {
+      pts.push(`(${f(rO)},${f(xRPlain)})`, `(${f(rRightEnd)},${f(xRPlain - 0.2)})`, `(${f(rRightEnd)},${f(hL)})`);
+    } else if (rightBevel) {
+      const bLen = Math.max(1.5, Math.min(6, pRight.wall * 0.8));
+      const bRad = Math.max(rI + 0.5, rO - pRight.wall * 0.55);
+      pts.push(`(${f(rO)},${f(hL - bLen)})`, `(${f(bRad)},${f(hL)})`);
+    } else {
+      pts.push(`(${f(rO)},${f(hL)})`);
+    }
+    pts.push(`(${f(rI)},${f(hL)})`, `(${f(rI)},${f(-hL)})`);
+
+    lines.push(`_core = revolve([${pts.join(", ")}], segs=${segs}) | rot(0,90,0)`);
+    if (isHex) {
+      const hexW = Math.max(10, Math.min(28, totalLen * 0.24));
+      const acrossFlats = rO * 2 + Math.max(6, rO * 0.42);
+      const Rhex = acrossFlats / Math.sqrt(3);
+      lines.push(
+        `_h_round = revolve([(0,${f(-hexW / 2)}), (${f(acrossFlats * 0.48)},${f(-hexW / 2)}), (${f(Rhex + 0.1)},${f(-hexW * 0.36)}), (${f(Rhex + 0.1)},${f(hexW * 0.36)}), (${f(acrossFlats * 0.48)},${f(hexW / 2)}), (0,${f(hexW / 2)})], segs=48)`
+      );
+      lines.push(`_hex = cyl(${f(Rhex)}, ${f(hexW)}, segs=6, at=(0,0,0)) | intersect(_h_round) | rot(0,90,0)`);
+      adds.push("_hex");
+    }
+    lines.push(`_bore = cyl(${f(rI)}, ${f(totalLen + 4)}, segs=${segs}, axis=x, at=(0,0,0))`);
+    cuts.push("_bore");
+  } else {
+    const segLenL = Math.max(tL.thdLen + 6, totalLen * 0.36);
+    const segLenR = Math.max(tR.thdLen + 6, totalLen * 0.36);
+    const xT0 = -hL + segLenL;
+    const xT1 = hL - segLenR;
+    const xLPlain = leftThreaded ? -hL + tL.thdLen : -hL;
+    const xRPlain = rightThreaded ? hL - tR.thdLen : hL;
+
+    const rLeftEnd = leftThreaded ? tL.rMinor : pLeft.rOut;
+    const rRightEnd = rightThreaded ? tR.rMinor : pRight.rOut;
+    const pts: string[] = [];
+
+    if (leftThreaded) {
+      pts.push(`(${f(rLeftEnd)},${f(-hL)})`, `(${f(rLeftEnd)},${f(xLPlain + 0.2)})`, `(${f(pLeft.rOut)},${f(xLPlain)})`);
+    } else if (leftBevel) {
+      const bLen = Math.max(1.5, Math.min(6, pLeft.wall * 0.8));
+      const bRad = Math.max(pLeft.rIn + 0.5, pLeft.rOut - pLeft.wall * 0.55);
+      pts.push(`(${f(bRad)},${f(-hL)})`, `(${f(pLeft.rOut)},${f(-hL + bLen)})`);
+    } else {
+      pts.push(`(${f(pLeft.rOut)},${f(-hL)})`);
+    }
+
+    pts.push(`(${f(pLeft.rOut)},${f(xT0)})`, `(${f(pRight.rOut)},${f(xT1)})`);
+
+    if (rightThreaded) {
+      pts.push(`(${f(pRight.rOut)},${f(xRPlain)})`, `(${f(rRightEnd)},${f(xRPlain - 0.2)})`, `(${f(rRightEnd)},${f(hL)})`);
+    } else if (rightBevel) {
+      const bLen = Math.max(1.5, Math.min(6, pRight.wall * 0.8));
+      const bRad = Math.max(pRight.rIn + 0.5, pRight.rOut - pRight.wall * 0.55);
+      pts.push(`(${f(pRight.rOut)},${f(hL - bLen)})`, `(${f(bRad)},${f(hL)})`);
+    } else {
+      pts.push(`(${f(pRight.rOut)},${f(hL)})`);
+    }
+
+    pts.push(`(${f(pRight.rIn)},${f(hL)})`, `(${f(pRight.rIn)},${f(xT1)})`, `(${f(pLeft.rIn)},${f(xT0)})`, `(${f(pLeft.rIn)},${f(-hL)})`);
+    lines.push(`_core = revolve([${pts.join(", ")}], segs=${segs}) | rot(0,90,0)`);
+    lines.push(`_bore_l = cyl(${f(pLeft.rIn)}, ${f(segLenL + 2)}, segs=${segs}, z0=${f(-hL - 2)}) | rot(0,90,0)`);
+    lines.push(`_bore_r = cyl(${f(pRight.rIn)}, ${f(segLenR + 2)}, segs=${segs}, z0=${f(xT1)}) | rot(0,90,0)`);
+    cuts.push("_bore_l", "_bore_r");
+  }
+
+  if (leftThreaded) {
+    lines.push(
+      `_tl = thread(${f(tL.rMinor)}, ${f(pLeft.rOut)}, ${f(tL.pitch)}, ${tL.turns}, segs=24) | align_z0(0) | rot(0,90,0) | move(${f(-hL)},0,0)`
+    );
+    adds.push("_tl");
+  }
+  if (rightThreaded) {
+    lines.push(
+      `_tr = thread(${f(tR.rMinor)}, ${f(pRight.rOut)}, ${f(tR.pitch)}, ${tR.turns}, segs=24) | align_z0(0) | rot(0,-90,0) | move(${f(hL)},0,0)`
+    );
+    adds.push("_tr");
+  }
+
+  let expr = "_core";
+  for (const a of adds) expr += ` | add(${a})`;
+  for (const c of cuts) expr += ` | cut(${c})`;
+  lines.push(`nipple = ${expr} | ${mat}`);
+  return { code: lines.join("\n") };
+}
