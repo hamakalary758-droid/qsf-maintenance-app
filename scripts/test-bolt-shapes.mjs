@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { loadSculta } from "sculta-3d";
-import { translateBolt, translateNut, gradeLabel } from "../src/scultaShapes.ts";
+import { translateBolt, translateNut, gradeLabel, fitDistance } from "../src/scultaShapes.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const goldenPath = path.resolve(__dirname, "golden-hex.json");
@@ -314,6 +314,45 @@ report(
   "Check 9: Nut M12 for each material gives no error, >4000 byte GLB, and exact material text",
   nutMatFailures.length === 0,
   nutMatFailures.length ? `failures=${nutMatFailures.join("; ")}` : "6/6 passed"
+);
+
+// 10. fitDistance checks (radius=50, fov=45, aspect=1.7, 1.0, 0.5)
+const testRadius = 50;
+const testFov = 45;
+const vHalf = (testFov / 2) * (Math.PI / 180);
+const aspects = [1.7, 1.0, 0.5];
+const dists = {};
+for (const asp of aspects) {
+  const d = fitDistance(testRadius, testFov, asp);
+  dists[asp] = d;
+  const hHalf = Math.atan(Math.tan(vHalf) * asp);
+  const sinMin = Math.sin(Math.min(vHalf, hHalf));
+  const fits = testRadius / d <= sinMin;
+  report(
+    `Check 10 (fitDistance aspect=${asp}): sphere fits in view`,
+    fits,
+    `dist=${d.toFixed(2)}, ratio=${(testRadius / d).toFixed(4)}, sinLimit=${sinMin.toFixed(4)}`
+  );
+}
+report(
+  "Check 10 (fitDistance aspect 0.5 vs 1.0): narrower aspect gives larger distance",
+  dists[0.5] > dists[1.0],
+  `d(0.5)=${dists[0.5].toFixed(2)} > d(1.0)=${dists[1.0].toFixed(2)}`
+);
+report(
+  "Check 10 (fitDistance aspect 1.7 vs 1.0): wide panes share vertical limit distance",
+  Math.abs(dists[1.7] - dists[1.0]) < 1e-9,
+  `d(1.7)=${dists[1.7].toFixed(4)}, d(1.0)=${dists[1.0].toFixed(4)}`
+);
+
+// 11. Static check on src/scultaCore.ts
+const coreSrc = fs.readFileSync(path.resolve(__dirname, "../src/scultaCore.ts"), "utf8");
+const hasBoltAngle = /if \(modId === "bolt"\) camera\.position\.set\([^\n]*cameraDistance \* 0\.8/.test(coreSrc);
+const noOldFormula = !coreSrc.includes("maxDim / Math.sin(fov / 2)");
+report(
+  "Check 11: src/scultaCore.ts sets bolt y=0.8*cameraDistance and removed old maxDim/sin formula",
+  hasBoltAngle && noOldFormula,
+  `hasBoltAngle=${hasBoltAngle}, noOldFormula=${noOldFormula}`
 );
 
 if (!allPassed) {

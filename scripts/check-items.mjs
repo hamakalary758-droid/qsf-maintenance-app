@@ -20,12 +20,31 @@ function escRe(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function hasDrawingFrameWithId(src, id) {
-  if (!id) return false;
-  const eid = escRe(id);
-  const re1 = new RegExp('<[^>]*id=["\']' + eid + '-drawing-frame["\'][^>]*class=["\'][^"\']*\\bdrawing-frame\\b[^"\']*["\']');
-  const re2 = new RegExp('<[^>]*class=["\'][^"\']*\\bdrawing-frame\\b[^"\']*["\'][^>]*id=["\']' + eid + '-drawing-frame["\']');
-  return re1.test(src) || re2.test(src);
+function inspectDrawingFrame(src) {
+  const tags = src.match(/<[^>]+>/g) || [];
+  const matches = [];
+  for (const tag of tags) {
+    if (!/\bclass\s*=\s*["'][^"']*\bdrawing-frame\b[^"']*["']/.test(tag)) continue;
+    const idMatch = tag.match(/\bid\s*=\s*["']([^"']+)["']/);
+    if (!idMatch) {
+      matches.push({ id: "", prefix: null });
+      continue;
+    }
+    const idVal = idMatch[1];
+    const pm = idVal.match(/^([A-Za-z0-9]+)-drawing-frame$/);
+    matches.push({ id: idVal, prefix: pm ? pm[1] : null });
+  }
+  const valid = matches.filter((m) => m.prefix);
+  if (matches.length === 1 && valid.length === 1) {
+    return { ok: true, prefix: valid[0].prefix };
+  }
+  return {
+    ok: false,
+    prefix: null,
+    detail: matches.length === 0
+      ? 'missing element with class="drawing-frame" and id="<prefix>-drawing-frame"'
+      : `expected 1 <prefix>-drawing-frame (alphanumeric prefix), found ${matches.length} (${matches.map((m) => m.id || "<no-id>").join(", ")})`
+  };
 }
 
 const indexHtml = fs.readFileSync(INDEX_HTML_PATH, "utf8");
@@ -42,7 +61,6 @@ const failureReasons = [];
 for (const entry of items) {
   const { file, src, mod, loadError } = entry;
   const loaded = Boolean(!loadError && mod && typeof mod === "object");
-  const id = loaded && mod.id ? String(mod.id) : "";
 
   const missingKeys = loaded
     ? REQUIRED_KEYS.filter((k) => !(k in mod) || mod[k] === undefined || mod[k] === null)
@@ -50,16 +68,17 @@ for (const entry of items) {
   const hasRequiredKeys = loaded && missingKeys.length === 0;
 
   const hasScriptTag = indexHtml.includes(`<script src="items/${file}">`);
-  const hasDrawingFrame = loaded && hasDrawingFrameWithId(src, id);
+  const frameInfo = loaded ? inspectDrawingFrame(src) : { ok: false, prefix: null, detail: "not loaded" };
+  const prefix = frameInfo.prefix;
 
   const uses3D = src.includes("renderSculta3D");
   let status3d = "N/A";
   let ok3d = true;
   if (uses3D) {
-    const hasContainer = Boolean(id && new RegExp('id=["\']' + escRe(id) + '-3d-canvas-container["\']').test(src));
-    const hasError = Boolean(id && new RegExp('id=["\']' + escRe(id) + '-3d-error["\']').test(src));
+    const hasContainer = Boolean(prefix && new RegExp('id=["\']' + escRe(prefix) + '-3d-canvas-container["\']').test(src));
+    const hasError = Boolean(prefix && new RegExp('id=["\']' + escRe(prefix) + '-3d-error["\']').test(src));
     ok3d = hasContainer && hasError;
-    status3d = ok3d ? "PASS" : "FAIL";
+    status3d = ok3d ? `PASS (${prefix})` : `FAIL (${prefix || "?"})`;
   }
 
   let howToReadOk = false;
@@ -80,12 +99,13 @@ for (const entry of items) {
   if (!loaded) reasons.push(`load failed (${loadError ? loadError.message : "no module pushed"})`);
   if (loaded && !hasRequiredKeys) reasons.push(`missing required keys: ${missingKeys.join(", ")}`);
   if (!hasScriptTag) reasons.push(`missing <script src="items/${file}"> in material/index.html`);
-  if (loaded && !hasDrawingFrame) reasons.push(`missing .drawing-frame with id="${id}-drawing-frame"`);
+  if (loaded && !frameInfo.ok) reasons.push(frameInfo.detail);
   if (uses3D && !ok3d) {
+    const p = prefix || "<prefix>";
     const miss3d = [];
-    if (!id || !src.includes(`${id}-3d-canvas-container`)) miss3d.push(`id="${id}-3d-canvas-container"`);
-    if (!id || !src.includes(`${id}-3d-error`)) miss3d.push(`id="${id}-3d-error"`);
-    reasons.push(`calls renderSculta3D but missing ${miss3d.join(" and ")}`);
+    if (!prefix || !new RegExp('id=["\']' + escRe(prefix) + '-3d-canvas-container["\']').test(src)) miss3d.push(`id="${p}-3d-canvas-container"`);
+    if (!prefix || !new RegExp('id=["\']' + escRe(prefix) + '-3d-error["\']').test(src)) miss3d.push(`id="${p}-3d-error"`);
+    reasons.push(`calls renderSculta3D (prefix=${p}) but missing ${miss3d.join(" and ")}`);
   }
   if (loaded && !howToReadOk) {
     reasons.push(howErr ? `how-to-read error: ${howErr}` : `how-to-read has ${stepCount} step(s), expected >= 2`);
@@ -100,7 +120,7 @@ for (const entry of items) {
     load: loaded ? "PASS" : "FAIL",
     requiredKeys: hasRequiredKeys ? "PASS" : "FAIL",
     scriptTag: hasScriptTag ? "PASS" : "FAIL",
-    drawingFrame: hasDrawingFrame ? "PASS" : "FAIL",
+    drawingFrame: frameInfo.ok ? `PASS (${prefix})` : "FAIL",
     ids3d: status3d,
     howToRead: howToReadOk ? "PASS" : "FAIL"
   });

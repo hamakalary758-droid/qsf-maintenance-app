@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { parseNum, WRENCH, PITCH, translateBearing, translateBolt, translateNut, gradeLabel } from "./scultaShapes";
+import { parseNum, WRENCH, PITCH, translateBearing, translateBolt, translateNut, gradeLabel, fitDistance } from "./scultaShapes";
 
 export { translateBearing, translateBolt, translateNut };
 
@@ -147,13 +147,16 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
       containerEl.innerHTML = "";
       containerEl.style.position = containerEl.style.position || "relative";
 
-      const width = containerEl.clientWidth || 280;
-      const height = containerEl.clientHeight || 220;
+      const realW = containerEl.clientWidth;
+      const realH = containerEl.clientHeight;
+      const width = realW || 280;
+      const height = realH || 220;
+      const initAspect = realW > 0 && realH > 0 ? realW / realH : 1.5;
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0xc3c8ce);
 
-      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+      const camera = new THREE.PerspectiveCamera(45, initAspect, 0.1, 1000);
       camera.position.set(50, 50, 50);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -352,14 +355,26 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
             }
           }
 
-          const maxDim = Math.max(size.x, size.y, size.z);
-          const fov = camera.fov * (Math.PI / 180);
-          const cameraDistance = Math.abs(maxDim / Math.sin(fov / 2)) * 0.62;
+          const curW = containerEl.clientWidth;
+          const curH = containerEl.clientHeight;
+          const curAspect = curW > 0 && curH > 0 ? curW / curH : 1.5;
+          camera.aspect = curAspect;
+          camera.updateProjectionMatrix();
 
-          if (modId === "bolt") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.3, cameraDistance * 0.78);
+          const radius = size.length() / 2;
+          const cameraDistance = fitDistance(radius, camera.fov, curAspect);
+
+          if (modId === "bolt") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.8, cameraDistance * 0.78);
           else camera.position.set(cameraDistance * 0.3, cameraDistance * 0.9, cameraDistance * 0.55);
+          camera.position.normalize().multiplyScalar(cameraDistance);
           controls.target.set(0, 0, 0);
           controls.update();
+
+          let userMoved = false;
+          const onControlStart = () => {
+            userMoved = true;
+          };
+          controls.addEventListener("start", onControlStart);
 
           let animId: number;
           function animate() {
@@ -374,9 +389,19 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
               const w = entry.contentRect.width;
               const h = entry.contentRect.height;
               if (w > 0 && h > 0) {
-                camera.aspect = w / h;
+                const newAspect = w / h;
+                camera.aspect = newAspect;
                 camera.updateProjectionMatrix();
                 renderer.setSize(w, h);
+                if (!userMoved) {
+                  const newDist = fitDistance(radius, camera.fov, newAspect);
+                  const offset = camera.position.clone().sub(controls.target);
+                  if (offset.lengthSq() > 0) {
+                    offset.normalize().multiplyScalar(newDist);
+                    camera.position.copy(controls.target).add(offset);
+                    controls.update();
+                  }
+                }
               }
             }
           });
@@ -386,6 +411,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
             stop: () => {
               cancelAnimationFrame(animId);
               resizeObserver.disconnect();
+              controls.removeEventListener("start", onControlStart);
               shadowGeometry.dispose();
               shadowMaterial.dispose();
               shadowTexture.dispose();

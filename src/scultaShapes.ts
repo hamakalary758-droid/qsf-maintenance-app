@@ -4,6 +4,15 @@ export function parseNum(str: string): number | null {
   return m ? parseFloat(m[0]) : null;
 }
 
+export function fitDistance(radius: number, vFovDeg: number, aspect: number): number {
+  const safeRadius = Math.max(0.001, radius);
+  const safeAspect = aspect > 0 ? aspect : 1.5;
+  const vHalf = (vFovDeg / 2) * (Math.PI / 180);
+  const hHalf = Math.atan(Math.tan(vHalf) * safeAspect);
+  const half = Math.min(vHalf, hHalf);
+  return (safeRadius / Math.sin(half)) * 1.12;
+}
+
 export const WRENCH: Record<number, number> = { 6: 10, 8: 13, 10: 16, 12: 18, 14: 21, 16: 24, 18: 27, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46 };
 export const PITCH: Record<number, number> = { 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2, 16: 2, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5 };
 

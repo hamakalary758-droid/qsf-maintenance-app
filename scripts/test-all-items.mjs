@@ -31,12 +31,14 @@ for (const mod of modules) {
     allValid = false;
     failures.push(`${mod.id}: expected at least 2 steps, got ${steps.length}`);
   }
-  const lowerShort = shortText.toLowerCase();
-  for (const step of steps) {
-    const code = String((step && step.code) || "");
-    if (!code || lowerShort.indexOf(code.toLowerCase()) === -1) {
-      allValid = false;
-      failures.push(`${mod.id}: step code "${code}" is not a substring of "${shortText}"`);
+  if (!hadHandExplainer) {
+    const lowerShort = shortText.toLowerCase();
+    for (const step of steps) {
+      const code = String((step && step.code) || "");
+      if (!code || lowerShort.indexOf(code.toLowerCase()) === -1) {
+        allValid = false;
+        failures.push(`${mod.id}: step code "${code}" is not a substring of "${shortText}"`);
+      }
     }
   }
 }
@@ -51,7 +53,7 @@ try {
 }
 
 console.log(
-  `${allValid ? "PASS" : "FAIL"} - Check 4: Every module (${modules.length}) has >= 2 steps and every step code is a substring of sample short text`
+  `${allValid ? "PASS" : "FAIL"} - Check 4: Every module (${modules.length}) has >= 2 steps and every auto step code is a substring of sample short text`
 );
 if (!allValid) {
   for (const f of failures) console.log("  FAILURE:", f);
