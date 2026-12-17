@@ -21,11 +21,6 @@ if (typeof window !== 'undefined' && import.meta.env.DEV) {
 }
 
 let scultaEnginePromise: Promise<any> | null = null;
-let phaseNote = "starting...";
-
-function engineNote(): string {
-  return phaseNote;
-}
 
 function decodeBase64(b64: string): Uint8Array | null {
   if (!b64) return null;
@@ -59,20 +54,15 @@ const WASM_FALLBACK_URL = "https://cdn.jsdelivr.net/npm/sculta-3d@0.4.7/wasm/scu
 export async function getEngine() {
   if (!scultaEnginePromise) {
     scultaEnginePromise = (async () => {
-      phaseNote = "decoding bundled engine...";
       let bytes = decodeBase64(scultaWasmBase64);
       if (!bytes) {
-        phaseNote = "downloading engine file...";
         try {
           bytes = await xhrBytes(wasmUrl, 15000);
         } catch {
           bytes = await xhrBytes(WASM_FALLBACK_URL, 30000);
         }
       }
-      phaseNote = "compiling engine (" + Math.round(bytes.length / 1024) + " KB)...";
-      const t1 = Date.now();
       const eng = await loadSculta(bytes);
-      phaseNote = "engine compiled in " + Math.round((Date.now() - t1) / 1000) + "s";
       return eng;
     })().catch((err: any) => {
       scultaEnginePromise = null;
@@ -89,7 +79,11 @@ function parseNum(str: string): number | null {
 }
 
 function status(el: HTMLElement, text: string) {
-  el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:1rem;text-align:center;font-size:0.8rem;color:#9aa5a1;">' + text + '</div>';
+  el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:1rem;text-align:center;font-size:0.9rem;font-weight:400;color:#4b5560;">' + text + '</div>';
+}
+
+function escapeHtml(s: string): string {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 const WRENCH: Record<number, number> = { 6: 10, 8: 13, 10: 16, 12: 18, 14: 21, 16: 24, 18: 27, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46 };
@@ -223,41 +217,37 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
 
   if (res.error) {
     if (renderTokens.get(containerEl) !== currentToken) return;
-    containerEl.innerHTML = `<div style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#d97706;font-weight:600;font-size:0.95rem;text-align:center;padding:1rem;">${res.error}<br><small style="font-size:10px;opacity:.8;">received: ${JSON.stringify(values)}</small><div style="position:absolute;bottom:4px;right:6px;font-size:10px;opacity:0.7;color:inherit;pointer-events:none;">3D v2</div></div>`;
+    let friendly = res.error;
+    if (res.error.startsWith("size missing")) {
+      friendly = "Fill the required fields to see the 3D view";
+    } else if (/only$/i.test(res.error) || /unsupported/i.test(res.error)) {
+      friendly = "3D for this type is coming soon";
+    }
+    status(containerEl, escapeHtml(friendly));
     return;
   }
 
   try {
-    status(containerEl, "Step 1: model code ready. Loading engine file...");
-    const ticker = setInterval(() => {
-      if (renderTokens.get(containerEl) === currentToken) status(containerEl, "Step 1:<br>" + engineNote());
-    }, 500);
-    let engine: any;
-    try { engine = await getEngine(); } finally { clearInterval(ticker); }
+    status(containerEl, "Loading 3D...");
+    const engine = await getEngine();
     if (renderTokens.get(containerEl) !== currentToken) return;
-    status(containerEl, "Step 2: engine loaded. Building shape...");
 
     const session = engine.createSession();
     try {
       session.eval(res.code!, { strict: true });
       const glbBytes = session.exportSceneBytes("glb");
-      status(containerEl, "Step 3: shape built. Drawing...");
       session.free();
 
       if (renderTokens.get(containerEl) !== currentToken) return;
 
       containerEl.innerHTML = "";
       containerEl.style.position = containerEl.style.position || "relative";
-      const badge = document.createElement("div");
-      badge.textContent = "3D v2";
-      badge.style.cssText = "position:absolute;bottom:4px;right:6px;font-size:10px;color:#9adec6;opacity:0.7;pointer-events:none;z-index:10;background:rgba(0,0,0,0.3);padding:1px 4px;border-radius:3px;";
-      containerEl.appendChild(badge);
 
       const width = containerEl.clientWidth || 280;
       const height = containerEl.clientHeight || 220;
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xffffff);
+      scene.background = new THREE.Color(0xc3c8ce);
 
       const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
       camera.position.set(50, 50, 50);
@@ -314,6 +304,33 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           model.position.sub(center);
           scene.add(model);
 
+          // Soft blob shadow below the model (+Y is up)
+          const shadowCanvas = document.createElement("canvas");
+          shadowCanvas.width = 256;
+          shadowCanvas.height = 256;
+          const shadowCtx = shadowCanvas.getContext("2d");
+          if (shadowCtx) {
+            const grad = shadowCtx.createRadialGradient(128, 128, 0, 128, 128, 128);
+            grad.addColorStop(0, "rgba(0,0,0,0.38)");
+            grad.addColorStop(1, "rgba(0,0,0,0)");
+            shadowCtx.fillStyle = grad;
+            shadowCtx.fillRect(0, 0, 256, 256);
+          }
+          const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+          const shadowRadius = 0.75 * Math.max(size.x, size.z);
+          const shadowGeometry = new THREE.CircleGeometry(shadowRadius, 48);
+          const shadowMaterial = new THREE.MeshBasicMaterial({
+            map: shadowTexture,
+            transparent: true,
+            depthWrite: false
+          });
+          const shadowMesh = new THREE.Mesh(shadowGeometry, shadowMaterial);
+          shadowMesh.rotation.x = -Math.PI / 2;
+          const placedBox = new THREE.Box3().setFromObject(model);
+          shadowMesh.position.set(0, placedBox.min.y - size.y * 0.06, 0);
+          shadowMesh.renderOrder = -1;
+          scene.add(shadowMesh);
+
           const maxDim = Math.max(size.x, size.y, size.z);
           const fov = camera.fov * (Math.PI / 180);
           const cameraDistance = Math.abs(maxDim / Math.sin(fov / 2)) * 0.62;
@@ -348,12 +365,17 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
             stop: () => {
               cancelAnimationFrame(animId);
               resizeObserver.disconnect();
+              shadowGeometry.dispose();
+              shadowMaterial.dispose();
+              shadowTexture.dispose();
             },
             renderer
           });
         },
         (loadErr: any) => {
-          containerEl.innerHTML = '<div style="padding:1rem;color:#f87171;font-size:0.85rem;">3D Error: GLTF parse error: ' + (loadErr && loadErr.message ? loadErr.message : String(loadErr)) + '</div>';
+          renderer.dispose();
+          const msg = escapeHtml(loadErr && loadErr.message ? loadErr.message : String(loadErr));
+          containerEl.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:1rem;text-align:center;gap:0.35rem;"><div style="color:#b42318;font-size:0.9rem;font-weight:600;">3D could not load</div><div style="color:#4b5560;font-size:11px;max-width:100%;word-break:break-word;">${msg}</div></div>`;
         }
       );
 
@@ -365,9 +387,10 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     if (renderTokens.get(containerEl) !== currentToken) return;
     console.error("Sculta 3D Render Error:", err);
     if (errorEl) {
-      errorEl.textContent = "3D Error: " + (err.message || String(err));
-      errorEl.style.display = "block";
+      errorEl.style.display = "none";
+      errorEl.textContent = "";
     }
-    containerEl.innerHTML = `<div style="position:relative;width:100%;height:100%;padding:1rem;color:#f87171;font-size:0.85rem;display:flex;align-items:center;justify-content:center;">3D Error: ${err.message || String(err)}<br><small style="font-size:10px;">${(err && err.stack ? String(err.stack).slice(0, 300) : "")}</small><div style="position:absolute;bottom:4px;right:6px;font-size:10px;opacity:0.7;color:inherit;pointer-events:none;">3D v2</div></div>`;
+    const errMsg = escapeHtml(err && err.message ? err.message : String(err));
+    containerEl.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:1rem;text-align:center;gap:0.35rem;"><div style="color:#b42318;font-size:0.9rem;font-weight:600;">3D could not load</div><div style="color:#4b5560;font-size:11px;max-width:100%;word-break:break-word;">${errMsg}</div></div>`;
   }
 }

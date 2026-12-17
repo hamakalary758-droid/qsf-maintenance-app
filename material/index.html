@@ -2910,6 +2910,10 @@
     <script src="items/washer.js"></script>
     <script src="items/stauffclamp.js"></script>
     <script src="items/shaftkey.js"></script>
+    <script src="kit.js"></script>
+    <script src="kit-export.js"></script>
+    <script src="kit-viewer.js"></script>
+    <script src="kit-explain.js"></script>
     <script src="explainer.js"></script>
     <script>
       const MODULES = window.QS_MODULES;
@@ -4922,9 +4926,12 @@
           pageRoot.classList.remove("page-enter");
           void pageRoot.offsetWidth;
           renderRulesPage(moduleId);
-          if (typeof QS_EXPLAINER !== 'undefined' && moduleId) {
+          if (moduleId) {
             const mod = MODULES.find(function (m) { return m.id === moduleId; });
-            if (mod) QS_EXPLAINER.attachButton(pageRoot, mod);
+            if (mod) {
+              if (typeof QS_EXPLAINER !== 'undefined') QS_EXPLAINER.attachButton(pageRoot, mod);
+              if (window.QSKit) window.QSKit.init(pageRoot, mod);
+            }
           }
           if (!prefersReducedMotion()) {
             pageRoot.classList.add("page-enter");
