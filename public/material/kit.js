@@ -80,7 +80,6 @@
       "    display: flex;\n" +
       "    flex-direction: column;\n" +
       "    gap: 6px;\n" +
-      "    max-height: min(38vh, 320px);\n" +
       "    overflow: hidden;\n" +
       "  }\n" +
       "  .item-drawing-card.qsk-card .qsk-tabs {\n" +
@@ -128,13 +127,11 @@
       "    flex-direction: column !important;\n" +
       "    flex-wrap: nowrap !important;\n" +
       "    gap: 0 !important;\n" +
-      "    flex: 1 1 auto;\n" +
-      "    min-height: 0;\n" +
+      "    flex: none !important;\n" +
       "  }\n" +
       "  .item-drawing-card.qsk-card .qsk-pane {\n" +
       "    min-width: 0 !important;\n" +
-      "    flex: 1 1 auto !important;\n" +
-      "    min-height: 0;\n" +
+      "    flex: none !important;\n" +
       "    display: flex;\n" +
       "    flex-direction: column;\n" +
       "  }\n" +
@@ -148,9 +145,8 @@
       "    display: none !important;\n" +
       "  }\n" +
       "  .item-drawing-card.qsk-card .qsk-pane-2d .drawing-frame {\n" +
-      "    flex: 1 1 auto;\n" +
-      "    min-height: 0;\n" +
-      "    height: 100%;\n" +
+      "    flex: none;\n" +
+      "    height: clamp(180px, 30vh, 240px);\n" +
       "    display: flex;\n" +
       "    align-items: center;\n" +
       "    justify-content: center;\n" +
@@ -165,13 +161,13 @@
       "    margin-right: auto;\n" +
       "  }\n" +
       "  .item-drawing-card.qsk-card .qsk-pane-3d > div {\n" +
+      "    flex: none !important;\n" +
       "    min-height: 0 !important;\n" +
-      "    height: 100%;\n" +
-      "    flex: 1 1 auto;\n" +
+      "    height: clamp(180px, 30vh, 240px);\n" +
       "  }\n" +
       "  .item-drawing-card.qsk-card .qsk-pane-3d [id$=\"-3d-canvas-container\"] {\n" +
       "    min-height: 0 !important;\n" +
-      "    height: 100% !important;\n" +
+      "    height: clamp(180px, 30vh, 240px) !important;\n" +
       "  }\n" +
       "}\n";
 
