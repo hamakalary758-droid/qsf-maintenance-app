@@ -6,6 +6,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { parseNum, WRENCH, PITCH, translateBearing, translateBolt, translateNut, gradeLabel } from "./scultaShapes";
+
+export { translateBearing, translateBolt, translateNut };
 
 if (typeof window !== 'undefined' && import.meta.env.DEV) {
   if ('serviceWorker' in navigator) {
@@ -72,111 +75,12 @@ export async function getEngine() {
   return scultaEnginePromise;
 }
 
-function parseNum(str: string): number | null {
-  if (!str) return null;
-  const m = String(str).match(/\d+(?:\.\d+)?/);
-  return m ? parseFloat(m[0]) : null;
-}
-
 function status(el: HTMLElement, text: string) {
   el.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:1rem;text-align:center;font-size:0.9rem;font-weight:400;color:#4b5560;">' + text + '</div>';
 }
 
 function escapeHtml(s: string): string {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-const WRENCH: Record<number, number> = { 6: 10, 8: 13, 10: 16, 12: 18, 14: 21, 16: 24, 18: 27, 20: 30, 22: 34, 24: 36, 27: 41, 30: 46 };
-const PITCH: Record<number, number> = { 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2, 16: 2, 18: 2.5, 20: 2.5, 22: 2.5, 24: 3, 27: 3, 30: 3.5 };
-
-export function translateBearing(values: any, dims: any) {
-  const num = String(values.bearingNumber || "").toUpperCase().replace(/[\s-]+/g, "");
-  if (!num) return { error: "size missing: bearing number" };
-  const d = parseNum(dims?.bore), D = parseNum(dims?.od), B = parseNum(dims?.width);
-  if (d === null || D === null || B === null) return { error: "size missing: bore, OD or width (not in table)" };
-
-  let type = String(values.drawingType || "Auto");
-  if (type === "Auto") {
-    type = /^(HMK|RNA|NKI|HK|NK|NA|BK)\d/.test(num) ? "Needle" : /^N[A-Z]*\d/.test(num) ? "Cylindrical"
-      : /^2[0-4]\d{3}/.test(num) ? "Spherical" : /^3[0-3]\d{3}/.test(num) ? "Tapered" : /^5[1-4]\d{3}/.test(num) ? "Thrust" : "Ball";
-  }
-  type = type.split(" ")[0];
-  const t = (D - d) / 2, pm = (D + d) / 4, h = B / 2, c = Math.min(t, B) * 0.08;
-  const re = type === "Needle" ? Math.min(t * 0.24, B * 0.2) : Math.min(t * 0.27, B * (type === "Spherical" ? 0.2 : 0.38));
-  const n = Math.max(6, Math.floor((2 * Math.PI * pm) / (re * 2.3)));
-  const ring = (z: number) => `at=[(${pm}*cos(2*pi*i/${n}), ${pm}*sin(2*pi*i/${n}), ${z}) for i in range(${n})]`;
-  const steel = `mat("steel", color=(0.74,0.76,0.80), metallic=0.9, roughness=0.28)`;
-  const roll = `mat("roller", color=(0.55,0.58,0.63), metallic=0.9, roughness=0.22)`;
-
-  let code = `units("mm")\n`;
-  if (type === "Thrust") {
-    code += `low = pipe(${D / 2}, ${d / 2}, ${B * 0.32}, segs=96, at=(0,0,${-B * 0.34})) | ${steel}
-top = pipe(${D / 2}, ${d / 2}, ${B * 0.32}, segs=96, at=(0,0,${B * 0.34})) | ${steel}
-balls = sphere(${Math.min(t * 0.3, B * 0.22)}, segs=24, ${ring(0)}) | ${roll}`;
-    return { code };
-  }
-  const Ro = D / 2 - t * 0.27, Ri = d / 2 + t * 0.27;
-  const profile = (a: number, b: number) => `revolve([(${a},${-h}), (${b - c},${-h}), (${b},${-h + c}), (${b},${h - c}), (${b - c},${h}), (${a},${h}), (${a},${-h})], segs=96)`;
-  code += `outer = ${profile(Ro, D / 2)} | ${steel}
-inner = revolve([(${d / 2},${-h + c}), (${d / 2 + c},${-h}), (${Ri},${-h}), (${Ri},${h}), (${d / 2 + c},${h}), (${d / 2},${h - c}), (${d / 2},${-h + c})], segs=96) | ${steel}
-`;
-  if (type === "Spherical") {
-    const l = B * 0.17;
-    const barrel = `_b = revolve([(0,${-l}), (${re * 0.7},${-l}), (${re},0), (${re * 0.7},${l}), (0,${l})], segs=20)`;
-    code += `${barrel}
-r1 = _b | move(${pm},0,${-B * 0.22}) | radial(${n}, r=0) | ${roll}
-r2 = _b | move(${pm},0,${B * 0.22}) | radial(${n}, r=0) | ${roll}`;
-  } else if (type === "Cylindrical" || type === "Needle") {
-    code += `rollers = cyl(${re}, ${B * 0.64}, segs=20, ${ring(0)}) | ${roll}`;
-  } else if (type === "Tapered") {
-    code += `rollers = cone(${re}, ${re * 0.65}, ${B * 0.66}, ${ring(0)}) | ${roll}`;
-  } else {
-    code += `balls = sphere(${re}, segs=24, ${ring(0)}) | ${roll}`;
-  }
-
-  const sfx = [values.suffix1, values.suffix2, values.suffix3, values.suffix1Other, values.suffix2Other, values.suffix3Other].join(" ").toUpperCase();
-  const seal = /RS/.test(sfx), two = /2Z|ZZ|2RS/.test(sfx), one = two || seal || /(^| )Z( |$)/.test(sfx);
-  const cover = seal ? `mat("rubber", color=(0.08,0.08,0.09), roughness=0.8)` : `mat("shield", color=(0.66,0.69,0.73), metallic=0.9, roughness=0.4)`;
-  if (one) code += `\ns1 = pipe(${Ro + 0.2}, ${Ri - 0.2}, ${B * 0.04}, segs=96, at=(0,0,${h - B * 0.07})) | ${cover}`;
-  if (two) code += `\ns2 = pipe(${Ro + 0.2}, ${Ri - 0.2}, ${B * 0.04}, segs=96, at=(0,0,${-h + B * 0.07})) | ${cover}`;
-  return { code };
-}
-
-export function translateBolt(values: any) {
-  if (values.type && values.type !== "HEX") return { error: "3D for HEX bolts only" };
-  const d = parseNum(values.diameter), L = parseNum(values.length);
-  if (d === null) return { error: "size missing: diameter" };
-  if (L === null) return { error: "size missing: length" };
-  const s = WRENCH[d] || d * 1.5, k = d * 0.65;
-  const P = parseNum(values.pitch) || PITCH[d] || d * 0.13;
-  const half = String(values.thread || "").toUpperCase().includes("HALF");
-  const turns = Math.max(2, Math.floor((half ? L / 2 : L * 0.9) / P));
-  const T = turns * P;
-  const color = values.material === "HT" ? "(0.32,0.34,0.38)" : values.material === "COPPER" ? "(0.80,0.50,0.32)" : "(0.74,0.76,0.80)";
-  const code = `units("mm")
-_round = revolve([(0,${L}), (${s * 0.48},${L}), (${s / Math.sqrt(3) + 0.05},${L + k * 0.18}), (${s / Math.sqrt(3) + 0.05},${L + k * 0.82}), (${s * 0.48},${L + k}), (0,${L + k})], segs=72)
-_head = cyl(${s / Math.sqrt(3)}, ${k}, segs=6, z0=${L}) | intersect(_round)
-_face = cyl(${s * 0.47}, 0.5, segs=72, z0=${L - 0.4})
-_plain = cyl(${d / 2}, ${L - T + 0.2}, segs=64, z0=${T - 0.1})
-_thread = thread(${d / 2 - 0.55 * P}, ${d / 2}, ${P}, ${turns}) | align_z0(0)
-bolt = _head | add(_face) | add(_plain) | add(_thread) | mat("steel", color=${color}, metallic=0.85, roughness=0.32)`;
-  return { code };
-}
-
-export function translateNut(values: any) {
-  const d = parseNum(values.diameter);
-  if (d === null) return { error: "size missing: diameter" };
-  const type = String(values.type || "HEX");
-  const s = WRENCH[d] || d * 1.5, P = PITCH[d] || d * 0.13, R = s / Math.sqrt(3);
-  const k = type === "COUPLING" ? d * 3 : type === "THIN" || type === "JAM" ? d * 0.5 : d * 0.8;
-  const color = values.material === "HT" ? "(0.32,0.34,0.38)" : values.material === "COPPER" ? "(0.80,0.50,0.32)" : "(0.74,0.76,0.80)";
-  let code = `units("mm")
-_round = revolve([(0,0), (${s * 0.48},0), (${R + 0.05},${k * 0.14}), (${R + 0.05},${k * 0.86}), (${s * 0.48},${k}), (0,${k})], segs=72)
-_body = cyl(${R}, ${k}, segs=6, z0=0) | intersect(_round)
-_thread = thread(${d / 2 - 0.55 * P}, ${d / 2}, ${P}, ${Math.ceil(k / P) + 2}) | align_z0(${-P})
-nut = _body | cut(_thread) | mat("steel", color=${color}, metallic=0.85, roughness=0.32)`;
-  if (type === "NYLOC") code += `\ninsert = pipe(${s * 0.42}, ${d / 2}, ${d * 0.2}, segs=72, at=(0,0,${k + d * 0.1})) | mat("nylon", color=(0.10,0.35,0.85), roughness=0.6)`;
-  return { code };
 }
 
 const renderTokens = new WeakMap<HTMLElement, number>();
@@ -220,7 +124,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     let friendly = res.error;
     if (res.error.startsWith("size missing")) {
       friendly = "Fill the required fields to see the 3D view";
-    } else if (/only$/i.test(res.error) || /unsupported/i.test(res.error)) {
+    } else if (/only$/i.test(res.error) || /unsupported/i.test(res.error) || /coming soon$/i.test(res.error)) {
       friendly = "3D for this type is coming soon";
     }
     status(containerEl, escapeHtml(friendly));
@@ -302,6 +206,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           const size = box.getSize(new THREE.Vector3());
 
           model.position.sub(center);
+          model.updateMatrixWorld(true);
           scene.add(model);
 
           // Soft blob shadow below the model (+Y is up)
@@ -330,6 +235,122 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           shadowMesh.position.set(0, placedBox.min.y - size.y * 0.06, 0);
           shadowMesh.renderOrder = -1;
           scene.add(shadowMesh);
+
+          // Grade number decal on the bolt head / rod top / side wall
+          let decalGeometry: THREE.BufferGeometry | null = null;
+          let decalMaterial: THREE.MeshBasicMaterial | null = null;
+          let decalTexture: THREE.CanvasTexture | null = null;
+          if (modId === "bolt") {
+            const label = gradeLabel(values?.grade || "");
+            if (label) {
+              const rawType = String(values?.type || "HEX").trim().toUpperCase();
+              const dMm = parseNum(values?.diameter) || 12;
+              const lMm = parseNum(values?.length) || 80;
+              const totalMm = rawType === "HEX" ? lMm + dMm * 0.65 : rawType === "ALLEN" ? lMm + dMm : lMm;
+              const mmToScene = totalMm > 0 ? size.y / totalMm : 1;
+              const topSlice = Math.min(size.y * 0.08, dMm * 0.4 * mmToScene);
+              const yCut = placedBox.max.y - topSlice;
+              let minTX = Infinity, maxTX = -Infinity, minTZ = Infinity, maxTZ = -Infinity;
+              let topVerts = 0;
+              const v = new THREE.Vector3();
+              model.traverse((obj) => {
+                const mesh = obj as THREE.Mesh;
+                if (mesh.isMesh && mesh.geometry && mesh.geometry.attributes.position) {
+                  const pos = mesh.geometry.attributes.position;
+                  for (let i = 0; i < pos.count; i++) {
+                    v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+                    if (v.y >= yCut) {
+                      topVerts++;
+                      if (v.x < minTX) minTX = v.x;
+                      if (v.x > maxTX) maxTX = v.x;
+                      if (v.z < minTZ) minTZ = v.z;
+                      if (v.z > maxTZ) maxTZ = v.z;
+                    }
+                  }
+                }
+              });
+              const headWidth = topVerts >= 3
+                ? Math.min(maxTX - minTX, maxTZ - minTZ)
+                : Math.max(size.x, size.z);
+              const centerTopX = topVerts >= 3 ? (minTX + maxTX) / 2 : 0;
+              const centerTopZ = topVerts >= 3 ? (minTZ + maxTZ) / 2 : 0;
+
+              const decalCanvas = document.createElement("canvas");
+              decalCanvas.width = 512;
+              decalCanvas.height = 512;
+              const dCtx = decalCanvas.getContext("2d");
+              if (dCtx) {
+                const isDarkMat = String(values?.material || "").trim().toUpperCase() === "HT";
+                const mainColor = isDarkMat ? "#f1f3f5" : "#1d2125";
+                const embossColor = isDarkMat ? "rgba(0,0,0,0.50)" : "rgba(255,255,255,0.60)";
+                const targetWidth = rawType === "STUD" ? 512 * 0.55 : 512 * 0.70;
+                let fontPx = 220;
+                dCtx.font = `bold ${fontPx}px sans-serif`;
+                const measured = dCtx.measureText(label).width;
+                if (measured > 0) {
+                  fontPx = Math.min(260, Math.max(48, Math.floor(fontPx * (targetWidth / measured))));
+                }
+                dCtx.font = `bold ${fontPx}px sans-serif`;
+                dCtx.textAlign = "center";
+                dCtx.textBaseline = "middle";
+                let scaleY = 1;
+                if (rawType === "ALLEN") {
+                  const rHead = headWidth / 2;
+                  const headH = Math.max(0.01, dMm * mmToScene);
+                  const arcW = 1.6 * rHead;
+                  const cylH = headH * 0.45;
+                  const ratio = arcW / Math.max(0.01, cylH);
+                  const maxScaleY = 440 / Math.max(1, fontPx * 0.85);
+                  scaleY = Math.min(maxScaleY, Math.max(1, ratio));
+                }
+                dCtx.save();
+                dCtx.translate(256, 256);
+                dCtx.scale(1, scaleY);
+                dCtx.fillStyle = embossColor;
+                dCtx.fillText(label, 2, 2);
+                dCtx.fillStyle = mainColor;
+                dCtx.fillText(label, 0, 0);
+                dCtx.restore();
+              }
+              decalTexture = new THREE.CanvasTexture(decalCanvas);
+              decalTexture.colorSpace = THREE.SRGBColorSpace;
+              decalMaterial = new THREE.MeshBasicMaterial({
+                map: decalTexture,
+                transparent: true,
+                depthWrite: false,
+                polygonOffset: true,
+                polygonOffsetFactor: -2
+              });
+
+              if (rawType === "ALLEN") {
+                const rHead = headWidth / 2;
+                const headHeight = dMm * mmToScene;
+                const startAngle = Math.atan2(0.55, 0.78) - 0.8;
+                decalGeometry = new THREE.CylinderGeometry(
+                  rHead + 0.03,
+                  rHead + 0.03,
+                  headHeight * 0.45,
+                  48,
+                  1,
+                  true,
+                  startAngle,
+                  1.6
+                );
+                const decalMesh = new THREE.Mesh(decalGeometry, decalMaterial);
+                decalMesh.position.set(centerTopX, placedBox.max.y - headHeight / 2, centerTopZ);
+                scene.add(decalMesh);
+              } else {
+                const decalDia = 0.55 * headWidth;
+                decalGeometry = new THREE.CircleGeometry(decalDia / 2, 48);
+                const decalMesh = new THREE.Mesh(decalGeometry, decalMaterial);
+                decalMesh.rotation.order = "YXZ";
+                decalMesh.rotation.y = Math.atan2(0.55, 0.78);
+                decalMesh.rotation.x = -Math.PI / 2;
+                decalMesh.position.set(centerTopX, placedBox.max.y + 0.02, centerTopZ);
+                scene.add(decalMesh);
+              }
+            }
+          }
 
           const maxDim = Math.max(size.x, size.y, size.z);
           const fov = camera.fov * (Math.PI / 180);
@@ -368,6 +389,9 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
               shadowGeometry.dispose();
               shadowMaterial.dispose();
               shadowTexture.dispose();
+              if (decalGeometry) decalGeometry.dispose();
+              if (decalMaterial) decalMaterial.dispose();
+              if (decalTexture) decalTexture.dispose();
             },
             renderer
           });

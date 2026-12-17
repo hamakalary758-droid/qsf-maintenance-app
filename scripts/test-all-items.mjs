@@ -1,53 +1,7 @@
-import fs from "fs";
-import path from "path";
-import vm from "vm";
 import assert from "assert";
-import { fileURLToPath } from "url";
+import { loadItems } from "./lib/load-items.mjs";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const itemsDir = path.resolve(__dirname, "../public/material/items");
-const kitExplainPath = path.resolve(__dirname, "../public/material/kit-explain.js");
-
-const itemFiles = fs
-  .readdirSync(itemsDir)
-  .filter((f) => f.endsWith(".js") && !f.startsWith("_"))
-  .sort();
-
-// Minimal stubs needed to evaluate item modules in Node vm
-const sandbox = {
-  window: { QS_MODULES: [] },
-  document: {
-    createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }),
-    getElementById: () => null,
-    querySelector: () => null,
-    querySelectorAll: () => []
-  },
-  console,
-  Math,
-  String,
-  Number,
-  Boolean,
-  Array,
-  Object,
-  RegExp,
-  Date,
-  JSON,
-  parseFloat,
-  parseInt,
-  isNaN,
-  isFinite
-};
-sandbox.globalThis = sandbox;
-sandbox.window.window = sandbox.window;
-
-const context = vm.createContext(sandbox);
-
-for (const file of itemFiles) {
-  const src = fs.readFileSync(path.join(itemsDir, file), "utf8");
-  vm.runInContext(src, context, { filename: file });
-}
-
-const modules = sandbox.window.QS_MODULES;
+const { modules, attachExplain } = loadItems({ loadExplain: false });
 
 // Snapshot hand-written explainers of bolt and shaftkey before calling buildAutoExplainer
 const boltMod = modules.find((m) => m.id === "bolt");
@@ -55,10 +9,7 @@ const shaftMod = modules.find((m) => m.id === "shaftkey");
 const handBoltSnapshot = JSON.parse(JSON.stringify(boltMod.explainer));
 const handShaftSnapshot = JSON.parse(JSON.stringify(shaftMod.explainer));
 
-const kitExplainSrc = fs.readFileSync(kitExplainPath, "utf8");
-vm.runInContext(kitExplainSrc, context, { filename: "kit-explain.js" });
-
-const buildAutoExplainer = sandbox.window.QSKit && sandbox.window.QSKit.buildAutoExplainer;
+const buildAutoExplainer = attachExplain();
 if (typeof buildAutoExplainer !== "function") {
   throw new Error("QSKit.buildAutoExplainer was not attached");
 }

@@ -1,0 +1,32 @@
+[
+  {
+    "input": {
+      "type": "HEX",
+      "diameter": "M6",
+      "length": "13",
+      "thread": "FULL THD",
+      "material": "MS"
+    },
+    "code": "units(\"mm\")\n_round = revolve([(0,13), (4.8,13), (5.823502691896258,13.702), (5.823502691896258,16.198), (4.8,16.9), (0,16.9)], segs=72)\n_head = cyl(5.773502691896258, 3.9000000000000004, segs=6, z0=13) | intersect(_round)\n_face = cyl(4.699999999999999, 0.5, segs=72, z0=12.6)\n_plain = cyl(3, 2.2, segs=64, z0=10.9)\n_thread = thread(2.45, 3, 1, 11) | align_z0(0)\nbolt = _head | add(_face) | add(_plain) | add(_thread) | mat(\"steel\", color=(0.62,0.64,0.67), metallic=0.85, roughness=0.40)"
+  },
+  {
+    "input": {
+      "type": "HEX",
+      "diameter": "M12",
+      "length": "60",
+      "thread": "HALF THD",
+      "material": "HT"
+    },
+    "code": "units(\"mm\")\n_round = revolve([(0,60), (8.64,60), (10.442304845413265,61.404), (10.442304845413265,66.396), (8.64,67.8), (0,67.8)], segs=72)\n_head = cyl(10.392304845413264, 7.800000000000001, segs=6, z0=60) | intersect(_round)\n_face = cyl(8.459999999999999, 0.5, segs=72, z0=59.6)\n_plain = cyl(6, 30.45, segs=64, z0=29.65)\n_thread = thread(5.0375, 6, 1.75, 17) | align_z0(0)\nbolt = _head | add(_face) | add(_plain) | add(_thread) | mat(\"steel\", color=(0.24,0.26,0.29), metallic=0.90, roughness=0.35)"
+  },
+  {
+    "input": {
+      "type": "HEX",
+      "diameter": "M20",
+      "length": "120",
+      "thread": "FULL THD",
+      "material": "COPPER"
+    },
+    "code": "units(\"mm\")\n_round = revolve([(0,120), (14.399999999999999,120), (17.370508075688775,122.34), (17.370508075688775,130.66), (14.399999999999999,133), (0,133)], segs=72)\n_head = cyl(17.320508075688775, 13, segs=6, z0=120) | intersect(_round)\n_face = cyl(14.1, 0.5, segs=72, z0=119.6)\n_plain = cyl(10, 12.7, segs=64, z0=107.4)\n_thread = thread(8.625, 10, 2.5, 43) | align_z0(0)\nbolt = _head | add(_face) | add(_plain) | add(_thread) | mat(\"steel\", color=(0.76,0.47,0.30), metallic=0.95, roughness=0.30)"
+  }
+]
