@@ -18,6 +18,17 @@ import {
   translateTee,
   translateReducer,
   translateNipple,
+  translateUBolt,
+  translateScrew,
+  translateWasher,
+  translateShaftKey,
+  translateStauffClamp,
+  translateHoseJoint,
+  translateDrillBit,
+  translateHose,
+  translateCable,
+  translateSandPaper,
+  getSandPaperPalette,
   gradeLabel,
   fitDistance
 } from "./scultaShapes";
@@ -30,7 +41,17 @@ export {
   translateElbow,
   translateTee,
   translateReducer,
-  translateNipple
+  translateNipple,
+  translateUBolt,
+  translateScrew,
+  translateWasher,
+  translateShaftKey,
+  translateStauffClamp,
+  translateHoseJoint,
+  translateDrillBit,
+  translateHose,
+  translateCable,
+  translateSandPaper
 };
 
 if (typeof window !== 'undefined' && import.meta.env.DEV) {
@@ -128,7 +149,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     errorEl.textContent = "";
   }
 
-  if (["bearing", "bolt", "nut", "pipe", "elbow", "tee", "reducer", "nipple"].indexOf(modId) === -1) {
+  if (["bearing", "bolt", "nut", "pipe", "elbow", "tee", "reducer", "nipple", "ubolt", "screw", "washer", "shaftkey", "stauffclamp", "hosejoint", "drillbit", "hose", "cable", "sandpaper"].indexOf(modId) === -1) {
     containerEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1rem;">3D view is not available for this item yet</div>';
     return;
   }
@@ -150,6 +171,26 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     res = translateReducer(values);
   } else if (modId === "nipple") {
     res = translateNipple(values);
+  } else if (modId === "ubolt") {
+    res = translateUBolt(values);
+  } else if (modId === "screw") {
+    res = translateScrew(values);
+  } else if (modId === "washer") {
+    res = translateWasher(values);
+  } else if (modId === "shaftkey") {
+    res = translateShaftKey(values);
+  } else if (modId === "stauffclamp") {
+    res = translateStauffClamp(values);
+  } else if (modId === "hosejoint") {
+    res = translateHoseJoint(values);
+  } else if (modId === "drillbit") {
+    res = translateDrillBit(values);
+  } else if (modId === "hose") {
+    res = translateHose(values);
+  } else if (modId === "cable") {
+    res = translateCable(values);
+  } else if (modId === "sandpaper") {
+    res = translateSandPaper(values);
   }
 
   if (res.error) {
@@ -276,6 +317,111 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           let decalGeometry: THREE.BufferGeometry | null = null;
           let decalMaterial: THREE.MeshBasicMaterial | null = null;
           let decalTexture: THREE.CanvasTexture | null = null;
+          const extraTextures: THREE.Texture[] = [];
+
+          // Lightweight grit diffuse + bump texture for Sand paper (matches sandpaper.js colors & grain size)
+          if (modId === "sandpaper") {
+            const pal = getSandPaperPalette(values?.grit);
+            if (pal) {
+              const gritNum = pal.gritNum;
+              const texSize = 512;
+              const diffCanvas = document.createElement("canvas");
+              diffCanvas.width = texSize;
+              diffCanvas.height = texSize;
+              const dCtx = diffCanvas.getContext("2d");
+
+              const bumpCanvas = document.createElement("canvas");
+              bumpCanvas.width = texSize;
+              bumpCanvas.height = texSize;
+              const bCtx = bumpCanvas.getContext("2d");
+
+              let grainR = 1.6;
+              let grainCount = 2600;
+              let bumpScale = 0.7;
+              if (gritNum <= 40) { grainR = 5.4; grainCount = 1500; bumpScale = 1.5; }
+              else if (gritNum <= 60) { grainR = 4.4; grainCount = 1900; bumpScale = 1.3; }
+              else if (gritNum <= 80) { grainR = 3.6; grainCount = 2400; bumpScale = 1.1; }
+              else if (gritNum <= 100) { grainR = 2.9; grainCount = 3000; bumpScale = 0.9; }
+              else if (gritNum <= 120) { grainR = 2.4; grainCount = 3500; bumpScale = 0.75; }
+              else if (gritNum <= 150) { grainR = 2.0; grainCount = 4000; bumpScale = 0.62; }
+              else if (gritNum <= 180) { grainR = 1.7; grainCount = 4600; bumpScale = 0.52; }
+              else if (gritNum <= 220) { grainR = 1.3; grainCount = 5400; bumpScale = 0.38; }
+              else if (gritNum <= 400) { grainR = 0.95; grainCount = 6400; bumpScale = 0.24; }
+              else { grainR = 0.7; grainCount = 7200; bumpScale = 0.14; }
+
+              if (dCtx && bCtx) {
+                dCtx.fillStyle = pal.fill;
+                dCtx.fillRect(0, 0, texSize, texSize);
+                bCtx.fillStyle = "#5a5a5a";
+                bCtx.fillRect(0, 0, texSize, texSize);
+
+                let seed = 137 + gritNum * 17;
+                const nextRand = () => {
+                  seed = (seed * 1664525 + 1013904223) >>> 0;
+                  return seed / 4294967296;
+                };
+                for (let i = 0; i < grainCount; i++) {
+                  const gx = nextRand() * texSize;
+                  const gy = nextRand() * texSize;
+                  const gr = Math.max(0.55, grainR * (0.68 + nextRand() * 0.62));
+                  const isLight = i % 3 === 0;
+                  dCtx.fillStyle = isLight ? pal.dotLight : pal.dotDark;
+                  dCtx.beginPath();
+                  dCtx.arc(gx, gy, gr, 0, Math.PI * 2);
+                  dCtx.fill();
+
+                  const bv = isLight ? 235 : 170;
+                  bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+                  bCtx.beginPath();
+                  bCtx.arc(gx, gy, gr, 0, Math.PI * 2);
+                  bCtx.fill();
+                }
+
+                const diffTex = new THREE.CanvasTexture(diffCanvas);
+                diffTex.colorSpace = THREE.SRGBColorSpace;
+                diffTex.wrapS = THREE.ClampToEdgeWrapping;
+                diffTex.wrapT = THREE.ClampToEdgeWrapping;
+                const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+                bumpTex.wrapS = THREE.ClampToEdgeWrapping;
+                bumpTex.wrapT = THREE.ClampToEdgeWrapping;
+                extraTextures.push(diffTex, bumpTex);
+
+                model.traverse((obj) => {
+                  const mesh = obj as THREE.Mesh;
+                  if (!mesh.isMesh || !mesh.geometry) return;
+                  const matName = Array.isArray(mesh.material)
+                    ? mesh.material.map((m) => m.name).join(" ")
+                    : (mesh.material?.name || "");
+                  const isGrit = mesh.name.includes("sp_grit") || matName.includes("sp_grit");
+                  if (!isGrit) return;
+
+                  const pos = mesh.geometry.attributes.position;
+                  if (pos) {
+                    mesh.geometry.computeBoundingBox();
+                    const bb = mesh.geometry.boundingBox;
+                    if (bb) {
+                      const sx = Math.max(1e-4, bb.max.x - bb.min.x);
+                      const sz = Math.max(1e-4, bb.max.z - bb.min.z);
+                      const uvs = new Float32Array(pos.count * 2);
+                      for (let i = 0; i < pos.count; i++) {
+                        uvs[i * 2] = (pos.getX(i) - bb.min.x) / sx;
+                        uvs[i * 2 + 1] = (pos.getZ(i) - bb.min.z) / sz;
+                      }
+                      mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+                    }
+                  }
+                  mesh.material = new THREE.MeshStandardMaterial({
+                    map: diffTex,
+                    bumpMap: bumpTex,
+                    bumpScale,
+                    roughness: 0.96,
+                    metalness: 0.04
+                  });
+                });
+              }
+            }
+          }
+
           if (modId === "bolt") {
             const label = gradeLabel(values?.grade || "");
             if (label) {
@@ -398,7 +544,13 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           const cameraDistance = fitDistance(radius, camera.fov, curAspect);
 
           if (modId === "bolt") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.8, cameraDistance * 0.78);
-          else if (modId === "pipe" || modId === "elbow" || modId === "tee" || modId === "reducer" || modId === "nipple") camera.position.set(cameraDistance * 0.62, cameraDistance * 0.48, cameraDistance * 0.62);
+          else if (modId === "screw") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.76, cameraDistance * 0.78);
+          else if (modId === "pipe" || modId === "elbow" || modId === "tee" || modId === "reducer" || modId === "nipple" || modId === "ubolt" || modId === "shaftkey" || modId === "stauffclamp") camera.position.set(cameraDistance * 0.62, cameraDistance * 0.48, cameraDistance * 0.62);
+          else if (modId === "hosejoint") camera.position.set(cameraDistance * 0.56, cameraDistance * 0.42, cameraDistance * 0.72);
+          else if (modId === "drillbit") camera.position.set(cameraDistance * 0.48, cameraDistance * 0.36, cameraDistance * 0.80);
+          else if (modId === "hose") camera.position.set(cameraDistance * 0.56, cameraDistance * 0.36, cameraDistance * 0.78);
+          else if (modId === "cable") camera.position.set(cameraDistance * 0.72, cameraDistance * 0.42, cameraDistance * 0.56);
+          else if (modId === "sandpaper") camera.position.set(cameraDistance * 0.58, cameraDistance * 0.62, cameraDistance * 0.68);
           else camera.position.set(cameraDistance * 0.3, cameraDistance * 0.9, cameraDistance * 0.55);
           camera.position.normalize().multiplyScalar(cameraDistance);
           controls.target.set(0, 0, 0);
@@ -452,6 +604,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
               if (decalGeometry) decalGeometry.dispose();
               if (decalMaterial) decalMaterial.dispose();
               if (decalTexture) decalTexture.dispose();
+              for (const tx of extraTextures) tx.dispose();
             },
             renderer
           });

@@ -696,9 +696,21 @@ window.QS_MODULES.push({
 
       '<section class="card name-card card-stagger" style="--card-index: 3;">' +
         '<div class="name-card-top">' +
-          '<h2 class="name-card-title">Drawing</h2>' +
+          '<h2 class="name-card-title">Drawing &amp; 3D View</h2>' +
         '</div>' +
-        '<div id="drillbit-drawing-frame" class="drawing-frame"></div>' +
+        '<div style="display: flex; gap: 1rem; flex-wrap: wrap;">' +
+          '<div style="flex: 1; min-width: 260px;">' +
+            '<div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">2D Drawing</div>' +
+            '<div id="drillbit-drawing-frame" class="drawing-frame"></div>' +
+          '</div>' +
+          '<div style="flex: 1; min-width: 260px; display: flex; flex-direction: column;">' +
+            '<div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">3D Interactive View (Rotate &amp; Zoom)</div>' +
+            '<div style="position: relative; flex: 1; min-height: 240px; background: #0b1311; border-radius: 8px; overflow: hidden; border: 1px solid var(--card-border);">' +
+              '<div id="drillbit-3d-canvas-container" style="width: 100%; height: 100%; min-height: 240px;"></div>' +
+              '<div id="drillbit-3d-error" style="position: absolute; inset: 0; padding: 1rem; color: #f87171; font-size: 0.85rem; background: rgba(15,23,42,0.95); display: none; z-index: 10; overflow: auto;"></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
       '</section>' +
 
       '<section class="card add-export-card card-stagger" style="--card-index: 4;">' +
@@ -802,6 +814,11 @@ window.QS_MODULES.push({
     function updateDrawing(builtText) {
       if (drawingFrame) {
         drawingFrame.innerHTML = mod.buildDrawingSvg(readFieldValues(), builtText);
+      }
+      const canvasContainer = document.getElementById("drillbit-3d-canvas-container");
+      const errorEl = document.getElementById("drillbit-3d-error");
+      if (canvasContainer && typeof window.renderSculta3D === "function") {
+        window.renderSculta3D(mod.id, readFieldValues(), canvasContainer, errorEl);
       }
     }
 
