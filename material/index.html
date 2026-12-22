@@ -2910,6 +2910,7 @@
     <script src="items/washer.js"></script>
     <script src="items/stauffclamp.js"></script>
     <script src="items/shaftkey.js"></script>
+    <script src="items/tboltclamp.js"></script>
     <script src="kit.js"></script>
     <script src="kit-export.js"></script>
     <script src="kit-viewer.js"></script>
@@ -3770,6 +3771,35 @@
             }
           }
 
+          const lowerText = text.toLowerCase();
+          const hasSocketWord = /(^|[^a-z0-9])sockets?($|[^a-z0-9])/.test(lowerText);
+          const hasNippleWord = /(^|[^a-z0-9])(nipples?|nippler|nipel)($|[^a-z0-9])/.test(lowerText);
+          const isSocketOnlyText = hasSocketWord && !hasNippleWord;
+          const socketAmpOrVolt = /(^|[^a-z0-9])\d+\s*(?:a|amps?|v|vac|vdc)($|[^a-z0-9])/.test(lowerText);
+
+          function isExcludedSocket(entry) {
+            if (!isSocketOnlyText || entry.mod.id !== "nipple") return false;
+            if (socketAmpOrVolt) return true;
+            const sList = entry.mod.socketNotWords;
+            if (Array.isArray(sList)) {
+              for (let s = 0; s < sList.length; s++) {
+                if (makeWordRegex(sList[s]).test(text)) return true;
+              }
+            }
+            return false;
+          }
+
+          if (isSocketOnlyText && /(^|[^a-z0-9])pipe[\s-]+sockets?($|[^a-z0-9])/.test(lowerText)) {
+            for (let u = 0; u < list.length; u++) {
+              const uEntry = list[u];
+              if (uEntry.mod.id !== "nipple") continue;
+              const uExcluded = (uEntry.excludeRegexes && uEntry.excludeRegexes.some(function (rx) {
+                return rx.test(text);
+              })) || isExcludedSocket(uEntry);
+              if (!uExcluded) return "nipple";
+            }
+          }
+
           let bestId = "other";
           let bestScore = 0;
 
@@ -3784,7 +3814,7 @@
                 }
               }
             }
-            if (excluded) continue;
+            if (excluded || isExcludedSocket(entry)) continue;
 
             let score = 0;
             for (let c = 0; c < entry.coreRegexes.length; c++) {
@@ -4102,6 +4132,13 @@
                   }
                 }
               }
+            }
+          }
+
+          /* Safe Pipe socket kind pre-fill */
+          if (mod.id === "nipple") {
+            if (/(^|[^A-Z0-9])SOCKETS?($|[^A-Z0-9])/.test(text) && !/(^|[^A-Z0-9])(NIPPLES?|NIPPLER|NIPEL)($|[^A-Z0-9])/.test(text)) {
+              values.kind = "SOCKET";
             }
           }
 

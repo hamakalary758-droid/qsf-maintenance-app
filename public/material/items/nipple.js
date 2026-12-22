@@ -1,13 +1,16 @@
 /* ----- PIPE NIPPLE MODULE ----- */
 window.QS_MODULES.push({
   id: "nipple",
-  name: "Pipe nipple",
+  name: "Pipe nipple / socket",
   searchWords: [
     "NIPPLE",
     "HEX NIPPLE",
     "BARREL NIPPLE",
     "EXTENSION NIPPLE",
-    "REDUCING NIPPLE"
+    "REDUCING NIPPLE",
+    "PIPE SOCKET",
+    "SOCKET",
+    "REDUCING SOCKET"
   ],
   searchRegexPatterns: [
     /(^|[^a-z0-9])(?:ms|cs|ss|ss\d{3}|gi|brass|pvc|ci|steel|mild[\s-]+steel|carbon[\s-]+steel|stainless[\s-]+steel|galv(?:anized|anised)?(?:[\s-]+iron)?|cast[\s-]+iron|copper)[\s-]+(?:nippler|nipel)($|[^a-z0-9])/i,
@@ -23,7 +26,47 @@ window.QS_MODULES.push({
     "HOSES",
     "HYDRAULIC",
     "HYD",
-    "LUBRICATION"
+    "LUBRICATION",
+    "SOCKET HEAD",
+    "SOCKET BOLT",
+    "SOCKET SCREW",
+    "ALLEN",
+    "SOCKET WRENCH",
+    "SOCKET SET",
+    "IMPACT SOCKET",
+    "DEEP SOCKET",
+    "POWER SOCKET",
+    "PLUG SOCKET",
+    "ELECTRICAL SOCKET",
+    "BEARING SOCKET",
+    "SOCKET WELD FLANGE"
+  ],
+  socketNotWords: [
+    "EXTENSION",
+    "ELECTRIC",
+    "ELECTRICAL",
+    "ELECRICAL",
+    "SWITCH",
+    "JUNCTION BOX",
+    "BOX",
+    "HOLDER",
+    "BULB",
+    "LIGHT",
+    "RELAY",
+    "MALE",
+    "FEMALE",
+    "PLUG",
+    "PHASE",
+    "PIN",
+    "HOLE",
+    "CABLE",
+    "RESISTANT",
+    "IMPACT",
+    "WRENCH",
+    "DRIVE",
+    "ADAPTER",
+    "SET",
+    "FLANGE"
   ],
   tileBg: "#D6F6E9",
   tileColor: "#0D3A2F",
@@ -47,8 +90,10 @@ window.QS_MODULES.push({
 
   /* Easy-to-edit Pipe nipple dropdown lists */
   lists: {
+    kind: ["NIPPLE", "SOCKET"],
     material: ["MS", "CS", "SS", "GI", "BRASS", "PVC", "CI"],
     type: ["HEX", "BARREL", "EXTENSION", "REDUCING"],
+    socketType: ["REDUCING"],
     endType: [
       { code: "THD", label: "THD (threaded)" },
       { code: "W", label: "W (weldable)" }
@@ -85,6 +130,9 @@ window.QS_MODULES.push({
       "BARREL": "barrel nipple",
       "EXTENSION": "extension nipple",
       "REDUCING": "reducing nipple"
+    },
+    socketType: {
+      "REDUCING": "reducing socket"
     },
     endType: {
       "THD": "threaded",
@@ -157,10 +205,11 @@ window.QS_MODULES.push({
       return isNaN(num) ? NaN : num;
     };
 
+    const isSocket = upper(values.kind) === "SOCKET";
     const material = normalizeMaterial(values.material, values.materialOther);
     const nippleType = normalizeType(values.type, values.typeOther);
-    const isHex = nippleType === "HEX";
-    const isBarrelOrExt = nippleType === "BARREL" || nippleType === "EXTENSION";
+    const isHex = !isSocket && nippleType === "HEX";
+    const isBarrelOrExt = !isSocket && (nippleType === "BARREL" || nippleType === "EXTENSION");
 
     const end1 = upper(values.end1);
     const size1 = formatInchSize(values.size1, values.size1Other);
@@ -232,6 +281,12 @@ window.QS_MODULES.push({
 
     const classSchPart = classOrSch || "?";
 
+    if (isSocket) {
+      return [matPart, "SOCKET", nippleType, sidesPart, threadPart, classSchPart]
+        .filter(Boolean)
+        .join(" ");
+    }
+
     return [matPart, nippleType, "NIPPLE", sidesPart, lengthPart, threadPart, classSchPart]
       .filter(Boolean)
       .join(" ");
@@ -295,12 +350,13 @@ window.QS_MODULES.push({
       return "class " + raw;
     };
 
+    const isSocket = upper(values.kind) === "SOCKET";
     const matRaw = normalizeMaterial(values.material, values.materialOther);
     const matCode = upper(matRaw);
     const typeRaw = normalizeType(values.type, values.typeOther);
     const typeCode = upper(typeRaw);
-    const isHex = typeCode === "HEX";
-    const isBarrelOrExt = typeCode === "BARREL" || typeCode === "EXTENSION";
+    const isHex = !isSocket && typeCode === "HEX";
+    const isBarrelOrExt = !isSocket && (typeCode === "BARREL" || typeCode === "EXTENSION");
 
     const end1 = isHex ? "THD" : upper(values.end1);
     const size1 = formatSizeValue(values.size1, values.size1Other);
@@ -327,9 +383,13 @@ window.QS_MODULES.push({
 
     const matWord = matCode ? (mod.meanings.material[matCode] || matRaw) : "Not specified";
     const matLead = matWord + " material";
-    const typePhrase = typeCode
-      ? (mod.meanings.type[typeCode] || (typeRaw.toLowerCase() + " nipple"))
-      : "plain nipple";
+    const typePhrase = isSocket
+      ? (typeCode
+          ? ((mod.meanings.socketType && mod.meanings.socketType[typeCode]) || (typeRaw.toLowerCase() + " socket"))
+          : "socket")
+      : (typeCode
+          ? (mod.meanings.type[typeCode] || (typeRaw.toLowerCase() + " nipple"))
+          : "plain nipple");
     const leadPhrase = matLead + " " + typePhrase;
 
     let first = { end: end1, size: size1 };
@@ -393,6 +453,7 @@ window.QS_MODULES.push({
     };
 
     const missing = [];
+    if (!clean(values.kind)) missing.push("Kind");
     if (!resolveChoice(values.material, values.materialOther)) missing.push("Material");
     return missing;
   },
@@ -492,10 +553,11 @@ window.QS_MODULES.push({
       return isNaN(num) ? NaN : num;
     };
 
+    const isSocket = upper(values.kind) === "SOCKET";
     const material = normalizeMaterial(values.material, values.materialOther);
     const nippleType = normalizeType(values.type, values.typeOther);
-    const isHex = nippleType === "HEX";
-    const isBarrelOrExt = nippleType === "BARREL" || nippleType === "EXTENSION";
+    const isHex = !isSocket && nippleType === "HEX";
+    const isBarrelOrExt = !isSocket && (nippleType === "BARREL" || nippleType === "EXTENSION");
     const isReducing = nippleType === "REDUCING";
 
     const end1 = isHex ? "THD" : upper(values.end1);
@@ -532,7 +594,7 @@ window.QS_MODULES.push({
     const uid = "nipple-g" + mod._svgUid + "-" + Math.random().toString(36).slice(2, 6);
 
     const topText = clean(shortNameText);
-    const topLines = topText ? wrapLines(topText, 36) : ["NEW PIPE NIPPLE"];
+    const topLines = topText ? wrapLines(topText, 36) : [isSocket ? "NEW PIPE SOCKET" : "NEW PIPE NIPPLE"];
     const topIsPlaceholder = !topText;
     const topShift = Math.max(0, topLines.length - 1) * 15;
 
@@ -761,6 +823,190 @@ window.QS_MODULES.push({
 
     const totalHeight = infoStartY + 18 + specLines.length * 16 + 12;
 
+    if (isSocket) {
+      const buildSocketEndHidden = function (endCode, xMouth, dirInward, rOuter, rBore) {
+        const pocketDepth = 30;
+        const xStop = xMouth + dirInward * pocketDepth;
+        const wallThick = Math.max(8, rOuter - rBore);
+        const boreTop = cy - rBore;
+        const boreBot = cy + rBore;
+        if (endCode === "W") {
+          const recessR = Math.min(rOuter - 6, rBore + Math.max(4, wallThick * 0.32));
+          const rTop = cy - recessR;
+          const rBot = cy + recessR;
+          return (
+            '<line x1="' + xMouth + '" y1="' + rTop + '" x2="' + xStop + '" y2="' + rTop + '" stroke="' + strokeColor + '" stroke-width="1.2" stroke-dasharray="4 3" />' +
+            '<line x1="' + xMouth + '" y1="' + rBot + '" x2="' + xStop + '" y2="' + rBot + '" stroke="' + strokeColor + '" stroke-width="1.2" stroke-dasharray="4 3" />' +
+            '<line x1="' + xStop + '" y1="' + rTop + '" x2="' + xStop + '" y2="' + boreTop + '" stroke="' + strokeColor + '" stroke-width="1.1" stroke-dasharray="3 2" />' +
+            '<line x1="' + xStop + '" y1="' + rBot + '" x2="' + xStop + '" y2="' + boreBot + '" stroke="' + strokeColor + '" stroke-width="1.1" stroke-dasharray="3 2" />' +
+            '<line x1="' + xMouth + '" y1="' + (cy - rOuter + 1.5) + '" x2="' + xMouth + '" y2="' + (cy + rOuter - 1.5) + '" stroke="' + detailColor + '" stroke-width="1" opacity="0.55" />'
+          );
+        }
+        if (endCode === "THD") {
+          const thdTop = boreTop - 3.5;
+          const thdBot = boreBot + 3.5;
+          const lines = [
+            '<line x1="' + xMouth + '" y1="' + thdTop + '" x2="' + xStop + '" y2="' + thdTop + '" stroke="' + strokeColor + '" stroke-width="1" stroke-dasharray="3 3" />',
+            '<line x1="' + xMouth + '" y1="' + thdBot + '" x2="' + xStop + '" y2="' + thdBot + '" stroke="' + strokeColor + '" stroke-width="1" stroke-dasharray="3 3" />'
+          ];
+          for (let t = 5; t <= pocketDepth - 2; t += 5) {
+            const rx = xMouth + dirInward * t;
+            lines.push(
+              '<line x1="' + rx + '" y1="' + thdTop + '" x2="' + rx + '" y2="' + boreTop + '" stroke="' + strokeColor + '" stroke-width="1.1" stroke-dasharray="2.5 2" />' +
+              '<line x1="' + rx + '" y1="' + boreBot + '" x2="' + rx + '" y2="' + thdBot + '" stroke="' + strokeColor + '" stroke-width="1.1" stroke-dasharray="2.5 2" />'
+            );
+          }
+          return lines.join("");
+        }
+        return '<line x1="' + (xMouth + dirInward * 18) + '" y1="' + boreTop + '" x2="' + (xMouth + dirInward * 18) + '" y2="' + boreBot + '" stroke="' + strokeColor + '" stroke-width="1" stroke-dasharray="3 3" />';
+      };
+
+      let sLeft = 114;
+      let sRight = 266;
+      let srLeft = 34;
+      let srRight = 34;
+      let sbLeft = 18;
+      let sbRight = 18;
+      let sDefs = "";
+      let sBody = "";
+      let sHidden = "";
+      let sShadowRx = 78;
+
+      if (drawReducing) {
+        sLeft = 104;
+        sRight = 276;
+        srLeft = 40;
+        srRight = 26;
+        sbLeft = 22;
+        sbRight = 12;
+        sShadowRx = 86;
+        const xs1 = 166;
+        const xs2 = 214;
+        const lTop = cy - srLeft;
+        const lBot = cy + srLeft;
+        const rTop = cy - srRight;
+        const rBot = cy + srRight;
+        const mTop = ((lTop + rTop) / 2).toFixed(1);
+        const mBot = ((lBot + rBot) / 2).toFixed(1);
+
+        sDefs =
+          '<defs>' +
+            '<linearGradient id="' + uid + '-sk-big" gradientUnits="userSpaceOnUse" x1="0" y1="' + lTop + '" x2="0" y2="' + lBot + '">' + cylStops + '</linearGradient>' +
+            '<linearGradient id="' + uid + '-sk-mid" gradientUnits="userSpaceOnUse" x1="0" y1="' + mTop + '" x2="0" y2="' + mBot + '">' + cylStops + '</linearGradient>' +
+            '<linearGradient id="' + uid + '-sk-sm" gradientUnits="userSpaceOnUse" x1="0" y1="' + rTop + '" x2="0" y2="' + rBot + '">' + cylStops + '</linearGradient>' +
+          '</defs>';
+
+        const sPath =
+          "M " + (sLeft + 3) + " " + lTop +
+          " L " + xs1 + " " + lTop +
+          " L " + xs2 + " " + rTop +
+          " L " + (sRight - 3) + " " + rTop +
+          " L " + sRight + " " + (rTop + 3) +
+          " L " + sRight + " " + (rBot - 3) +
+          " L " + (sRight - 3) + " " + rBot +
+          " L " + xs2 + " " + rBot +
+          " L " + xs1 + " " + lBot +
+          " L " + (sLeft + 3) + " " + lBot +
+          " L " + sLeft + " " + (lBot - 3) +
+          " L " + sLeft + " " + (lTop + 3) + " Z";
+
+        sBody =
+          '<rect x="' + sLeft + '" y="' + lTop + '" width="' + (xs1 - sLeft) + '" height="' + (srLeft * 2) + '" rx="2" fill="url(#' + uid + '-sk-big)" />' +
+          '<polygon points="' + xs1 + ',' + lTop + ' ' + xs2 + ',' + rTop + ' ' + xs2 + ',' + rBot + ' ' + xs1 + ',' + lBot + '" fill="url(#' + uid + '-sk-mid)" />' +
+          '<rect x="' + xs2 + '" y="' + rTop + '" width="' + (sRight - xs2) + '" height="' + (srRight * 2) + '" rx="2" fill="url(#' + uid + '-sk-sm)" />' +
+          '<line x1="' + (sLeft + 6) + '" y1="' + (lTop + 8) + '" x2="' + (xs1 - 2) + '" y2="' + (lTop + 8) + '" stroke="#FFFFFF" stroke-width="' + hiW + '" stroke-linecap="round" opacity="' + hiOp + '" />' +
+          '<line x1="' + (xs1 + 2) + '" y1="' + (lTop + 8) + '" x2="' + (xs2 - 2) + '" y2="' + (rTop + 6) + '" stroke="#FFFFFF" stroke-width="' + hiW + '" stroke-linecap="round" opacity="' + hiOp + '" />' +
+          '<line x1="' + (xs2 + 2) + '" y1="' + (rTop + 6) + '" x2="' + (sRight - 6) + '" y2="' + (rTop + 6) + '" stroke="#FFFFFF" stroke-width="' + hiW + '" stroke-linecap="round" opacity="' + hiOp + '" />' +
+          '<path d="' + sPath + '" fill="none" stroke="' + strokeColor + '" stroke-width="1.35" stroke-linejoin="round" />';
+
+        sHidden =
+          '<path d="M ' + sLeft + ' ' + (cy - sbLeft) + ' L ' + xs1 + ' ' + (cy - sbLeft) + ' L ' + xs2 + ' ' + (cy - sbRight) + ' L ' + sRight + ' ' + (cy - sbRight) + '" fill="none" stroke="' + detailColor + '" stroke-width="1.15" stroke-dasharray="5 3" />' +
+          '<path d="M ' + sLeft + ' ' + (cy + sbLeft) + ' L ' + xs1 + ' ' + (cy + sbLeft) + ' L ' + xs2 + ' ' + (cy + sbRight) + ' L ' + sRight + ' ' + (cy + sbRight) + '" fill="none" stroke="' + detailColor + '" stroke-width="1.15" stroke-dasharray="5 3" />' +
+          buildSocketEndHidden(leftSide.end, sLeft, 1, srLeft, sbLeft) +
+          buildSocketEndHidden(rightSide.end, sRight, -1, srRight, sbRight);
+      } else {
+        const sTop = cy - srLeft;
+        const sBot = cy + srLeft;
+        sDefs =
+          '<defs>' +
+            '<linearGradient id="' + uid + '-sk-body" gradientUnits="userSpaceOnUse" x1="0" y1="' + sTop + '" x2="0" y2="' + sBot + '">' + cylStops + '</linearGradient>' +
+          '</defs>';
+
+        const sPath =
+          "M " + (sLeft + 3) + " " + sTop +
+          " L " + (sRight - 3) + " " + sTop +
+          " L " + sRight + " " + (sTop + 3) +
+          " L " + sRight + " " + (sBot - 3) +
+          " L " + (sRight - 3) + " " + sBot +
+          " L " + (sLeft + 3) + " " + sBot +
+          " L " + sLeft + " " + (sBot - 3) +
+          " L " + sLeft + " " + (sTop + 3) + " Z";
+
+        sBody =
+          '<rect x="' + sLeft + '" y="' + sTop + '" width="' + (sRight - sLeft) + '" height="' + (srLeft * 2) + '" rx="3" fill="url(#' + uid + '-sk-body)" />' +
+          '<line x1="' + (sLeft + 6) + '" y1="' + (sTop + 8) + '" x2="' + (sRight - 6) + '" y2="' + (sTop + 8) + '" stroke="#FFFFFF" stroke-width="' + hiW + '" stroke-linecap="round" opacity="' + hiOp + '" />' +
+          '<path d="' + sPath + '" fill="none" stroke="' + strokeColor + '" stroke-width="1.35" stroke-linejoin="round" />';
+
+        sHidden =
+          '<line x1="' + sLeft + '" y1="' + (cy - sbLeft) + '" x2="' + sRight + '" y2="' + (cy - sbLeft) + '" stroke="' + detailColor + '" stroke-width="1.15" stroke-dasharray="5 3" />' +
+          '<line x1="' + sLeft + '" y1="' + (cy + sbLeft) + '" x2="' + sRight + '" y2="' + (cy + sbLeft) + '" stroke="' + detailColor + '" stroke-width="1.15" stroke-dasharray="5 3" />' +
+          buildSocketEndHidden(leftSide.end, sLeft, 1, srLeft, sbLeft) +
+          buildSocketEndHidden(rightSide.end, sRight, -1, srRight, sbRight);
+      }
+
+      const sCenterLine =
+        '<line x1="' + (sLeft - 10) + '" y1="' + cy + '" x2="' + (sRight + 10) + '" y2="' + cy + '" stroke="' + detailColor + '" stroke-width="1" stroke-dasharray="5 3" />';
+
+      const sLeftLabel = formatEndLabel(leftSide);
+      const sRightLabel = formatEndLabel(rightSide);
+      const sEndLabels =
+        '<text x="' + (sLeft + 22) + '" y="' + (cy - srLeft - 12) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + ((leftSide.end || leftSide.size) ? optColor : missingColor) + '">' +
+          esc(sLeftLabel) +
+        '</text>' +
+        '<text x="' + (sRight - 22) + '" y="' + (cy - srRight - 12) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + ((rightSide.end || rightSide.size) ? optColor : missingColor) + '">' +
+          esc(sRightLabel) +
+        '</text>';
+
+      const sMaxR = Math.max(srLeft, srRight);
+      const sShadow =
+        '<ellipse cx="190" cy="' + (cy + sMaxR + 9) + '" rx="' + sShadowRx + '" ry="4" fill="#0F172A" opacity="0.12" />';
+
+      const sInfoY = cy + sMaxR + 34;
+      const sMatLabel = material ? ("Material: " + material) : "Material: ?";
+      const sMatCol = material ? reqColor : missingColor;
+      const sBothWeld = end1 === "W" && end2 === "W";
+      const sSpecs = ["Type: " + (nippleType || "PLAIN")];
+      if (!sBothWeld) sSpecs.push("Thread: " + (thread || "?"));
+      sSpecs.push("Class/Sch: " + (classOrSch || "?"));
+      const sSpecLines = wrapLines(sSpecs.join("  |  "), 46);
+
+      const sInfoSvg =
+        '<circle cx="132" cy="' + (sInfoY - 4) + '" r="5" fill="' + dotColor + '" stroke="' + strokeColor + '" stroke-width="1" />' +
+        '<text x="142" y="' + sInfoY + '" text-anchor="start" font-size="12" font-weight="700" fill="' + sMatCol + '">' + esc(sMatLabel) + '</text>' +
+        sSpecLines.map(function (line, i) {
+          const y = sInfoY + 18 + i * 16;
+          return '<text x="190" y="' + y + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + optColor + '">' + esc(line) + '</text>';
+        }).join("");
+
+      const sTotalHeight = sInfoY + 18 + sSpecLines.length * 16 + 12;
+
+      return (
+        '<svg viewBox="0 0 380 ' + sTotalHeight + '" shape-rendering="geometricPrecision" role="img" aria-label="Pipe socket technical drawing">' +
+          sDefs +
+          '<rect x="0" y="0" width="380" height="' + sTotalHeight + '" fill="#FFFFFF" />' +
+          topSvg +
+          sShadow +
+          '<g class="bolt-shape-animate">' +
+            sBody +
+            sHidden +
+            sCenterLine +
+          '</g>' +
+          sEndLabels +
+          sInfoSvg +
+        '</svg>'
+      );
+    }
+
     return (
       '<svg viewBox="0 0 380 ' + totalHeight + '" shape-rendering="geometricPrecision" role="img" aria-label="Pipe nipple technical drawing">' +
         defsSvg +
@@ -806,7 +1052,7 @@ window.QS_MODULES.push({
             '<path d="M15 18l-6-6 6-6"></path>' +
           '</svg>' +
         '</button>' +
-        '<h1 class="item-screen-title">' + mod.name + '</h1>' +
+        '<h1 id="nipple-screen-title" class="item-screen-title">' + mod.name + '</h1>' +
       '</div>' +
 
       '<section class="card name-card card-stagger" style="--card-index: 1;">' +
@@ -864,6 +1110,16 @@ window.QS_MODULES.push({
 
       '<section class="card card-stagger" style="--card-index: 5;">' +
         '<div class="fields-grid">' +
+          '<div class="field-group">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="nipple-kind">Kind</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<select id="nipple-kind" class="field-control">' +
+              makeOptionsHtml(mod.lists.kind, "Select kind", false) +
+            '</select>' +
+          '</div>' +
+
           '<div class="field-group">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="nipple-material">Material</label>' +
@@ -978,7 +1234,11 @@ window.QS_MODULES.push({
     const lengthGroup = document.getElementById("nipple-length-group");
     const threadGroup = document.getElementById("nipple-thread-group");
 
+    const screenTitle = document.getElementById("nipple-screen-title");
+    const canvasBox = document.getElementById("nipple-3d-canvas-container");
+
     const inputs = {
+      kind: document.getElementById("nipple-kind"),
       material: document.getElementById("nipple-material"),
       materialOther: document.getElementById("nipple-material-other"),
       type: document.getElementById("nipple-type"),
@@ -996,16 +1256,53 @@ window.QS_MODULES.push({
       classOrSchOther: document.getElementById("nipple-class-sch-other")
     };
 
+    let currentTypeMode = "NIPPLE";
+
+    function isSocketMode() {
+      return String(inputs.kind.value || "").trim().toUpperCase() === "SOCKET";
+    }
+
+    function syncTypeOptionsForKind() {
+      const socket = isSocketMode();
+      const targetMode = socket ? "SOCKET" : "NIPPLE";
+      if (targetMode !== currentTypeMode) {
+        currentTypeMode = targetMode;
+        inputs.type.innerHTML = socket
+          ? makeOptionsHtml(mod.lists.socketType, "None (plain socket)", true)
+          : makeOptionsHtml(mod.lists.type, "None (plain nipple)", true);
+        inputs.typeOther.placeholder = socket ? "Type socket type" : "Type nipple type";
+      }
+    }
+
     function getResolvedTypeUpper() {
       const raw = inputs.type.value === "__OTHER__" ? inputs.typeOther.value : inputs.type.value;
       return String(raw || "").trim().toUpperCase();
     }
 
     function syncConditionalControls() {
+      const socket = isSocketMode();
+      syncTypeOptionsForKind();
+
       const typeUpper = getResolvedTypeUpper();
-      const isHex = typeUpper === "HEX";
-      const isBarrelOrExt = typeUpper === "BARREL" || typeUpper === "EXTENSION";
+      const isHex = !socket && typeUpper === "HEX";
+      const isBarrelOrExt = !socket && (typeUpper === "BARREL" || typeUpper === "EXTENSION");
       const bothWeldable = !isHex && inputs.end1.value === "W" && inputs.end2.value === "W";
+
+      if (screenTitle) {
+        screenTitle.textContent = socket ? "Pipe socket" : mod.name;
+      }
+      if (nameBox) {
+        nameBox.setAttribute("aria-label", socket ? "Pipe socket SAP Short Text" : "SAP Short Text");
+      }
+      if (longBox) {
+        longBox.setAttribute("aria-label", socket ? "Pipe socket Long text" : "Long text");
+      }
+      if (drawingFrame) {
+        drawingFrame.setAttribute("aria-label", socket ? "Pipe socket 2D drawing" : "Pipe nipple 2D drawing");
+      }
+      if (canvasBox) {
+        canvasBox.setAttribute("aria-label", socket ? "Pipe socket 3D view" : "Pipe nipple 3D view");
+      }
 
       inputs.materialOther.style.display = inputs.material.value === "__OTHER__" ? "" : "none";
       inputs.typeOther.style.display = inputs.type.value === "__OTHER__" ? "" : "none";
@@ -1025,11 +1322,12 @@ window.QS_MODULES.push({
       Object.keys(inputs).forEach(function (k) {
         out[k] = inputs[k].value;
       });
+      const socket = isSocketMode();
       const typeUpper = getResolvedTypeUpper();
-      if (typeUpper !== "BARREL" && typeUpper !== "EXTENSION") {
+      if (socket || (typeUpper !== "BARREL" && typeUpper !== "EXTENSION")) {
         out.length = "";
       }
-      if (typeUpper === "HEX") {
+      if (!socket && typeUpper === "HEX") {
         out.end1 = "THD";
         out.end2 = "THD";
       } else if (out.end1 === "W" && out.end2 === "W") {
@@ -1120,6 +1418,15 @@ window.QS_MODULES.push({
 
     Object.keys(inputs).forEach(function (key) {
       const el = inputs[key];
+      if (key === "kind") {
+        const onKindChange = function () {
+          inputs.type.value = "";
+          inputs.typeOther.value = "";
+          rebuildAllFromFields();
+        };
+        el.addEventListener("change", onKindChange);
+        return;
+      }
       el.addEventListener("input", rebuildAllFromFields);
       el.addEventListener("change", rebuildAllFromFields);
     });

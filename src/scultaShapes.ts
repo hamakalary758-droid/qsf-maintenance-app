@@ -825,6 +825,151 @@ export function translateNipple(values: any): { code?: string; error?: string } 
   const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
   if (!matCode) return { error: "size missing: material" };
 
+  const kind = cleanStr(values?.kind).toUpperCase();
+  if (kind === "SOCKET") {
+    let socketType = resolveChoiceRaw(values?.type, values?.typeOther).toUpperCase();
+    if (socketType === "NONE" || socketType === "PLAIN") socketType = "";
+
+    const s1Raw = normalizeInchKey(values?.size1, values?.size1Other);
+    const s2Raw = normalizeInchKey(values?.size2, values?.size2Other);
+    const e1Raw = cleanStr(values?.end1).toUpperCase();
+    const e2Raw = cleanStr(values?.end2).toUpperCase();
+    let threadStr = resolveChoiceRaw(values?.thread, values?.threadOther).toUpperCase();
+    if (threadStr.includes("CONICAL")) threadStr = "BSPT";
+    const classSch = normalizeScheduleKey(values?.classOrSch, values?.classOrSchOther) || "SCH40";
+
+    let left = { end: e1Raw, size: s1Raw };
+    let right = { end: e2Raw, size: s2Raw };
+
+    if (!left.size && !right.size) {
+      left.size = "2";
+      right.size = socketType === "REDUCING" ? "1" : "2";
+    } else if (left.size && !right.size) {
+      right.size = socketType === "REDUCING" ? stepDownInchSize(left.size) : left.size;
+    } else if (!left.size && right.size) {
+      left.size = right.size;
+      right.size = socketType === "REDUCING" ? stepDownInchSize(left.size) : left.size;
+    } else {
+      const v1 = parseInchNumeric(left.size);
+      const v2 = parseInchNumeric(right.size);
+      if (!isNaN(v1) && !isNaN(v2) && v2 > v1) {
+        const tmp = left;
+        left = right;
+        right = tmp;
+      }
+    }
+
+    const odLeft = inchToOdMm(left.size);
+    const odRight = inchToOdMm(right.size);
+    const pLeft = calcPipeRadii(odLeft, scheduleWallMm(odLeft, classSch));
+    const pRight = calcPipeRadii(odRight, scheduleWallMm(odRight, classSch));
+    const mat = fittingMaterial(values?.material, values?.materialOther);
+
+    const isReducing = socketType === "REDUCING" || Math.abs(pLeft.rOut - pRight.rOut) > 0.2;
+    const leftThreaded = isThreadedEnd(left.end, threadStr);
+    const rightThreaded = isThreadedEnd(right.end, threadStr);
+    const leftWeld = isWeldEnd(left.end);
+    const rightWeld = isWeldEnd(right.end);
+
+    const makeSocketEnd = (p: { rOut: number; rIn: number; wall: number }, threaded: boolean, weld: boolean) => {
+      const rBore = Math.max(2.0, p.rIn);
+      const tDepth = Math.max(0.75, Math.min(2.0, p.wall * 0.45, p.rOut * 0.06));
+      const pitch = Math.max(1.3, Math.min(3.0, tDepth * 1.55));
+      const rThdIn = Math.max(2.2, Math.min(rBore + 0.25, p.rOut - tDepth * 0.85));
+      const rThdMajor = rThdIn + tDepth;
+      const rWeldPocket = Math.max(rBore + 1.2, p.rOut);
+      const maxInner = threaded ? rThdMajor : (weld ? rWeldPocket : rBore);
+      const extraWall = Math.max(3.6, p.wall * 1.35, p.rOut * 0.2);
+      const rOut = Math.max(p.rOut + extraWall, maxInner + Math.max(3.0, p.wall * 0.95));
+      const targetPocket = Math.max(10, Math.min(30, p.rOut * 0.72));
+      const turns = threaded ? Math.max(4, Math.min(10, Math.floor(targetPocket / pitch))) : 0;
+      const thdLen = turns * pitch;
+      const pocketLen = threaded ? thdLen + 1.2 : (weld ? targetPocket : 0);
+      return {
+        rOut,
+        rBore,
+        rThdIn,
+        rThdMajor,
+        rWeldPocket,
+        tDepth,
+        pitch,
+        turns,
+        thdLen,
+        pocketLen,
+        threaded,
+        weld
+      };
+    };
+
+    const eL = makeSocketEnd(pLeft, leftThreaded, leftWeld);
+    const eR = makeSocketEnd(pRight, rightThreaded, rightWeld);
+
+    const baseLen = isReducing
+      ? Math.max(46, Math.min(220, Math.max(odLeft, odRight) * 1.35))
+      : Math.max(38, Math.min(200, odLeft * 1.18));
+    const minLen = eL.pocketLen + eR.pocketLen + (isReducing ? 16 : 8);
+    const totalLen = Math.max(baseLen, minLen);
+    const hL = totalLen / 2;
+    const chL = Math.max(0.8, Math.min(2.6, (eL.rOut - (eL.weld ? eL.rWeldPocket : eL.rBore)) * 0.28));
+    const chR = Math.max(0.8, Math.min(2.6, (eR.rOut - (eR.weld ? eR.rWeldPocket : eR.rBore)) * 0.28));
+    const segs = 48;
+
+    const lines: string[] = [`units("mm")`];
+    const cuts: string[] = [];
+
+    if (!isReducing) {
+      const rSo = Math.max(eL.rOut, eR.rOut);
+      const ch = Math.min(chL, chR);
+      const rBore = Math.min(eL.rBore, eR.rBore);
+      lines.push(
+        `_core = revolve([(0,${f(-hL)}), (${f(rSo - ch)},${f(-hL)}), (${f(rSo)},${f(-hL + ch)}), (${f(rSo)},${f(hL - ch)}), (${f(rSo - ch)},${f(hL)}), (0,${f(hL)})], segs=${segs}) | rot(0,90,0)`
+      );
+      lines.push(`_bore = cyl(${f(rBore)}, ${f(totalLen + 4)}, segs=${segs}, axis=x, at=(0,0,0))`);
+      cuts.push("_bore");
+    } else {
+      const segLenL = Math.max(eL.pocketLen + 4, totalLen * 0.36);
+      const segLenR = Math.max(eR.pocketLen + 4, totalLen * 0.36);
+      const xT0 = -hL + segLenL;
+      const xT1 = hL - segLenR;
+      const taperLen = Math.max(1, xT1 - xT0);
+
+      lines.push(
+        `_core = revolve([(0,${f(-hL)}), (${f(eL.rOut - chL)},${f(-hL)}), (${f(eL.rOut)},${f(-hL + chL)}), (${f(eL.rOut)},${f(xT0)}), (${f(eR.rOut)},${f(xT1)}), (${f(eR.rOut)},${f(hL - chR)}), (${f(eR.rOut - chR)},${f(hL)}), (0,${f(hL)})], segs=${segs}) | rot(0,90,0)`
+      );
+      lines.push(`_bore_l = cyl(${f(eL.rBore)}, ${f(segLenL + 3)}, segs=${segs}, z0=${f(-hL - 2)}) | rot(0,90,0)`);
+      lines.push(`_bore_m = cone(${f(eL.rBore)}, ${f(eR.rBore)}, ${f(taperLen + 2)}, segs=${segs}, z0=${f(xT0 - 1)}) | rot(0,90,0)`);
+      lines.push(`_bore_r = cyl(${f(eR.rBore)}, ${f(segLenR + 3)}, segs=${segs}, z0=${f(xT1 - 1)}) | rot(0,90,0)`);
+      cuts.push("_bore_l", "_bore_m", "_bore_r");
+    }
+
+    if (eL.weld) {
+      lines.push(`_wl = cyl(${f(eL.rWeldPocket)}, ${f(eL.pocketLen + 1.5)}, segs=${segs}, z0=-1.5) | rot(0,90,0) | move(${f(-hL)},0,0)`);
+      cuts.push("_wl");
+    } else if (eL.threaded) {
+      const rCutL = Math.max(0.5, eL.rBore - 0.8);
+      lines.push(
+        `_tl = thread(${f(rCutL)}, ${f(eL.rThdMajor)}, ${f(eL.pitch)}, ${eL.turns}, segs=24) | align_z0(0) | rot(0,90,0) | move(${f(-hL - 0.4)},0,0)`
+      );
+      cuts.push("_tl");
+    }
+
+    if (eR.weld) {
+      lines.push(`_wr = cyl(${f(eR.rWeldPocket)}, ${f(eR.pocketLen + 1.5)}, segs=${segs}, z0=-1.5) | rot(0,-90,0) | move(${f(hL)},0,0)`);
+      cuts.push("_wr");
+    } else if (eR.threaded) {
+      const rCutR = Math.max(0.5, eR.rBore - 0.8);
+      lines.push(
+        `_tr = thread(${f(rCutR)}, ${f(eR.rThdMajor)}, ${f(eR.pitch)}, ${eR.turns}, segs=24) | align_z0(0) | rot(0,-90,0) | move(${f(hL + 0.4)},0,0)`
+      );
+      cuts.push("_tr");
+    }
+
+    let expr = "_core";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    lines.push(`socket = ${expr} | ${mat}`);
+    return { code: lines.join("\n") };
+  }
+
   let nippleType = resolveChoiceRaw(values?.type, values?.typeOther).toUpperCase();
   if (nippleType === "NONE" || nippleType === "PLAIN") nippleType = "";
   const isHex = nippleType === "HEX";

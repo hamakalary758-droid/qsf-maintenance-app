@@ -49,6 +49,15 @@ export default function App() {
   const isDieselView = activeView === 'diesel';
   const isMaterialView = activeView === 'material';
   const isFullHeightIframeView = isDieselView || isMaterialView;
+  const [openedSections, setOpenedSections] = useState<{
+    qsk: boolean;
+    diesel: boolean;
+    material: boolean;
+  }>({
+    qsk: false,
+    diesel: false,
+    material: false
+  });
   const [activeQskTab, setActiveQskTab] = useState<QskRibbonTab>('home');
   const qskObserverRef = useRef<MutationObserver | null>(null);
   const [currentStepIndex, setCurrentStepIndex] = useState<number>(0);
@@ -189,6 +198,42 @@ export default function App() {
     );
   };
 
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  const sendSettingsToIframe = (iframe: HTMLIFrameElement | null) => {
+    if (!iframe?.contentWindow) return;
+    try {
+      const currentTheme = localStorage.getItem('qsk_theme_v2') || (themeRef.current === 'dark' ? 'dark' : 'light');
+      const currentDensity = localStorage.getItem('qsk_density_v1');
+      const currentLang = localStorage.getItem('qsk_lang_v2');
+      iframe.contentWindow.postMessage(
+        { source: 'qsf-settings', type: 'SET_THEME', theme: currentTheme },
+        window.location.origin
+      );
+      if (currentDensity) {
+        iframe.contentWindow.postMessage(
+          { source: 'qsf-settings', type: 'SET_DENSITY', density: currentDensity },
+          window.location.origin
+        );
+      }
+      if (currentLang) {
+        iframe.contentWindow.postMessage(
+          { source: 'qsf-settings', type: 'SET_LOCALE', locale: currentLang },
+          window.location.origin
+        );
+      }
+    } catch {
+      // Ignore inaccessible iframe window errors
+    }
+  };
+
+  useEffect(() => {
+    if (activeView === 'qsk' || activeView === 'diesel' || activeView === 'material') {
+      setOpenedSections((prev) => (prev[activeView] ? prev : { ...prev, [activeView]: true }));
+    }
+  }, [activeView]);
+
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
       if (e.origin !== window.location.origin) {
@@ -196,6 +241,8 @@ export default function App() {
       }
       if (e.data?.source === 'qsf-qsk' && e.data?.type === 'QSK_READY') {
         sendInset();
+        const iframe = document.getElementById('qsk-content-iframe') as HTMLIFrameElement | null;
+        sendSettingsToIframe(iframe);
       }
     };
 
@@ -284,6 +331,8 @@ export default function App() {
         });
         qskObserverRef.current = observer;
       }
+      sendSettingsToIframe(e.currentTarget);
+      sendInset();
     } catch {
       // Ignore inaccessible iframe document errors
     }
@@ -313,8 +362,7 @@ export default function App() {
           'button:focus:not(:focus-visible) { outline: none; }';
         doc.head.appendChild(style);
       }
-      const currentTheme = localStorage.getItem('qsk_theme_v2') || (theme === 'dark' ? 'dark' : 'light');
-      iframe.contentWindow?.postMessage({ source: 'qsf-settings', type: 'SET_THEME', theme: currentTheme }, window.location.origin);
+      sendSettingsToIframe(iframe);
     } catch {
       // Ignore inaccessible iframe document errors
     }
@@ -966,19 +1014,21 @@ export default function App() {
         </>
       )}
 
-      {/* Main Content Area — QSK Master Data Explorer (embedded, unmodified app, kept mounted so its session persists across toggles) */}
+      {/* Main Content Area — QSK Master Data Explorer (lazy-loaded on first open, kept mounted so its session persists across toggles) */}
       <main
         className="flex-1 w-full flex flex-col"
         style={{ display: isQskView ? undefined : 'none' }}
       >
-        <iframe
-          id="qsk-content-iframe"
-          src="/qsk/QSK_Master_Data_Explorer.html"
-          title="QSK Master Data Explorer"
-          onLoad={handleQskIframeLoad}
-          className="flex-1 w-full border-0"
-          style={{ minHeight: 'calc(100dvh - 130px)' }}
-        />
+        {openedSections.qsk && (
+          <iframe
+            id="qsk-content-iframe"
+            src="/qsk/QSK_Master_Data_Explorer.html"
+            title="QSK Master Data Explorer"
+            onLoad={handleQskIframeLoad}
+            className="flex-1 w-full border-0"
+            style={{ minHeight: 'calc(100dvh - 130px)' }}
+          />
+        )}
       </main>
 
       {/* Mobile Floating Bottom Tab Bar — Master Data Explorer (< 640px) */}
@@ -996,32 +1046,36 @@ export default function App() {
         />
       )}
 
-      {/* Main Content Area — Fuel report (embedded, unmodified app, kept mounted so its state persists across toggles) */}
+      {/* Main Content Area — Fuel report (lazy-loaded on first open, kept mounted so its state persists across toggles) */}
       <main
         className="flex-1 min-h-0 w-full flex flex-col"
         style={{ display: isDieselView ? undefined : 'none' }}
       >
-        <iframe
-          id="diesel-content-iframe"
-          src="/diesel/Diesel_Tank_Report_v5.html"
-          title="Fuel report"
-          onLoad={handleIframeLoad}
-          className="h-full w-full border-0"
-        />
+        {openedSections.diesel && (
+          <iframe
+            id="diesel-content-iframe"
+            src="/diesel/Diesel_Tank_Report_v5.html"
+            title="Fuel report"
+            onLoad={handleIframeLoad}
+            className="h-full w-full border-0"
+          />
+        )}
       </main>
 
-      {/* Main Content Area — Material renaming (embedded, unmodified app, kept mounted so its state persists across toggles) */}
+      {/* Main Content Area — Material renaming (lazy-loaded on first open, kept mounted so its state persists across toggles) */}
       <main
         className="flex-1 min-h-0 w-full flex flex-col"
         style={{ display: isMaterialView ? undefined : 'none' }}
       >
-        <iframe
-          id="material-content-iframe"
-          src="/material/index.html"
-          title="Material renaming"
-          onLoad={handleIframeLoad}
-          className="h-full w-full border-0"
-        />
+        {openedSections.material && (
+          <iframe
+            id="material-content-iframe"
+            src="/material/index.html"
+            title="Material renaming"
+            onLoad={handleIframeLoad}
+            className="h-full w-full border-0"
+          />
+        )}
       </main>
 
       {/* Discard Draft Confirmation Modal */}
