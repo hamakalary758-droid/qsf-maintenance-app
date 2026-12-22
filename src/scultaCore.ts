@@ -23,6 +23,7 @@ import {
   translateWasher,
   translateShaftKey,
   translateStauffClamp,
+  translateTBoltClamp,
   translateHoseJoint,
   translateDrillBit,
   translateHose,
@@ -47,6 +48,7 @@ export {
   translateWasher,
   translateShaftKey,
   translateStauffClamp,
+  translateTBoltClamp,
   translateHoseJoint,
   translateDrillBit,
   translateHose,
@@ -149,7 +151,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     errorEl.textContent = "";
   }
 
-  if (["bearing", "bolt", "nut", "pipe", "elbow", "tee", "reducer", "nipple", "ubolt", "screw", "washer", "shaftkey", "stauffclamp", "hosejoint", "drillbit", "hose", "cable", "sandpaper"].indexOf(modId) === -1) {
+  if (["bearing", "bolt", "nut", "pipe", "elbow", "tee", "reducer", "nipple", "ubolt", "screw", "washer", "shaftkey", "stauffclamp", "tboltclamp", "hosejoint", "drillbit", "hose", "cable", "sandpaper"].indexOf(modId) === -1) {
     containerEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);font-size:0.85rem;text-align:center;padding:1rem;">3D view is not available for this item yet</div>';
     return;
   }
@@ -181,6 +183,8 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
     res = translateShaftKey(values);
   } else if (modId === "stauffclamp") {
     res = translateStauffClamp(values);
+  } else if (modId === "tboltclamp") {
+    res = translateTBoltClamp(values);
   } else if (modId === "hosejoint") {
     res = translateHoseJoint(values);
   } else if (modId === "drillbit") {
@@ -546,7 +550,7 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           if (modId === "bolt") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.8, cameraDistance * 0.78);
           else if (modId === "screw") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.76, cameraDistance * 0.78);
           else if (modId === "nipple" && String(values?.kind || "").trim().toUpperCase() === "SOCKET") camera.position.set(cameraDistance * 0.78, cameraDistance * 0.30, cameraDistance * 0.56);
-          else if (modId === "pipe" || modId === "elbow" || modId === "tee" || modId === "reducer" || modId === "nipple" || modId === "ubolt" || modId === "shaftkey" || modId === "stauffclamp") camera.position.set(cameraDistance * 0.62, cameraDistance * 0.48, cameraDistance * 0.62);
+          else if (modId === "pipe" || modId === "elbow" || modId === "tee" || modId === "reducer" || modId === "nipple" || modId === "ubolt" || modId === "shaftkey" || modId === "stauffclamp" || modId === "tboltclamp") camera.position.set(cameraDistance * 0.62, cameraDistance * 0.48, cameraDistance * 0.62);
           else if (modId === "hosejoint") camera.position.set(cameraDistance * 0.56, cameraDistance * 0.42, cameraDistance * 0.72);
           else if (modId === "drillbit") camera.position.set(cameraDistance * 0.48, cameraDistance * 0.36, cameraDistance * 0.80);
           else if (modId === "hose") camera.position.set(cameraDistance * 0.56, cameraDistance * 0.36, cameraDistance * 0.78);

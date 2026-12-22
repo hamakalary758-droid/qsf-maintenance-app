@@ -3743,6 +3743,17 @@
           const list = matchers || getModuleMatchers();
           for (let u = 0; u < list.length; u++) {
             const uEntry = list[u];
+            if (uEntry.mod.id === "tboltclamp") {
+              const isOtherClamp = /(^|[^a-z0-9])(c[\s-]+clamp|u[\s-]+clamp|stauff)($|[^a-z0-9])/i.test(text);
+              const hasTBoltClamp = /(^|[^a-z0-9])(?:(?:twin|spring|v[\s-]*band|lined)[\s-]+)?t[\s-]*bolt[\s-]+(?:hose[\s-]+)?clamps?(?![a-z])/i.test(text);
+              if (!isOtherClamp && hasTBoltClamp) {
+                return "tboltclamp";
+              }
+            }
+          }
+
+          for (let u = 0; u < list.length; u++) {
+            const uEntry = list[u];
             if (uEntry.mod.id === "stauffclamp") {
               const uExcluded = uEntry.excludeRegexes && uEntry.excludeRegexes.some(function (rx) {
                 return rx.test(text);
@@ -4030,6 +4041,56 @@
 
             if (/\bUNC\b/.test(text)) {
               values.thread = "UNC";
+            }
+          }
+
+          /* Safe T-bolt clamp pre-fill (never guesses) */
+          if (mod.id === "tboltclamp") {
+            delete values.material;
+            delete values.type;
+            delete values.unit;
+            delete values.sizeMin;
+            delete values.sizeMax;
+            delete values.vbandSize;
+
+            if (/(?:^|[^A-Z0-9])SS\s*304\s*\/\s*CS(?:$|[^A-Z0-9])/.test(text)) {
+              values.material = "SS 304/CS";
+            } else if (/(?:^|[^A-Z0-9])SS\s*304(?:$|[^A-Z0-9])/.test(text)) {
+              values.material = "SS 304";
+            } else if (/(?:^|[^A-Z0-9])SS\s*316(?:$|[^A-Z0-9])/.test(text)) {
+              values.material = "SS 316";
+            } else if (/(?:^|[^A-Z0-9])SS\s*201(?:$|[^A-Z0-9])/.test(text)) {
+              values.material = "SS 201";
+            } else if (/(?:^|[^A-Z0-9])MS\s*ZP(?:$|[^A-Z0-9])/.test(text)) {
+              values.material = "MS ZP";
+            }
+
+            if (/(?:^|[^A-Z0-9])V[\s-]*BAND(?:$|[^A-Z0-9])/.test(text)) {
+              values.type = "V-BAND";
+            } else if (/(?:^|[^A-Z0-9])SPRING(?:$|[^A-Z0-9])/.test(text)) {
+              values.type = "SPRING";
+            } else if (/(?:^|[^A-Z0-9])TWIN(?:$|[^A-Z0-9])/.test(text)) {
+              values.type = "TWIN";
+            } else if (/(?:^|[^A-Z0-9])LINED(?:$|[^A-Z0-9])/.test(text)) {
+              values.type = "LINED";
+            }
+
+            const numPat = "\\d+(?:\\.\\d+(?:\\/\\d+)?|\\/\\d+)?";
+            if (values.type === "V-BAND") {
+              const vbMatch = text.match(new RegExp("(?:^|CLAMP|[^A-Z0-9])(" + numPat + ")\\s*(MM|IN)(?![A-Z0-9])"));
+              if (vbMatch) {
+                values.vbandSize = vbMatch[1];
+                values.unit = vbMatch[2];
+              }
+            } else {
+              const rngMatch = text.match(new RegExp("(?:^|CLAMP|[^A-Z0-9])(" + numPat + ")\\s*-\\s*(" + numPat + ")\\s*(MM|IN)?(?![A-Z0-9])"));
+              if (rngMatch) {
+                values.sizeMin = rngMatch[1];
+                values.sizeMax = rngMatch[2];
+                if (rngMatch[3]) {
+                  values.unit = rngMatch[3];
+                }
+              }
             }
           }
 
@@ -4451,6 +4512,21 @@
               { key: "plate", label: "Weld plate", type: "select", required: false, options: mod.lists.plate, placeholder: "Select plate" },
               { key: "bolt", label: "Bolts", type: "select", required: false, options: mod.lists.bolt, placeholder: "Select bolts" },
               { key: "thread", label: "Thread", type: "select", required: false, options: mod.lists.thread, placeholder: "Select thread" }
+            ];
+          }
+          if (mod.id === "tboltclamp") {
+            const matOptions = (mod.lists.material || []).map(function(item) {
+              return (typeof item === "object" && item !== null) ? item : item;
+            }).concat([{ code: "__OTHER__", label: "Other (type it)" }]);
+
+            return [
+              { key: "material", label: "Material", type: "select", required: true, options: matOptions, placeholder: "Select material" },
+              { key: "materialOther", label: "Material typed (only if Other)", type: "text", required: false, placeholder: "Type material" },
+              { key: "type", label: "Type", type: "select", required: false, options: mod.lists.type, placeholder: "Standard" },
+              { key: "unit", label: "Unit", type: "select", required: false, options: mod.lists.unit, noBlankOption: true, defaultValue: "MM" },
+              { key: "sizeMin", label: "Min size", type: "text", required: true, placeholder: "e.g. 35" },
+              { key: "sizeMax", label: "Max size", type: "text", required: true, placeholder: "e.g. 40" },
+              { key: "vbandSize", label: "V-band size (only for V-BAND)", type: "text", required: false, placeholder: "e.g. 76" }
             ];
           }
           if (mod.id === "nut") {
@@ -5716,7 +5792,24 @@
               charCounter.classList.toggle("is-over", isOver);
               charCounter.textContent = isOver ? ("Too long: " + len + " / 40") : (len + " / 40");
 
-              const missing = mod.getMissingRequired(readReviewValues());
+              const revValues = readReviewValues();
+              if (mod.id === "tboltclamp") {
+                const isVBandRev = String(revValues.type || "").trim().toUpperCase() === "V-BAND";
+                const setReqTag = function (key, isReq) {
+                  const inp = fieldInputs[key];
+                  const grp = inp && inp.closest ? inp.closest(".field-group") : null;
+                  const tag = grp ? grp.querySelector(".field-tag") : null;
+                  if (tag) {
+                    tag.textContent = isReq ? "Required" : "Optional";
+                    tag.classList.toggle("is-required", isReq);
+                    tag.classList.toggle("is-optional", !isReq);
+                  }
+                };
+                setReqTag("sizeMin", !isVBandRev);
+                setReqTag("sizeMax", !isVBandRev);
+                setReqTag("vbandSize", isVBandRev);
+              }
+              const missing = mod.getMissingRequired(revValues);
               if (missing.length > 0) {
                 missingNote.textContent = "Missing: " + missing.join(", ");
                 missingNote.classList.remove("is-hidden");

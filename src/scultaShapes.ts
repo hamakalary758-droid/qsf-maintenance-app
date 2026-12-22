@@ -3929,6 +3929,206 @@ export function translateSandPaper(values: any): { code?: string; error?: string
   return { code: lines.join("\n") };
 }
 
+export function translateTBoltClamp(values: any): { code?: string; error?: string } {
+  const clean = (val: any): string => String(val || "").trim().replace(/\s+/g, " ");
+  const parseClampSize = (raw: any): number | null => {
+    const s = clean(raw);
+    if (!s) return null;
+    const mixed = s.match(/^(\d+)[.\s-]+(\d+)\s*\/\s*(\d+)$/);
+    if (mixed) {
+      const denom = Number(mixed[3]);
+      return denom > 0 ? Number(mixed[1]) + Number(mixed[2]) / denom : null;
+    }
+    const frac = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (frac) {
+      const denom = Number(frac[2]);
+      return denom > 0 ? Number(frac[1]) / denom : null;
+    }
+    if (/^\d+(?:\.\d+)?$/.test(s)) {
+      const n = Number(s);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+    return null;
+  };
+
+  const typeCode = clean(values?.type).toUpperCase();
+  const isTwin = typeCode === "TWIN";
+  const isSpring = typeCode === "SPRING";
+  const isVBand = typeCode === "V-BAND";
+  const isLined = typeCode === "LINED";
+  const isInch = clean(values?.unit).toUpperCase() === "IN";
+
+  const rawSize = isVBand ? parseClampSize(values?.vbandSize) : parseClampSize(values?.sizeMax);
+  if (rawSize === null || rawSize <= 0) {
+    return { error: isVBand ? "size missing: V-band size" : "size missing: Max size" };
+  }
+
+  const diaMm = rawSize * (isInch ? 25.4 : 1);
+  const d = Math.max(10, Math.min(600, diaMm));
+  const rIn = d / 2;
+  const bt = Math.max(0.85, Math.min(6.5, d * 0.032));
+  const rOut = rIn + bt;
+
+  const bwBase = Math.max(8, Math.min(96, d * 0.36));
+  const bw = isTwin ? bwBase * 1.75 : (isVBand ? bwBase * 1.08 : bwBase);
+  const hb = bw / 2;
+
+  const boltR = Math.max(1.2, Math.min(13, d * 0.055));
+  const gapHalfRaw = isSpring
+    ? Math.max(boltR * 4.2, rIn * 0.38)
+    : Math.max(boltR * 1.65, rIn * 0.16);
+  const gapHalf = Math.min(rIn * 0.62, gapHalfRaw);
+  const loopOutR = boltR * 1.85;
+  const loopZ = rOut + loopOutR * 0.72;
+  const tx = gapHalf + loopOutR * 0.55;
+  const loopLen = isTwin ? bw * 0.38 : bw * 0.86;
+  const boltYs = isTwin ? [-bw * 0.24, bw * 0.24] : [0];
+
+  /* Material colors */
+  const matRaw = clean(values?.material === "__OTHER__" ? values?.materialOther : values?.material).toUpperCase();
+  const silverMat = `mat("tbc_silver", color=(0.82,0.85,0.88), metallic=0.92, roughness=0.26)`;
+  const darkCsMat = `mat("tbc_cs_dark", color=(0.28,0.32,0.37), metallic=0.86, roughness=0.38)`;
+  const msZpMat = `mat("tbc_mszp", color=(0.56,0.65,0.75), metallic=0.78, roughness=0.36)`;
+  const rubberMat = `mat("tbc_rubber", color=(0.11,0.12,0.14), metallic=0.05, roughness=0.88)`;
+
+  let bandMat = silverMat;
+  let hardwareMat = silverMat;
+  if (matRaw === "SS 304/CS") {
+    bandMat = silverMat;
+    hardwareMat = darkCsMat;
+  } else if (matRaw === "MS ZP") {
+    bandMat = msZpMat;
+    hardwareMat = msZpMat;
+  }
+
+  const lines: string[] = [`units("mm")`];
+  const gapH = rOut * 1.5;
+  const gapZ = rOut * 0.75;
+
+  /* Band body (axis along Y, gap at +Z) */
+  if (isVBand) {
+    /* True V-shaped band section: solid outer revolve minus solid inner V-groove bore minus top gap */
+    const vBackHalf = hb * 0.44;
+    const vFlangeDepth = Math.max(bt * 2.1, d * 0.085);
+    const vOuterR = rIn + vFlangeDepth;
+    const vInnerWallR = vOuterR - bt;
+    const vInnerBackHalf = Math.max(0.6, vBackHalf - bt * 0.45);
+    const cutOuterR = Math.max(0.2, rIn - 0.15);
+
+    lines.push(
+      `_vb_outer = revolve([(0,${f(-hb)}), (${f(rIn)},${f(-hb)}), (${f(vOuterR)},${f(-vBackHalf)}), (${f(vOuterR)},${f(vBackHalf)}), (${f(rIn)},${f(hb)}), (0,${f(hb)})], segs=72) | rot(90,0,0)`,
+      `_vb_bore = revolve([(0,${f(-hb - 1)}), (${f(cutOuterR)},${f(-hb - 1)}), (${f(vInnerWallR)},${f(-vInnerBackHalf)}), (${f(vInnerWallR)},${f(vInnerBackHalf)}), (${f(cutOuterR)},${f(hb + 1)}), (0,${f(hb + 1)})], segs=72) | rot(90,0,0)`,
+      `_vb_gap = box(${f(gapHalf * 2)}, ${f(bw + 4)}, ${f(gapH)}, at=(0,0,${f(gapZ)}))`,
+      `tbc_band = _vb_outer | cut(_vb_bore) | cut(_vb_gap) | ${bandMat}`
+    );
+  } else {
+    lines.push(
+      `_band_raw = pipe(${f(rOut)}, ${f(rIn)}, ${f(bw)}, segs=72) | rot(90,0,0)`,
+      `_band_gap = box(${f(gapHalf * 2)}, ${f(bw + 4)}, ${f(gapH)}, at=(0,0,${f(gapZ)}))`,
+      `tbc_band = _band_raw | cut(_band_gap) | ${bandMat}`
+    );
+  }
+
+  /* Bridge strip (saddle) tucked directly under the gap */
+  const bridgeT = Math.max(0.55, bt * 0.72);
+  const bridgeSpanHalf = Math.min(rIn * 0.88, gapHalf + loopOutR * 1.15);
+  const bridgeZMin = Math.sqrt(Math.max(1, rOut * rOut - bridgeSpanHalf * bridgeSpanHalf)) - bt * 1.2;
+  const bridgeCutH = bridgeZMin + rOut + 6;
+  const bridgeCutZ = bridgeZMin - bridgeCutH / 2;
+  lines.push(
+    `_br_raw = pipe(${f(rIn + 0.08)}, ${f(Math.max(0.4, rIn - bridgeT))}, ${f(bw * 0.94)}, segs=64) | rot(90,0,0)`,
+    `_br_cut = box(${f(rOut * 2.4)}, ${f(bw + 6)}, ${f(bridgeCutH)}, at=(0,0,${f(bridgeCutZ)}))`,
+    `tbc_bridge = _br_raw | cut(_br_cut) | ${bandMat}`
+  );
+
+  /* Optional rubber cushion liner inside the band for LINED */
+  if (isLined) {
+    const linerT = Math.max(0.8, bt * 1.1);
+    const linerOver = Math.max(0.6, bt * 0.65);
+    const linerOuter = isVBand ? rIn + 0.05 : rIn + 0.06;
+    const linerInner = Math.max(0.5, rIn - linerT);
+    lines.push(`tbc_liner = pipe(${f(linerOuter)}, ${f(linerInner)}, ${f(bw + linerOver * 2)}, segs=72) | rot(90,0,0) | ${rubberMat}`);
+  }
+
+  /* Rolled loops (trunnions), necks, T-bolt, washer, nut, and optional coil spring */
+  const washR = boltR * 2.05;
+  const washT = Math.max(0.6, boltR * 0.36);
+  const nutR = boltR * 1.72;
+  const nutT = boltR * 1.38;
+  const headR = boltR * 1.55;
+  const headT = Math.max(0.9, boltR * 0.72);
+  const tailExt = boltR * 1.6;
+  const boltStartX = -(tx + loopOutR + headT * 0.75);
+  const washX = tx + loopOutR + washT / 2 - 0.1;
+  const nutX = washX + washT / 2 + nutT / 2 - 0.05;
+  const boltEndX = nutX + nutT / 2 + tailExt;
+  const boltLen = boltEndX - boltStartX;
+  const boltMidX = (boltStartX + boltEndX) / 2;
+
+  /* Tilted neck connecting band top to trunnion loop */
+  const neckAnchorR = isVBand ? Math.max(rIn + bt, rIn + Math.max(bt * 1.4, d * 0.05)) : rOut;
+  const neckBaseZ = Math.sqrt(Math.max(1, neckAnchorR * neckAnchorR - gapHalf * gapHalf));
+  const neckLen = Math.max(loopOutR, Math.hypot(tx - gapHalf, loopZ - neckBaseZ) + bt * 0.9);
+  const neckTilt = (Math.atan2(tx - gapHalf, loopZ - neckBaseZ) * 180) / Math.PI;
+  const neckMidX = (tx + gapHalf) / 2;
+  const neckMidZ = (loopZ + neckBaseZ) / 2 - bt * 0.25;
+
+  boltYs.forEach((by, idx) => {
+    const tag = idx === 0 ? "a" : "b";
+
+    /* Left & right trunnion loops + necks (silver/zinc band material) */
+    lines.push(
+      `tbc_neck_l_${tag} = box(${f(bt * 1.2)}, ${f(loopLen)}, ${f(neckLen)}, at=(0,0,0)) | rot(0,${f(-neckTilt)},0) | move(${f(-neckMidX)},${f(by)},${f(neckMidZ)}) | ${bandMat}`,
+      `tbc_neck_r_${tag} = box(${f(bt * 1.2)}, ${f(loopLen)}, ${f(neckLen)}, at=(0,0,0)) | rot(0,${f(neckTilt)},0) | move(${f(neckMidX)},${f(by)},${f(neckMidZ)}) | ${bandMat}`,
+      `tbc_loop_l_${tag} = pipe(${f(loopOutR)}, ${f(boltR * 1.02)}, ${f(loopLen)}, segs=36) | rot(90,0,0) | move(${f(-tx)},${f(by)},${f(loopZ)}) | ${bandMat}`,
+      `tbc_loop_r_${tag} = pipe(${f(loopOutR)}, ${f(boltR * 1.02)}, ${f(loopLen)}, segs=36) | rot(90,0,0) | move(${f(tx)},${f(by)},${f(loopZ)}) | ${bandMat}`
+    );
+
+    /* T-bolt pins inside trunnions + shaft + left head + washer + hex nut */
+    lines.push(
+      `tbc_pin_l_${tag} = cyl(${f(boltR * 1.06)}, ${f(loopLen + bt * 0.35)}, segs=24) | rot(90,0,0) | move(${f(-tx)},${f(by)},${f(loopZ)}) | ${hardwareMat}`,
+      `tbc_pin_r_${tag} = cyl(${f(boltR * 1.06)}, ${f(loopLen + bt * 0.35)}, segs=24) | rot(90,0,0) | move(${f(tx)},${f(by)},${f(loopZ)}) | ${hardwareMat}`,
+      `tbc_shaft_${tag} = cyl(${f(boltR)}, ${f(boltLen)}, segs=24) | rot(0,90,0) | move(${f(boltMidX)},${f(by)},${f(loopZ)}) | ${hardwareMat}`,
+      `tbc_head_${tag} = cyl(${f(headR)}, ${f(headT)}, segs=24) | rot(0,90,0) | move(${f(boltStartX + headT / 2)},${f(by)},${f(loopZ)}) | ${hardwareMat}`,
+      `tbc_wash_${tag} = cyl(${f(washR)}, ${f(washT)}, segs=32) | rot(0,90,0) | move(${f(washX)},${f(by)},${f(loopZ)}) | ${hardwareMat}`,
+      `tbc_nut_${tag} = cyl(${f(nutR)}, ${f(nutT)}, segs=6) | rot(0,90,0) | move(${f(nutX)},${f(by)},${f(loopZ)}) | ${hardwareMat}`
+    );
+
+    /* Coil spring on the bolt between the two trunnion loops for SPRING */
+    if (isSpring) {
+      const spStart = -tx + loopOutR + Math.max(0.4, boltR * 0.28);
+      const spEnd = tx - loopOutR - Math.max(0.4, boltR * 0.28);
+      if (spEnd > spStart + 1) {
+        const coilR = boltR * 1.92;
+        const wireR = Math.max(0.42, boltR * 0.33);
+        const retT = Math.max(0.5, boltR * 0.26);
+        const turns = 5;
+        const steps = turns * 12;
+        const pts: string[] = [];
+        for (let k = 0; k <= steps; k++) {
+          const u = k / steps;
+          const ang = u * turns * Math.PI * 2;
+          const px = spStart + u * (spEnd - spStart);
+          const py = by + coilR * Math.cos(ang);
+          const pz = loopZ + coilR * Math.sin(ang);
+          pts.push(`(${f(px)},${f(py)},${f(pz)})`);
+        }
+        if (idx === 0) {
+          lines.push(`_tbc_wring = [(${f(wireR)}*cos(2*pi*i/10), ${f(wireR)}*sin(2*pi*i/10)) for i in range(10)]`);
+        }
+        lines.push(
+          `tbc_spret_l_${tag} = cyl(${f(coilR + wireR * 1.05)}, ${f(retT)}, segs=28) | rot(0,90,0) | move(${f(spStart - retT / 2)},${f(by)},${f(loopZ)}) | ${hardwareMat}`,
+          `tbc_spret_r_${tag} = cyl(${f(coilR + wireR * 1.05)}, ${f(retT)}, segs=28) | rot(0,90,0) | move(${f(spEnd + retT / 2)},${f(by)},${f(loopZ)}) | ${hardwareMat}`,
+          `tbc_spring_${tag} = sweep(_tbc_wring, [${pts.join(", ")}]) | ${hardwareMat}`
+        );
+      }
+    }
+  });
+
+  return { code: lines.join("\n") };
+}
+
+
 
 
 

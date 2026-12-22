@@ -194,17 +194,25 @@ window.QS_MODULES.push({
     return missing;
   },
 
-  /* Simple placeholder SVG drawing (real drawing comes next) */
+  /* Build technical SVG drawing for T-bolt clamp (Front View + Side View) */
   buildDrawingSvg: function (values, shortNameText) {
-    const clean = function (v) {
-      return String(v || "").trim().replace(/\s+/g, " ");
+    const v = values || {};
+    const clean = function (val) {
+      return String(val || "").trim().replace(/\s+/g, " ");
+    };
+    const upper = function (val) {
+      return clean(val).toUpperCase();
     };
     const esc = function (s) {
       return String(s)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    };
+    const f1 = function (n) {
+      return Number(n).toFixed(1).replace(/\.0$/, "");
     };
     const wrapLines = function (text, maxChars) {
       const str = clean(text);
@@ -234,13 +242,194 @@ window.QS_MODULES.push({
       return lines;
     };
 
+    const typeCode = upper(v.type);
+    const isTwin = typeCode === "TWIN";
+    const isSpring = typeCode === "SPRING";
+    const isVBand = typeCode === "V-BAND";
+    const isLined = typeCode === "LINED";
+
+    const rawMat = v.material === "__OTHER__" ? clean(v.materialOther) : clean(v.material);
+    const matKey = rawMat ? (v.material === "__OTHER__" ? "SILVER" : upper(rawMat)) : "EMPTY";
+    const unit = upper(v.unit) === "IN" ? "IN" : "MM";
+    const sizeMin = upper(v.sizeMin);
+    const sizeMax = upper(v.sizeMax);
+    const vbandSize = upper(v.vbandSize);
+
+    const sizeLabel = isVBand
+      ? ((vbandSize || "?") + unit)
+      : ((sizeMin || "?") + "-" + (sizeMax || "?") + unit);
+
+    /* Material color palettes */
+    const SILVER = {
+      bandStops: ["#8A97A6", "#F1F5F9", "#C5CFD9", "#8E9BAA", "#62707F"],
+      bandEdge: "#435060",
+      bandInner: "#556372",
+      bandFillFlat: "#CBD5E1",
+      bridgeFill: "#B8C4D0",
+      bridgeStroke: "#475569",
+      loopStops: ["#7E8B99", "#E8EEF4", "#B8C4D0", "#64748B"],
+      loopStroke: "#3F4C5A",
+      boltStops: ["#6E7B89", "#E2E8F0", "#AEB9C6", "#586575"],
+      boltStroke: "#334155",
+      nutFill: "#BFCAD6",
+      nutTop: "#E2E8F0",
+      nutBot: "#8794A3",
+      nutStroke: "#334155",
+      threadLine: "#475569"
+    };
+    const SS_CS = {
+      bandStops: SILVER.bandStops,
+      bandEdge: SILVER.bandEdge,
+      bandInner: SILVER.bandInner,
+      bandFillFlat: SILVER.bandFillFlat,
+      bridgeFill: SILVER.bridgeFill,
+      bridgeStroke: SILVER.bridgeStroke,
+      loopStops: SILVER.loopStops,
+      loopStroke: SILVER.loopStroke,
+      /* Darker bolt & nut for SS 304/CS */
+      boltStops: ["#33404F", "#8A97A6", "#566373", "#2A3441"],
+      boltStroke: "#1E293B",
+      nutFill: "#5C6878",
+      nutTop: "#8592A2",
+      nutBot: "#3E4856",
+      nutStroke: "#1E293B",
+      threadLine: "#1E293B"
+    };
+    const MS_ZP = {
+      bandStops: ["#5E7791", "#CFE0F0", "#91AAC4", "#5F7893", "#40566D"],
+      bandEdge: "#2D4257",
+      bandInner: "#3F5872",
+      bandFillFlat: "#9CB4CC",
+      bridgeFill: "#8EA8C2",
+      bridgeStroke: "#2D4257",
+      loopStops: ["#58718C", "#C5D8EB", "#87A1BC", "#455B73"],
+      loopStroke: "#2B3E54",
+      boltStops: ["#4A637D", "#BFD3E6", "#7C97B2", "#3D536B"],
+      boltStroke: "#243649",
+      nutFill: "#8CA6BF",
+      nutTop: "#B9CDE0",
+      nutBot: "#5D7690",
+      nutStroke: "#243649",
+      threadLine: "#2B3E54"
+    };
+    const EMPTY_MAT = {
+      bandStops: ["#C8D1DC", "#F5F7FA", "#E3E8EE", "#CFD7E1", "#B5C0CC"],
+      bandEdge: "#7A8899",
+      bandInner: "#8B98A8",
+      bandFillFlat: "#E2E8F0",
+      bridgeFill: "#DCE3EB",
+      bridgeStroke: "#7A8899",
+      loopStops: ["#C2CCD8", "#F1F5F9", "#DCE3EB", "#AEB9C7"],
+      loopStroke: "#728091",
+      boltStops: ["#B8C3D0", "#EEF2F6", "#D2DBE5", "#A4B1C0"],
+      boltStroke: "#64748B",
+      nutFill: "#D5DDE6",
+      nutTop: "#ECF0F4",
+      nutBot: "#B4C0CE",
+      nutStroke: "#64748B",
+      threadLine: "#7A8899"
+    };
+
+    let pal = SILVER;
+    if (matKey === "EMPTY") {
+      pal = EMPTY_MAT;
+    } else if (matKey === "SS 304/CS") {
+      pal = SS_CS;
+    } else if (matKey === "MS ZP") {
+      pal = MS_ZP;
+    }
+
+    /* Unique-prefix SVG gradients (safe for full-screen clone & image/PDF export) */
+    const defs =
+      '<defs>' +
+        '<linearGradient id="tbc-band-v" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="' + pal.bandStops[0] + '" />' +
+          '<stop offset="22%" stop-color="' + pal.bandStops[1] + '" />' +
+          '<stop offset="50%" stop-color="' + pal.bandStops[2] + '" />' +
+          '<stop offset="78%" stop-color="' + pal.bandStops[3] + '" />' +
+          '<stop offset="100%" stop-color="' + pal.bandStops[4] + '" />' +
+        '</linearGradient>' +
+        '<linearGradient id="tbc-band-h" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0%" stop-color="' + pal.bandStops[0] + '" />' +
+          '<stop offset="28%" stop-color="' + pal.bandStops[1] + '" />' +
+          '<stop offset="58%" stop-color="' + pal.bandStops[2] + '" />' +
+          '<stop offset="85%" stop-color="' + pal.bandStops[3] + '" />' +
+          '<stop offset="100%" stop-color="' + pal.bandStops[4] + '" />' +
+        '</linearGradient>' +
+        '<linearGradient id="tbc-bolt-v" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="' + pal.boltStops[0] + '" />' +
+          '<stop offset="30%" stop-color="' + pal.boltStops[1] + '" />' +
+          '<stop offset="68%" stop-color="' + pal.boltStops[2] + '" />' +
+          '<stop offset="100%" stop-color="' + pal.boltStops[3] + '" />' +
+        '</linearGradient>' +
+        '<linearGradient id="tbc-loop-v" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="' + pal.loopStops[1] + '" />' +
+          '<stop offset="48%" stop-color="' + pal.loopStops[2] + '" />' +
+          '<stop offset="100%" stop-color="' + pal.loopStops[3] + '" />' +
+        '</linearGradient>' +
+        '<linearGradient id="tbc-ring-g" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0%" stop-color="' + pal.bandStops[1] + '" />' +
+          '<stop offset="40%" stop-color="' + pal.bandStops[2] + '" />' +
+          '<stop offset="75%" stop-color="' + pal.bandStops[0] + '" />' +
+          '<stop offset="100%" stop-color="' + pal.bandStops[4] + '" />' +
+        '</linearGradient>' +
+      '</defs>';
+
+    /* Helper for numbered callout balloon + leader line */
+    function balloon(bx, by, num, tx, ty) {
+      const dx = tx - bx;
+      const dy = ty - by;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const sx = bx + (dx / dist) * 9;
+      const sy = by + (dy / dist) * 9;
+      return (
+        '<line x1="' + f1(sx) + '" y1="' + f1(sy) + '" x2="' + f1(tx) + '" y2="' + f1(ty) + '" stroke="#10302A" stroke-width="1" stroke-linecap="round" />' +
+        '<circle cx="' + f1(tx) + '" cy="' + f1(ty) + '" r="1.9" fill="#10302A" stroke="#FFFFFF" stroke-width="0.7" />' +
+        '<circle cx="' + f1(bx) + '" cy="' + f1(by) + '" r="9" fill="#FFFFFF" stroke="#10302A" stroke-width="1.25" />' +
+        '<text x="' + f1(bx) + '" y="' + f1(by + 3.6) + '" text-anchor="middle" font-size="10.2" font-weight="700" fill="#10302A">' + num + '</text>'
+      );
+    }
+
+    /* Polar to Cartesian helper (0 deg = +X, -90 deg = top) */
+    function pt(cx, cy, r, deg) {
+      const rad = deg * Math.PI / 180;
+      return { x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r };
+    }
+
+    /* Thick arc path (ring sector) from a1 to a2 clockwise */
+    function ringArcPath(cx, cy, rOut, rIn, a1, a2) {
+      const p1 = pt(cx, cy, rOut, a1);
+      const p2 = pt(cx, cy, rOut, a2);
+      const p3 = pt(cx, cy, rIn, a2);
+      const p4 = pt(cx, cy, rIn, a1);
+      const large = ((a2 - a1 + 360) % 360) > 180 ? 1 : 0;
+      return (
+        "M " + f1(p1.x) + " " + f1(p1.y) +
+        " A " + rOut + " " + rOut + " 0 " + large + " 1 " + f1(p2.x) + " " + f1(p2.y) +
+        " L " + f1(p3.x) + " " + f1(p3.y) +
+        " A " + rIn + " " + rIn + " 0 " + large + " 0 " + f1(p4.x) + " " + f1(p4.y) +
+        " Z"
+      );
+    }
+
+    /* Hex nut face helper for Side View */
+    function hexPoints(cx, cy, r) {
+      const pts = [];
+      for (let i = 0; i < 6; i++) {
+        const p = pt(cx, cy, r, i * 60 - 30);
+        pts.push(f1(p.x) + "," + f1(p.y));
+      }
+      return pts.join(" ");
+    }
+
+    /* ----- TOP SHORT TEXT (wrapped, never cut off) ----- */
     const topText = clean(shortNameText);
-    const topLines = topText ? wrapLines(topText, 36) : ["NEW T-BOLT CLAMP"];
+    const topLines = topText ? wrapLines(topText, 34) : ["NEW T-BOLT CLAMP"];
     const topColor = topText ? "#10302A" : "#94A3B8";
-    const topShift = Math.max(0, topLines.length - 1) * 15;
+    const topShift = Math.max(0, topLines.length - 1) * 16;
 
     const topSvg = topLines.map(function (line, i) {
-      const y = 24 + i * 15;
+      const y = 23 + i * 16;
       return (
         '<text x="190" y="' + y + '" text-anchor="middle" font-size="13" font-weight="700" fill="' + topColor + '">' +
           esc(line) +
@@ -248,15 +437,358 @@ window.QS_MODULES.push({
       );
     }).join("");
 
-    const boxY = 48 + topShift;
-    const totalHeight = boxY + 132;
+    /* ----- LAYOUT ANCHORS ----- */
+    const headerY = 50 + topShift;
+    const fcx = 116;          // Front view center X
+    const scx = 300;          // Side view center X
+    const cy = headerY + 114; // Ring / band center Y
+    const rOut = 52;
+    const rIn = 45;
+    const gapHalfDeg = isSpring ? 27 : 18; // gap at top (-90 deg)
+    const gapStartDeg = -90 + gapHalfDeg;  // clockwise right end of ring
+    const gapEndDeg = -90 - gapHalfDeg + 360; // clockwise left end of ring
+
+    const boltY = cy - 64;
+    const loopDx = isSpring ? 33 : 22;
+    const txL = fcx - loopDx;
+    const txR = fcx + loopDx;
+    const loopOuterR = 9.5;
+    const nutX = txR + 11.5;
+    const nutW = 12.5;
+    const nutH = 15;
+    const boltTailEnd = nutX + nutW + 10;
+
+    let frontSvg = "";
+    let sideSvg = "";
+
+    /* Subtle section divider & view headings */
+    const divTop = headerY - 12;
+    const divBot = cy + rOut + 26;
+    const viewHeadersSvg =
+      '<line x1="226" y1="' + divTop + '" x2="226" y2="' + divBot + '" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3" />' +
+      '<text x="' + fcx + '" y="' + headerY + '" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing="0.8" fill="#64748B">FRONT VIEW</text>' +
+      '<text x="' + scx + '" y="' + headerY + '" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing="0.8" fill="#64748B">SIDE VIEW</text>' +
+      (isVBand ? '<text x="' + scx + '" y="' + (headerY + 12) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#64748B">(V-section)</text>' : '') +
+      (isTwin ? '<text x="' + scx + '" y="' + (headerY + 12) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#64748B">(2 bolts)</text>' : '');
+
+    /* ----- FRONT VIEW ----- */
+    /* Soft contact shadow beneath the ring */
+    frontSvg += '<ellipse cx="' + fcx + '" cy="' + (cy + rOut + 6) + '" rx="38" ry="3.8" fill="#0F172A" opacity="0.09" />';
+
+    /* Rubber liner inside the ring (behind bridge and band) for LINED */
+    if (isLined) {
+      frontSvg +=
+        '<circle cx="' + fcx + '" cy="' + cy + '" r="42.4" fill="none" stroke="#252B33" stroke-width="5.2" />' +
+        '<circle cx="' + fcx + '" cy="' + cy + '" r="44.8" fill="none" stroke="#111827" stroke-width="0.9" />' +
+        '<circle cx="' + fcx + '" cy="' + cy + '" r="39.8" fill="none" stroke="#4B5563" stroke-width="0.9" opacity="0.7" />';
+    }
+
+    /* Bridge strip (saddle) tucked directly under the top gap */
+    const brSpanDeg = gapHalfDeg + 15;
+    const bridgePath = ringArcPath(fcx, cy, rIn + 1.2, rIn - 2.6, -90 - brSpanDeg, -90 + brSpanDeg);
+    frontSvg += '<path d="' + bridgePath + '" fill="' + pal.bridgeFill + '" stroke="' + pal.bridgeStroke + '" stroke-width="1" stroke-linejoin="round" />';
+
+    /* Main steel circular band with top gap */
+    const mainBandPath = ringArcPath(fcx, cy, rOut, rIn, gapStartDeg, gapEndDeg);
+    frontSvg += '<path d="' + mainBandPath + '" fill="url(#tbc-ring-g)" stroke="' + pal.bandEdge + '" stroke-width="1.25" stroke-linejoin="round" />';
+
+    /* Inner metallic specular rim highlight on the band */
+    const specStart = pt(fcx, cy, rOut - 2.1, gapStartDeg + 4);
+    const specEnd = pt(fcx, cy, rOut - 2.1, gapEndDeg - 4);
+    frontSvg +=
+      '<path d="M ' + f1(specStart.x) + ' ' + f1(specStart.y) + ' A ' + (rOut - 2.1) + ' ' + (rOut - 2.1) + ' 0 1 1 ' + f1(specEnd.x) + ' ' + f1(specEnd.y) +
+      '" fill="none" stroke="#FFFFFF" stroke-width="1.2" opacity="0.45" stroke-linecap="round" />';
+
+    /* Tiny spot-weld / rivet dots securing bridge strip under band ends */
+    [-1, 1].forEach(function (side) {
+      const wPt = pt(fcx, cy, (rOut + rIn) / 2, -90 + side * (gapHalfDeg + 7));
+      frontSvg += '<circle cx="' + f1(wPt.x) + '" cy="' + f1(wPt.y) + '" r="1.4" fill="' + pal.bandEdge + '" opacity="0.65" />';
+    });
+
+    /* Rolled steel ears / necks connecting band ends up to left & right loops */
+    const endL = pt(fcx, cy, rOut - 3.5, -90 - gapHalfDeg);
+    const endR = pt(fcx, cy, rOut - 3.5, -90 + gapHalfDeg);
+    frontSvg +=
+      '<path d="M ' + f1(endL.x - 3) + ' ' + f1(endL.y + 4) +
+        ' L ' + f1(txL - 4) + ' ' + f1(boltY + 5) +
+        ' L ' + f1(txL + 6) + ' ' + f1(boltY + 6) +
+        ' L ' + f1(endL.x + 5) + ' ' + f1(endL.y + 5) + ' Z" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.15" stroke-linejoin="round" />' +
+      '<path d="M ' + f1(endR.x + 3) + ' ' + f1(endR.y + 4) +
+        ' L ' + f1(txR + 4) + ' ' + f1(boltY + 5) +
+        ' L ' + f1(txR - 6) + ' ' + f1(boltY + 6) +
+        ' L ' + f1(endR.x - 5) + ' ' + f1(endR.y + 5) + ' Z" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.15" stroke-linejoin="round" />';
+
+    /* T-bolt threaded shaft passing through both loops */
+    const shaftLeft = txL - 5;
+    const shaftY = boltY - 3.3;
+    frontSvg +=
+      '<rect x="' + f1(shaftLeft) + '" y="' + f1(shaftY) + '" width="' + f1(boltTailEnd - shaftLeft) + '" height="6.6" rx="1.6" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1.05" />';
+
+    /* Thread ticks along exposed shaft (gap & protruding tail) */
+    for (let tx = txL + loopOuterR + 1; tx < txR - loopOuterR - 1; tx += 3.6) {
+      if (!isSpring) {
+        frontSvg += '<line x1="' + f1(tx) + '" y1="' + f1(shaftY + 0.7) + '" x2="' + f1(tx - 1.4) + '" y2="' + f1(shaftY + 5.9) + '" stroke="' + pal.threadLine + '" stroke-width="0.75" opacity="0.75" />';
+      }
+    }
+    for (let tx = nutX + nutW + 1.8; tx < boltTailEnd - 1.5; tx += 3.2) {
+      frontSvg += '<line x1="' + f1(tx) + '" y1="' + f1(shaftY + 0.7) + '" x2="' + f1(tx - 1.4) + '" y2="' + f1(shaftY + 5.9) + '" stroke="' + pal.threadLine + '" stroke-width="0.75" opacity="0.8" />';
+    }
+
+    /* Coil spring on the bolt between the two loops (SPRING only) */
+    if (isSpring) {
+      const spStart = txL + loopOuterR + 2;
+      const spEnd = txR - loopOuterR - 2;
+      const coils = 5;
+      const step = (spEnd - spStart) / coils;
+      /* End retainer washers */
+      frontSvg +=
+        '<rect x="' + f1(spStart - 1.4) + '" y="' + f1(boltY - 8.5) + '" width="2.4" height="17" rx="0.8" fill="' + pal.nutFill + '" stroke="' + pal.boltStroke + '" stroke-width="0.9" />' +
+        '<rect x="' + f1(spEnd - 1) + '" y="' + f1(boltY - 8.5) + '" width="2.4" height="17" rx="0.8" fill="' + pal.nutFill + '" stroke="' + pal.boltStroke + '" stroke-width="0.9" />';
+      /* Back coil strokes */
+      for (let i = 0; i < coils; i++) {
+        const x1 = spStart + i * step + step * 0.45;
+        const x2 = spStart + (i + 1) * step;
+        frontSvg += '<line x1="' + f1(x1) + '" y1="' + f1(boltY + 7.2) + '" x2="' + f1(x2) + '" y2="' + f1(boltY - 7.2) + '" stroke="' + pal.boltStroke + '" stroke-width="2.1" stroke-linecap="round" opacity="0.45" />';
+      }
+      /* Front bright coil strokes */
+      for (let i = 0; i < coils; i++) {
+        const x1 = spStart + i * step;
+        const x2 = spStart + i * step + step * 0.52;
+        frontSvg +=
+          '<line x1="' + f1(x1) + '" y1="' + f1(boltY - 7.2) + '" x2="' + f1(x2) + '" y2="' + f1(boltY + 7.2) + '" stroke="' + pal.boltStroke + '" stroke-width="3.2" stroke-linecap="round" />' +
+          '<line x1="' + f1(x1) + '" y1="' + f1(boltY - 7.2) + '" x2="' + f1(x2) + '" y2="' + f1(boltY + 7.2) + '" stroke="' + pal.boltStops[1] + '" stroke-width="1.5" stroke-linecap="round" />';
+      }
+    }
+
+    /* Two rolled trunnion loops (left & right) */
+    [txL, txR].forEach(function (tx, idx) {
+      frontSvg +=
+        '<circle cx="' + f1(tx) + '" cy="' + f1(boltY) + '" r="' + loopOuterR + '" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.25" />' +
+        '<circle cx="' + f1(tx) + '" cy="' + f1(boltY) + '" r="5.1" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1.05" />' +
+        (idx === 0
+          /* Left trunnion T-bolt cross-pin slot/dot */
+          ? '<circle cx="' + f1(tx) + '" cy="' + f1(boltY) + '" r="2.2" fill="' + pal.boltStroke + '" opacity="0.45" />'
+          /* Right trunnion hollow bushing highlight */
+          : '<circle cx="' + f1(tx - 1) + '" cy="' + f1(boltY - 1) + '" r="1.4" fill="#FFFFFF" opacity="0.55" />');
+    });
+
+    /* T-bolt outer T-cap shoulder on far left of left loop */
+    frontSvg += '<rect x="' + f1(txL - loopOuterR - 2.6) + '" y="' + f1(boltY - 6) + '" width="3.2" height="12" rx="1.4" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="0.95" />';
+
+    /* Flat washer + chamfered Hex Nut on right side */
+    frontSvg +=
+      '<rect x="' + f1(txR + loopOuterR - 0.6) + '" y="' + f1(boltY - 8.6) + '" width="2.6" height="17.2" rx="0.8" fill="' + pal.nutTop + '" stroke="' + pal.boltStroke + '" stroke-width="0.9" />' +
+      '<rect x="' + f1(nutX) + '" y="' + f1(boltY - nutH / 2) + '" width="' + nutW + '" height="' + nutH + '" rx="1.6" fill="' + pal.nutFill + '" stroke="' + pal.nutStroke + '" stroke-width="1.1" />' +
+      '<rect x="' + f1(nutX + 0.8) + '" y="' + f1(boltY - nutH / 2 + 0.8) + '" width="' + f1(nutW - 1.6) + '" height="3.8" rx="0.8" fill="' + pal.nutTop + '" opacity="0.92" />' +
+      '<rect x="' + f1(nutX + 0.8) + '" y="' + f1(boltY + nutH / 2 - 4.6) + '" width="' + f1(nutW - 1.6) + '" height="3.8" rx="0.8" fill="' + pal.nutBot + '" opacity="0.9" />' +
+      '<line x1="' + f1(nutX) + '" y1="' + f1(boltY - 3.1) + '" x2="' + f1(nutX + nutW) + '" y2="' + f1(boltY - 3.1) + '" stroke="' + pal.nutStroke + '" stroke-width="0.7" opacity="0.55" />' +
+      '<line x1="' + f1(nutX) + '" y1="' + f1(boltY + 3.1) + '" x2="' + f1(nutX + nutW) + '" y2="' + f1(boltY + 3.1) + '" stroke="' + pal.nutStroke + '" stroke-width="0.7" opacity="0.55" />';
+
+    /* Inside-the-ring dimension line & size label */
+    const dimR = isLined ? 39.2 : (rIn - 0.8);
+    const dimY = cy + 3;
+    const dimL = fcx - dimR + 2;
+    const dimRgt = fcx + dimR - 2;
+    const sizeFontSize = sizeLabel.length > 14 ? 7.2 : (sizeLabel.length > 11 ? 8.4 : (sizeLabel.length > 8 ? 9.6 : 10.5));
+    const pillW = Math.min(dimR * 2 - 10, Math.max(38, Math.round(sizeLabel.length * sizeFontSize * 0.68 + 10)));
+
+    frontSvg +=
+      '<line x1="' + f1(dimL) + '" y1="' + f1(dimY) + '" x2="' + f1(dimRgt) + '" y2="' + f1(dimY) + '" stroke="#10302A" stroke-width="1" />' +
+      '<polygon points="' + f1(dimL) + ',' + f1(dimY) + ' ' + f1(dimL + 5.5) + ',' + f1(dimY - 2.6) + ' ' + f1(dimL + 5.5) + ',' + f1(dimY + 2.6) + '" fill="#10302A" />' +
+      '<polygon points="' + f1(dimRgt) + ',' + f1(dimY) + ' ' + f1(dimRgt - 5.5) + ',' + f1(dimY - 2.6) + ' ' + f1(dimRgt - 5.5) + ',' + f1(dimY + 2.6) + '" fill="#10302A" />' +
+      '<rect x="' + f1(fcx - pillW / 2) + '" y="' + f1(dimY - 8.5) + '" width="' + pillW + '" height="17" rx="3" fill="#FFFFFF" />' +
+      '<text x="' + fcx + '" y="' + f1(dimY + sizeFontSize * 0.36) + '" text-anchor="middle" font-size="' + sizeFontSize + '" font-weight="700" fill="#10302A">' + esc(sizeLabel) + '</text>';
+
+    /* Front View Callout Balloons (zero overlap with clamp, labels or divider) */
+    frontSvg += balloon(34, boltY + 2, 4, txL - loopOuterR - 2, boltY);
+    if (isSpring) {
+      frontSvg += balloon(88, headerY + 21, 2, txL + loopOuterR - 2, boltY - 4);
+      frontSvg += balloon(144, headerY + 21, 5, fcx + 4, boltY - 7.2);
+    } else {
+      frontSvg += balloon(fcx, headerY + 21, 2, fcx, shaftY);
+    }
+    frontSvg += balloon(204, headerY + 34, 3, nutX + nutW - 2, boltY - nutH / 2 + 1);
+    const bandCallPt = pt(fcx, cy, (rOut + rIn) / 2, 40);
+    frontSvg += balloon(186, cy + 38, 1, bandCallPt.x, bandCallPt.y);
+    if (isLined) {
+      const linerCallPt = pt(fcx, cy, 42.4, 144);
+      frontSvg += balloon(42, cy + 38, 5, linerCallPt.x, linerCallPt.y);
+    }
+
+    /* ----- SIDE VIEW ----- */
+    const bw = isTwin ? 82 : (isVBand ? 58 : 54);
+    const bx0 = scx - bw / 2;
+    const byTop = cy - rOut;
+    const byBot = cy + rOut;
+    const bandH = byBot - byTop;
+
+    /* Contact shadow under side view */
+    sideSvg += '<ellipse cx="' + scx + '" cy="' + (byBot + 6) + '" rx="' + f1(bw / 2 + 8) + '" ry="3.8" fill="#0F172A" opacity="0.09" />';
+
+    /* Side View band body */
+    if (isVBand) {
+      /* Outer V-band strap with flared V-section flange profile on top & bottom */
+      const flare = 5;
+      const notch = 13;
+      const vTop = byTop + 14;
+      const vBot = byBot - 14;
+      /* Main flat outer cylindrical strap */
+      sideSvg +=
+        '<rect x="' + f1(bx0) + '" y="' + f1(vTop) + '" width="' + bw + '" height="' + f1(vBot - vTop) + '" rx="1.5" fill="url(#tbc-band-v)" stroke="' + pal.bandEdge + '" stroke-width="1.25" />' +
+        /* Top flared V-channel wall */
+        '<polygon points="' +
+          f1(bx0 - flare) + ',' + f1(vTop) + ' ' +
+          f1(bx0) + ',' + f1(byTop + 2) + ' ' +
+          f1(bx0 + notch) + ',' + f1(byTop + 2) + ' ' +
+          f1(bx0 + notch + 7) + ',' + f1(vTop - 4) + ' ' +
+          f1(bx0 + bw - notch - 7) + ',' + f1(vTop - 4) + ' ' +
+          f1(bx0 + bw - notch) + ',' + f1(byTop + 2) + ' ' +
+          f1(bx0 + bw) + ',' + f1(byTop + 2) + ' ' +
+          f1(bx0 + bw + flare) + ',' + f1(vTop) +
+        '" fill="url(#tbc-band-h)" stroke="' + pal.bandEdge + '" stroke-width="1.2" stroke-linejoin="round" />' +
+        /* Inner dark V-groove recess line at top */
+        '<polyline points="' + f1(bx0 + 6) + ',' + f1(byTop + 3) + ' ' + f1(scx) + ',' + f1(vTop - 1) + ' ' + f1(bx0 + bw - 6) + ',' + f1(byTop + 3) + '" fill="none" stroke="' + pal.bandEdge + '" stroke-width="1" stroke-dasharray="2.5 2" opacity="0.7" />' +
+        /* Bottom flared V-channel wall */
+        '<polygon points="' +
+          f1(bx0 - flare) + ',' + f1(vBot) + ' ' +
+          f1(bx0) + ',' + f1(byBot - 2) + ' ' +
+          f1(bx0 + notch) + ',' + f1(byBot - 2) + ' ' +
+          f1(bx0 + notch + 7) + ',' + f1(vBot + 4) + ' ' +
+          f1(bx0 + bw - notch - 7) + ',' + f1(vBot + 4) + ' ' +
+          f1(bx0 + bw - notch) + ',' + f1(byBot - 2) + ' ' +
+          f1(bx0 + bw) + ',' + f1(byBot - 2) + ' ' +
+          f1(bx0 + bw + flare) + ',' + f1(vBot) +
+        '" fill="url(#tbc-band-h)" stroke="' + pal.bandEdge + '" stroke-width="1.2" stroke-linejoin="round" />' +
+        /* Clean V-shape section cutaway badge right in middle of V-band face */
+        '<path d="M ' + f1(scx - 19) + ' ' + f1(cy - 13) +
+          ' L ' + f1(scx - 9) + ' ' + f1(cy + 8) +
+          ' L ' + f1(scx + 9) + ' ' + f1(cy + 8) +
+          ' L ' + f1(scx + 19) + ' ' + f1(cy - 13) +
+          ' L ' + f1(scx + 13.5) + ' ' + f1(cy - 13) +
+          ' L ' + f1(scx + 6) + ' ' + f1(cy + 2.5) +
+          ' L ' + f1(scx - 6) + ' ' + f1(cy + 2.5) +
+          ' L ' + f1(scx - 13.5) + ' ' + f1(cy - 13) + ' Z" fill="#FFFFFF" fill-opacity="0.72" stroke="' + pal.bandEdge + '" stroke-width="1.15" stroke-linejoin="round" />' +
+        '<text x="' + scx + '" y="' + f1(cy + 22) + '" text-anchor="middle" font-size="8.2" font-weight="700" fill="' + pal.bandEdge + '">V-PROFILE</text>';
+    } else {
+      /* Rubber cushion liner protruding along both outer band edges for LINED */
+      if (isLined) {
+        sideSvg +=
+          '<rect x="' + f1(bx0 - 5.5) + '" y="' + f1(byTop + 1) + '" width="6.5" height="' + f1(bandH - 2) + '" rx="2.5" fill="#252B33" stroke="#111827" stroke-width="1" />' +
+          '<rect x="' + f1(bx0 + bw - 1) + '" y="' + f1(byTop + 1) + '" width="6.5" height="' + f1(bandH - 2) + '" rx="2.5" fill="#252B33" stroke="#111827" stroke-width="1" />' +
+          '<line x1="' + f1(bx0 - 2.8) + '" y1="' + f1(byTop + 6) + '" x2="' + f1(bx0 - 2.8) + '" y2="' + f1(byBot - 6) + '" stroke="#4B5563" stroke-width="0.9" opacity="0.7" />' +
+          '<line x1="' + f1(bx0 + bw + 2.8) + '" y1="' + f1(byTop + 6) + '" x2="' + f1(bx0 + bw + 2.8) + '" y2="' + f1(byBot - 6) + '" stroke="#4B5563" stroke-width="0.9" opacity="0.7" />';
+      }
+
+      /* Cylindrical brushed steel band face */
+      sideSvg +=
+        '<rect x="' + f1(bx0) + '" y="' + f1(byTop) + '" width="' + bw + '" height="' + f1(bandH) + '" rx="2" fill="url(#tbc-band-v)" stroke="' + pal.bandEdge + '" stroke-width="1.25" />' +
+        /* Rolled/beveled left & right band edge highlights */
+        '<line x1="' + f1(bx0 + 3.5) + '" y1="' + f1(byTop + 2) + '" x2="' + f1(bx0 + 3.5) + '" y2="' + f1(byBot - 2) + '" stroke="#FFFFFF" stroke-width="1" opacity="0.45" />' +
+        '<line x1="' + f1(bx0 + bw - 3.5) + '" y1="' + f1(byTop + 2) + '" x2="' + f1(bx0 + bw - 3.5) + '" y2="' + f1(byBot - 2) + '" stroke="' + pal.bandEdge + '" stroke-width="0.8" opacity="0.35" />';
+
+      /* Center seam line / double spot-welds for TWIN */
+      if (isTwin) {
+        sideSvg +=
+          '<line x1="' + scx + '" y1="' + f1(byTop + 2) + '" x2="' + scx + '" y2="' + f1(byBot - 2) + '" stroke="' + pal.bandEdge + '" stroke-width="0.9" stroke-dasharray="4 3" opacity="0.45" />';
+        [scx - 20, scx + 20].forEach(function (wx) {
+          sideSvg +=
+            '<circle cx="' + f1(wx) + '" cy="' + f1(byTop + 14) + '" r="1.5" fill="' + pal.bandEdge + '" opacity="0.55" />' +
+            '<circle cx="' + f1(wx) + '" cy="' + f1(byTop + 24) + '" r="1.5" fill="' + pal.bandEdge + '" opacity="0.55" />';
+        });
+      } else {
+        /* Single band center spot-welds */
+        [scx - 10, scx + 10].forEach(function (wx) {
+          sideSvg += '<circle cx="' + f1(wx) + '" cy="' + f1(byTop + 16) + '" r="1.5" fill="' + pal.bandEdge + '" opacity="0.55" />';
+        });
+      }
+    }
+
+    /* Top bridge/loop + T-bolt assembly(ies) on Side View */
+    const boltPositions = isTwin ? [scx - 20, scx + 20] : [scx];
+    const saddleTop = isVBand ? (byTop + 2) : byTop;
+    boltPositions.forEach(function (bxPos) {
+      const lW = isTwin ? 26 : 36;
+      const lH = 18;
+      const lTop = saddleTop - lH + 2;
+      /* Rolled trunnion loop sleeve sitting on top of the band */
+      sideSvg +=
+        '<rect x="' + f1(bxPos - lW / 2) + '" y="' + f1(lTop) + '" width="' + lW + '" height="' + lH + '" rx="4" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.2" />' +
+        '<line x1="' + f1(bxPos - lW / 2 + 3) + '" y1="' + f1(lTop + 3.2) + '" x2="' + f1(bxPos + lW / 2 - 3) + '" y2="' + f1(lTop + 3.2) + '" stroke="#FFFFFF" stroke-width="1.2" opacity="0.5" stroke-linecap="round" />';
+
+      /* Optional coil spring bands peeking on left/right of nut in Side View */
+      if (isSpring) {
+        [-13, 13].forEach(function (ox) {
+          sideSvg +=
+            '<rect x="' + f1(bxPos + ox - 3.2) + '" y="' + f1(lTop + 2.5) + '" width="6.4" height="' + f1(lH - 5) + '" rx="1.6" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="0.85" />' +
+            '<line x1="' + f1(bxPos + ox - 2.6) + '" y1="' + f1(lTop + 6) + '" x2="' + f1(bxPos + ox + 2.6) + '" y2="' + f1(lTop + 4.5) + '" stroke="' + pal.boltStroke + '" stroke-width="0.8" />' +
+            '<line x1="' + f1(bxPos + ox - 2.6) + '" y1="' + f1(lTop + 10.5) + '" x2="' + f1(bxPos + ox + 2.6) + '" y2="' + f1(lTop + 9) + '" stroke="' + pal.boltStroke + '" stroke-width="0.8" />';
+        });
+      }
+
+      /* Axial view of washer + 6-sided hex nut + bolt shaft end centered on loop */
+      const ny = lTop + lH / 2;
+      const wR = isTwin ? 8.2 : 9.4;
+      const nR = isTwin ? 6.6 : 7.6;
+      sideSvg +=
+        '<circle cx="' + f1(bxPos) + '" cy="' + f1(ny) + '" r="' + wR + '" fill="' + pal.nutTop + '" stroke="' + pal.boltStroke + '" stroke-width="0.9" />' +
+        '<polygon points="' + hexPoints(bxPos, ny, nR) + '" fill="' + pal.nutFill + '" stroke="' + pal.nutStroke + '" stroke-width="1.05" stroke-linejoin="round" />' +
+        '<circle cx="' + f1(bxPos) + '" cy="' + f1(ny) + '" r="' + f1(nR * 0.48) + '" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="0.9" />';
+    });
+
+    /* Side View band-width dimension arrows underneath */
+    const swDimY = byBot + 15;
+    const swL = isLined ? (bx0 - 5) : (isVBand ? (bx0 - 4) : bx0);
+    const swR = isLined ? (bx0 + bw + 5) : (isVBand ? (bx0 + bw + 4) : (bx0 + bw));
+    const swCaption = isVBand ? "V-channel width" : (isTwin ? "Twin band width" : (isLined ? "Lined band width" : "Band width"));
+    sideSvg +=
+      '<line x1="' + f1(swL) + '" y1="' + f1(byBot + 4) + '" x2="' + f1(swL) + '" y2="' + f1(swDimY + 4) + '" stroke="#94A3B8" stroke-width="0.8" />' +
+      '<line x1="' + f1(swR) + '" y1="' + f1(byBot + 4) + '" x2="' + f1(swR) + '" y2="' + f1(swDimY + 4) + '" stroke="#94A3B8" stroke-width="0.8" />' +
+      '<line x1="' + f1(swL) + '" y1="' + f1(swDimY) + '" x2="' + f1(swR) + '" y2="' + f1(swDimY) + '" stroke="#10302A" stroke-width="0.95" />' +
+      '<polygon points="' + f1(swL) + ',' + f1(swDimY) + ' ' + f1(swL + 5) + ',' + f1(swDimY - 2.3) + ' ' + f1(swL + 5) + ',' + f1(swDimY + 2.3) + '" fill="#10302A" />' +
+      '<polygon points="' + f1(swR) + ',' + f1(swDimY) + ' ' + f1(swR - 5) + ',' + f1(swDimY - 2.3) + ' ' + f1(swR - 5) + ',' + f1(swDimY + 2.3) + '" fill="#10302A" />' +
+      '<text x="' + scx + '" y="' + f1(swDimY + 13) + '" text-anchor="middle" font-size="9.5" font-weight="600" fill="#64748B">' + swCaption + '</text>';
+
+    /* ----- PARTS LIST BOX ----- */
+    const legendItems = [
+      ["1", "Band"],
+      ["2", "T-bolt"],
+      ["3", "Nut"],
+      ["4", "Loop (trunnion)"]
+    ];
+    if (isSpring) legendItems.push(["5", "Spring"]);
+    if (isLined) legendItems.push(["5", "Rubber liner"]);
+
+    const rows = Math.ceil(legendItems.length / 2);
+    const legendY = swDimY + 25;
+    const legendH = 30 + rows * 21;
+
+    let legendSvg =
+      '<rect x="16" y="' + legendY + '" width="348" height="' + legendH + '" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />' +
+      '<text x="28" y="' + (legendY + 17) + '" font-size="9.5" font-weight="700" letter-spacing="0.8" fill="#64748B">PARTS</text>';
+
+    legendItems.forEach(function (item, idx) {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const lx = col === 0 ? 36 : 202;
+      const ly = legendY + 37 + row * 21;
+      legendSvg +=
+        '<circle cx="' + lx + '" cy="' + (ly - 3) + '" r="8" fill="#FFFFFF" stroke="#10302A" stroke-width="1.15" />' +
+        '<text x="' + lx + '" y="' + (ly + 0.5) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#10302A">' + item[0] + '</text>' +
+        '<text x="' + (lx + 14) + '" y="' + (ly + 0.5) + '" font-size="11" font-weight="500" fill="#1E293B">' + esc(item[1]) + '</text>';
+    });
+
+    const totalHeight = legendY + legendH + 14;
+    const ariaLabel = esc((topText || "T-bolt clamp") + " technical drawing");
 
     return (
-      '<svg viewBox="0 0 380 ' + totalHeight + '" shape-rendering="geometricPrecision" role="img" aria-label="T-bolt clamp drawing">' +
+      '<svg viewBox="0 0 380 ' + totalHeight + '" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" shape-rendering="geometricPrecision" role="img" aria-label="' + ariaLabel + '">' +
+        defs +
         '<rect x="0" y="0" width="380" height="' + totalHeight + '" fill="#FFFFFF" />' +
         topSvg +
-        '<rect x="36" y="' + boxY + '" width="308" height="106" rx="10" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5 4" />' +
-        '<text x="190" y="' + (boxY + 57) + '" text-anchor="middle" font-size="13.5" font-weight="600" fill="#64748B">Drawing comes next</text>' +
+        viewHeadersSvg +
+        frontSvg +
+        sideSvg +
+        legendSvg +
       '</svg>'
     );
   },
@@ -329,9 +861,21 @@ window.QS_MODULES.push({
 
       '<section class="card name-card card-stagger" style="--card-index: 3;">' +
         '<div class="name-card-top">' +
-          '<h2 class="name-card-title">Drawing</h2>' +
+          '<h2 class="name-card-title">Drawing &amp; 3D View</h2>' +
         '</div>' +
-        '<div id="tboltclamp-drawing-frame" class="drawing-frame"></div>' +
+        '<div style="display: flex; gap: 1rem; flex-wrap: wrap;">' +
+          '<div style="flex: 1; min-width: 260px;">' +
+            '<div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">2D Drawing</div>' +
+            '<div id="tboltclamp-drawing-frame" class="drawing-frame"></div>' +
+          '</div>' +
+          '<div style="flex: 1; min-width: 260px; display: flex; flex-direction: column;">' +
+            '<div style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">3D Interactive View (Rotate &amp; Zoom)</div>' +
+            '<div style="position: relative; flex: 1; min-height: 240px; background: #0b1311; border-radius: 8px; overflow: hidden; border: 1px solid var(--card-border);">' +
+              '<div id="tboltclamp-3d-canvas-container" style="width: 100%; height: 100%; min-height: 240px;"></div>' +
+              '<div id="tboltclamp-3d-error" style="position: absolute; inset: 0; padding: 1rem; color: #f87171; font-size: 0.85rem; background: rgba(15,23,42,0.95); display: none; z-index: 10; overflow: auto;"></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
       '</section>' +
 
       '<section class="card add-export-card card-stagger" style="--card-index: 4;">' +
@@ -488,6 +1032,11 @@ window.QS_MODULES.push({
 
     function updateDrawing() {
       drawingFrame.innerHTML = mod.buildDrawingSvg(readFieldValues(), nameBox.value);
+      const canvasContainer = document.getElementById("tboltclamp-3d-canvas-container");
+      const errorEl = document.getElementById("tboltclamp-3d-error");
+      if (canvasContainer && typeof window.renderSculta3D === "function") {
+        window.renderSculta3D(mod.id, readFieldValues(), canvasContainer, errorEl);
+      }
     }
 
     function rebuildShortFromFields() {
