@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qsf-shell-v23';
+const CACHE_NAME = 'qsf-shell-v24';
 
 const PRECACHE_URLS = [
   '/',
@@ -33,6 +33,7 @@ const PRECACHE_URLS = [
   '/material/items/tee.js',
   '/material/items/reducer.js',
   '/material/items/nipple.js',
+  '/material/items/union.js',
   '/material/items/ubolt.js',
   '/material/items/cable.js',
   '/material/items/washer.js',

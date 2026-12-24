@@ -1153,6 +1153,495 @@ export function translateNipple(values: any): { code?: string; error?: string } 
   return { code: lines.join("\n") };
 }
 
+export function translateUnion(values: any, extraArgs?: any) {
+  const rawType = resolveChoiceRaw(values?.unionType, values?.unionTypeOther).toUpperCase();
+  let unionType = "NORMAL";
+  if (rawType === "FERRULE") {
+    unionType = "FERRULE";
+  } else if (rawType === "FERRULE W 3PC" || rawType === "WELD 3PC" || rawType === "3PC" || rawType === "W 3PC") {
+    unionType = "FERRULE W 3PC";
+  } else if (rawType === "FERRULE W 5PC" || rawType === "WELD 5PC" || rawType === "5PC" || rawType === "W 5PC") {
+    unionType = "FERRULE W 5PC";
+  }
+
+  const sizeUnitRaw = cleanStr(values?.sizeUnit).toUpperCase();
+  const isMm = sizeUnitRaw === "MM";
+  const exploded = Boolean(extraArgs?.exploded || values?.exploded);
+
+  const parseSideOd = (val: any, otherVal: any): number | null => {
+    const raw = resolveChoiceRaw(val, otherVal);
+    if (!raw) return null;
+    if (isMm) {
+      const n = parseNum(raw.replace(/\s*mm$/i, ""));
+      if (n === null || n <= 0) return null;
+      return Math.max(4, Math.min(400, n));
+    }
+    const key = normalizeInchKey(val, otherVal);
+    if (!key) return null;
+    return inchToOdMm(key);
+  };
+
+  let od1 = parseSideOd(values?.size1, values?.size1Other);
+  let od2 = parseSideOd(values?.size2, values?.size2Other);
+
+  if (od1 === null && od2 === null) {
+    const fallbackOd = isMm ? (unionType === "FERRULE" ? 12 : 25) : inchToOdMm("1");
+    od1 = fallbackOd;
+    od2 = fallbackOd;
+  } else if (od1 !== null && od2 === null) {
+    od2 = od1;
+  } else if (od1 === null && od2 !== null) {
+    od1 = od2;
+  }
+
+  // Bigger end on left (-X), smaller end on right (+X)
+  const odLeft = Math.max(od1!, od2!);
+  const odRight = Math.min(od1!, od2!);
+
+  const isNormal = unionType === "NORMAL";
+  const schKey = isNormal ? (normalizeScheduleKey(values?.schedule, values?.scheduleOther) || "SCH40") : "SCH40";
+
+  const makeRadii = (od: number) => {
+    if (unionType === "FERRULE") {
+      const rOut = od / 2;
+      const wall = Math.max(1.0, Math.min(rOut * 0.36, Math.max(1.2, od * 0.11)));
+      const rIn = Math.max(0.6, rOut - wall);
+      return { od, rOut, rIn, wall };
+    }
+    return calcPipeRadii(od, scheduleWallMm(od, schKey));
+  };
+
+  const pLeft = makeRadii(odLeft);
+  const pRight = makeRadii(odRight);
+  const maxR = Math.max(pLeft.rOut, pRight.rOut);
+  const mat = fittingMaterial(values?.material, values?.materialOther);
+  const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
+  const ferruleMat = matCode === "BRASS"
+    ? `mat("ferrule", color=(0.90,0.78,0.46), metallic=0.90, roughness=0.28)`
+    : `mat("ferrule", color=(0.48,0.53,0.59), metallic=0.92, roughness=0.24)`;
+
+  const gap = exploded ? Math.max(10, maxR * 0.9) : 0;
+  const segs = 48;
+  const lines: string[] = [`units("mm")`];
+
+  const hexNutLines = (
+    name: string,
+    centerX: number,
+    width: number,
+    rOutMax: number,
+    rBore: number,
+    matExpr: string
+  ) => {
+    const acrossFlats = rOutMax * 2 + Math.max(5.5, rOutMax * 0.42);
+    const Rhex = acrossFlats / Math.sqrt(3);
+    const hw = width / 2;
+    const ch = Math.max(0.9, Math.min(width * 0.14, (Rhex - acrossFlats * 0.46)));
+    lines.push(
+      `_${name}_rnd = revolve([(0,${f(-hw)}), (${f(acrossFlats * 0.48)},${f(-hw)}), (${f(Rhex + 0.1)},${f(-hw + ch)}), (${f(Rhex + 0.1)},${f(hw - ch)}), (${f(acrossFlats * 0.48)},${f(hw)}), (0,${f(hw)})], segs=48)`
+    );
+    lines.push(
+      `_${name}_hex = cyl(${f(Rhex)}, ${f(width)}, segs=6, at=(0,0,0)) | intersect(_${name}_rnd) | rot(0,90,0)`
+    );
+    lines.push(
+      `_${name}_bore = cyl(${f(rBore)}, ${f(width + 2)}, segs=${segs}, axis=x, at=(0,0,0))`
+    );
+    lines.push(
+      `${name} = _${name}_hex | cut(_${name}_bore) | move(${f(centerX)},0,0) | ${matExpr}`
+    );
+  };
+
+  const makeWeldOrThreadEnd = (
+    name: string,
+    p: { rOut: number; rIn: number; wall: number },
+    endLen: number,
+    shoulderLen: number,
+    shoulderR: number,
+    centerX: number,
+    side: "left" | "right",
+    mode: "thread" | "weld"
+  ) => {
+    const dir = side === "left" ? 1 : -1;
+    const half = endLen / 2;
+    // Build in Z centered at 0: outer mouth at -half (left) or +half (right)
+    // After rot(0,90,0), +Z maps to +X
+    const zMouth = side === "left" ? -half : half;
+    const zInner = -zMouth;
+    const zSh = zInner - dir * shoulderLen;
+
+    const rBore = p.rIn;
+    const rO = p.rOut;
+    const pts: string[] = [];
+
+    if (mode === "weld") {
+      const bLen = Math.max(1.4, Math.min(5, p.wall * 0.78));
+      const bRad = Math.max(rBore + 0.4, rO - p.wall * 0.55);
+      const zBev = zMouth + dir * bLen;
+      pts.push(
+        `(${f(rBore)},${f(zMouth)})`,
+        `(${f(bRad)},${f(zMouth)})`,
+        `(${f(rO)},${f(zBev)})`,
+        `(${f(rO)},${f(zSh)})`,
+        `(${f(shoulderR)},${f(zSh)})`,
+        `(${f(shoulderR)},${f(zInner)})`,
+        `(${f(rBore)},${f(zInner)})`
+      );
+      lines.push(`_${name}_body = revolve([${pts.join(", ")}], segs=${segs}) | rot(0,90,0)`);
+      lines.push(`${name} = _${name}_body | move(${f(centerX)},0,0) | ${mat}`);
+    } else {
+      const tDepth = Math.max(0.6, Math.min(1.8, p.wall * 0.40, rO * 0.055));
+      const pitch = Math.max(1.15, Math.min(2.8, tDepth * 1.45));
+      const targetThd = Math.min((endLen - shoulderLen) * 0.72, Math.max(8, rO * 0.65));
+      const turns = Math.max(3, Math.min(12, Math.floor(targetThd / pitch)));
+      const thdLen = turns * pitch;
+      const rMinor = Math.max(rBore + 0.45, rO - tDepth);
+      const zThdEnd = zMouth + dir * thdLen;
+
+      pts.push(
+        `(${f(rBore)},${f(zMouth)})`,
+        `(${f(rMinor)},${f(zMouth)})`,
+        `(${f(rMinor)},${f(zThdEnd + dir * 0.15)})`,
+        `(${f(rO)},${f(zThdEnd)})`,
+        `(${f(rO)},${f(zSh)})`,
+        `(${f(shoulderR)},${f(zSh)})`,
+        `(${f(shoulderR)},${f(zInner)})`,
+        `(${f(rBore)},${f(zInner)})`
+      );
+      lines.push(`_${name}_body = revolve([${pts.join(", ")}], segs=${segs}) | rot(0,90,0)`);
+      if (side === "left") {
+        lines.push(`_${name}_thd = thread(${f(rMinor)}, ${f(rO)}, ${f(pitch)}, ${turns}, segs=24) | align_z0(0) | rot(0,90,0) | move(${f(-half)},0,0)`);
+      } else {
+        lines.push(`_${name}_thd = thread(${f(rMinor)}, ${f(rO)}, ${f(pitch)}, ${turns}, segs=24) | align_z0(0) | rot(0,-90,0) | move(${f(half)},0,0)`);
+      }
+      lines.push(`${name} = _${name}_body | add(_${name}_thd) | move(${f(centerX)},0,0) | ${mat}`);
+    }
+  };
+
+  if (unionType === "FERRULE") {
+    // Ferrule: middle body + 2 ferrule rings + 2 nuts + 2 tubes (7 separate parts)
+    const midW = Math.max(16, maxR * 1.45);
+    const nutW = Math.max(11, maxR * 0.92);
+    const ringW = Math.max(4.5, maxR * 0.36);
+    const tubeLen = Math.max(20, maxR * 2.1);
+
+    const midHole = Math.max(pLeft.rIn, pRight.rIn) * 0.95;
+    hexNutLines("body", 0, midW, maxR + 1.5, midHole, mat);
+
+    const ringBaseGap = exploded ? gap * 0.65 : 1.0;
+    const nutBaseGap = exploded ? gap * 0.75 : 1.0;
+    const tubeBaseGap = exploded ? gap * 0.85 : 0.0;
+
+    // Left ferrule ring (tapered cone facing into body)
+    const xRingL = -(midW / 2 + ringBaseGap + ringW / 2);
+    const rlO1 = pLeft.rOut + Math.max(2.0, pLeft.rOut * 0.28);
+    const rlO2 = pLeft.rOut + Math.max(0.8, pLeft.rOut * 0.12);
+    lines.push(
+      `_fl = revolve([(${f(pLeft.rOut + 0.1)},${f(-ringW / 2)}), (${f(rlO1)},${f(-ringW / 2)}), (${f(rlO2)},${f(ringW / 2)}), (${f(pLeft.rOut + 0.1)},${f(ringW / 2)})], segs=${segs}) | rot(0,90,0)`
+    );
+    lines.push(`ferrule_left = _fl | move(${f(xRingL)},0,0) | ${ferruleMat}`);
+
+    // Right ferrule ring (mirrored tapered cone facing into body)
+    const xRingR = midW / 2 + ringBaseGap + ringW / 2;
+    const rrO1 = pRight.rOut + Math.max(0.8, pRight.rOut * 0.12);
+    const rrO2 = pRight.rOut + Math.max(2.0, pRight.rOut * 0.28);
+    lines.push(
+      `_fr = revolve([(${f(pRight.rOut + 0.1)},${f(-ringW / 2)}), (${f(rrO1)},${f(-ringW / 2)}), (${f(rrO2)},${f(ringW / 2)}), (${f(pRight.rOut + 0.1)},${f(ringW / 2)})], segs=${segs}) | rot(0,90,0)`
+    );
+    lines.push(`ferrule_right = _fr | move(${f(xRingR)},0,0) | ${ferruleMat}`);
+
+    // Left & right compression nuts
+    const xNutL = -(midW / 2 + ringBaseGap + ringW + nutBaseGap + nutW / 2);
+    const xNutR = midW / 2 + ringBaseGap + ringW + nutBaseGap + nutW / 2;
+    hexNutLines("nut_left", xNutL, nutW, pLeft.rOut + 2.2, pLeft.rOut + 0.15, mat);
+    hexNutLines("nut_right", xNutR, nutW, pRight.rOut + 2.2, pRight.rOut + 0.15, mat);
+
+    // Left & right tubes
+    const xTubeL = xNutL - nutW / 2 - tubeBaseGap - tubeLen / 2;
+    const xTubeR = xNutR + nutW / 2 + tubeBaseGap + tubeLen / 2;
+    lines.push(
+      `tube_left = pipe(${f(pLeft.rOut)}, ${f(pLeft.rIn)}, ${f(tubeLen)}, segs=${segs}, at=(0,0,0)) | rot(0,90,0) | move(${f(xTubeL)},0,0) | ${mat}`
+    );
+    lines.push(
+      `tube_right = pipe(${f(pRight.rOut)}, ${f(pRight.rIn)}, ${f(tubeLen)}, segs=${segs}, at=(0,0,0)) | rot(0,90,0) | move(${f(xTubeR)},0,0) | ${mat}`
+    );
+  } else if (unionType === "FERRULE W 5PC") {
+    // 5PC: 2 weld end pieces + 2 nuts + 1 removable middle body
+    const midW = Math.max(18, maxR * 1.4);
+    const nutW = Math.max(12, maxR * 0.85);
+    const endLen = Math.max(22, maxR * 1.7);
+    const shLen = Math.max(5.5, maxR * 0.35);
+
+    const midHole = Math.max(pLeft.rIn, pRight.rIn);
+    const midR = maxR + Math.max(2.5, maxR * 0.16);
+    const ch = Math.max(1.0, Math.min(3.5, midW * 0.09));
+    lines.push(
+      `_mid_body = revolve([(${f(midHole)},${f(-midW / 2)}), (${f(midR - ch)},${f(-midW / 2)}), (${f(midR)},${f(-midW / 2 + ch)}), (${f(midR)},${f(midW / 2 - ch)}), (${f(midR - ch)},${f(midW / 2)}), (${f(midHole)},${f(midW / 2)})], segs=${segs}) | rot(0,90,0)`
+    );
+    lines.push(`body = _mid_body | move(0,0,0) | ${mat}`);
+
+    const nutGap = exploded ? gap * 0.72 : 1.0;
+    const endGap = exploded ? gap * 0.88 : 1.2;
+
+    const xNutL = -(midW / 2 + nutGap + nutW / 2);
+    const xNutR = midW / 2 + nutGap + nutW / 2;
+    hexNutLines("nut_left", xNutL, nutW, pLeft.rOut + 2.5, pLeft.rOut + 0.3, mat);
+    hexNutLines("nut_right", xNutR, nutW, pRight.rOut + 2.5, pRight.rOut + 0.3, mat);
+
+    const xEndL = xNutL - nutW / 2 - endGap - endLen / 2;
+    const xEndR = xNutR + nutW / 2 + endGap + endLen / 2;
+    makeWeldOrThreadEnd("end_left", pLeft, endLen, shLen, pLeft.rOut + Math.max(3, pLeft.rOut * 0.24), xEndL, "left", "weld");
+    makeWeldOrThreadEnd("end_right", pRight, endLen, shLen, pRight.rOut + Math.max(3, pRight.rOut * 0.24), xEndR, "right", "weld");
+  } else if (unionType === "FERRULE W 3PC") {
+    // FERRULE W 3PC: 2 weld end pieces + 1 central hex nut (3 parts) — unchanged
+    const nutW = Math.max(16, maxR * 1.18);
+    const endLen = Math.max(24, maxR * 1.85);
+    const shLen = Math.max(5.5, maxR * 0.36);
+
+    const nutHole = Math.max(pLeft.rOut, pRight.rOut) * 0.98 + 0.4;
+    hexNutLines("nut", 0, nutW, maxR + 2.6, nutHole, mat);
+
+    const endGap = exploded ? gap : 0.8;
+    const xEndL = -(nutW / 2 + endGap + endLen / 2);
+    const xEndR = nutW / 2 + endGap + endLen / 2;
+
+    makeWeldOrThreadEnd(
+      "end_left",
+      pLeft,
+      endLen,
+      shLen,
+      pLeft.rOut + Math.max(3.5, pLeft.rOut * 0.26),
+      xEndL,
+      "left",
+      "weld"
+    );
+    makeWeldOrThreadEnd(
+      "end_right",
+      pRight,
+      endLen,
+      shLen,
+      pRight.rOut + Math.max(3.5, pRight.rOut * 0.26),
+      xEndR,
+      "right",
+      "weld"
+    );
+  } else {
+    // NORMAL (threaded) 3-part octagonal pipe union matching reference dimensions
+    const UNION_NORMAL_DIMS_IN: Array<{ inch: number; B: number; L: number }> = [
+      { inch: 0.125, B: 1.375, L: 1.625 },
+      { inch: 0.25,  B: 1.375, L: 1.625 },
+      { inch: 0.375, B: 1.625, L: 1.750 },
+      { inch: 0.5,   B: 1.813, L: 2.000 },
+      { inch: 0.75,  B: 2.250, L: 2.313 },
+      { inch: 1.0,   B: 2.563, L: 2.500 },
+      { inch: 1.25,  B: 3.063, L: 2.813 },
+      { inch: 2.0,   B: 4.063, L: 3.438 }
+    ];
+
+    const lookupNormalDimsMm = (odMm: number): { B: number; L: number } => {
+      // Convert OD back to closest nominal inch size for table lookup/interpolation
+      let nomIn = NaN;
+      const entries = Object.keys(PIPE_INCH_OD_MM);
+      let bestDiff = Infinity;
+      for (const k of entries) {
+        const diff = Math.abs(PIPE_INCH_OD_MM[k] - odMm);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          nomIn = parseInchNumeric(k);
+        }
+      }
+      if (isNaN(nomIn) || bestDiff > 8) {
+        nomIn = Math.max(0.125, (odMm - 6) / 25.4);
+      }
+
+      const tbl = UNION_NORMAL_DIMS_IN;
+      if (nomIn <= tbl[0].inch) {
+        return { B: tbl[0].B * 25.4, L: tbl[0].L * 25.4 };
+      }
+      for (let i = 0; i < tbl.length - 1; i++) {
+        const a = tbl[i];
+        const b = tbl[i + 1];
+        if (Math.abs(nomIn - a.inch) < 0.01) return { B: a.B * 25.4, L: a.L * 25.4 };
+        if (Math.abs(nomIn - b.inch) < 0.01) return { B: b.B * 25.4, L: b.L * 25.4 };
+        if (nomIn > a.inch && nomIn < b.inch) {
+          const t = (nomIn - a.inch) / (b.inch - a.inch);
+          return {
+            B: (a.B + (b.B - a.B) * t) * 25.4,
+            L: (a.L + (b.L - a.L) * t) * 25.4
+          };
+        }
+      }
+      const last = tbl[tbl.length - 1];
+      const scale = nomIn / last.inch;
+      return {
+        B: last.B * (0.35 + 0.65 * scale) * 25.4,
+        L: last.L * (0.55 + 0.45 * scale) * 25.4
+      };
+    };
+
+    const dMain = lookupNormalDimsMm(odLeft);
+    const dEndA = lookupNormalDimsMm(odLeft);
+    const dEndB = lookupNormalDimsMm(odRight);
+
+    const cosOct = Math.cos(Math.PI / 8); // ~0.92388
+    const B = dMain.B;                    // Nut width across flats (bigger end)
+    const L = dMain.L;                    // Total assembled length
+    const RoctNut = (B / 2) / cosOct;
+
+    // Octagon end body across-flats proportional to each end's own size, strictly smaller than nut
+    const afA = Math.min(B * 0.78, Math.max(pLeft.rOut * 2 + 5.5, dEndA.B * 0.70));
+    const afB = Math.min(B * 0.78, Math.max(pRight.rOut * 2 + 5.5, dEndB.B * 0.70));
+    const RoctA = (afA / 2) / cosOct;
+    const RoctB = (afB / 2) / cosOct;
+
+    // Axial lengths matching compact total length L when together
+    const nutW = L * 0.38;
+    const bodyLenA = (L - nutW) / 2;
+    const bodyLenB = (L - nutW) / 2;
+    const collarLen = Math.max(2.2, Math.min(nutW * 0.24, L * 0.085));
+    const seatLen = Math.max(1.8, Math.min(nutW * 0.18, L * 0.068));
+    const spigotLen = Math.max(5.0, Math.min(nutW * 0.50, nutW - (collarLen + seatLen) - 1.0));
+
+    // Internal bore radii & female thread dimensions (open bore at both ends)
+    const boreA = Math.max(1.8, Math.min(pLeft.rIn, afA * 0.39));
+    const boreB = Math.max(1.8, Math.min(pRight.rIn, afB * 0.39));
+    const makeFemThd = (rBore: number, af: number, lenAvail: number) => {
+      const wall = Math.max(1.5, af / 2 - rBore);
+      const depth = Math.max(0.55, Math.min(1.6, wall * 0.24, rBore * 0.14));
+      const pitch = Math.max(1.2, Math.min(2.6, depth * 1.55));
+      const tLen = Math.max(pitch * 3, lenAvail * 0.72);
+      const turns = Math.max(3, Math.min(8, Math.floor(tLen / pitch)));
+      const rMinor = Math.max(0.5, rBore - 0.12);
+      const rMajor = Math.min(af / 2 - 1.2, rBore + depth);
+      return { pitch, turns, actualLen: turns * pitch, rMinor, rMajor };
+    };
+    const fThdA = makeFemThd(boreA, afA, bodyLenA);
+    const fThdB = makeFemThd(boreB, afB, bodyLenB);
+
+    // Joint-side collar/seat (End A) & male thread (End B) — strictly inside the nut bore
+    const nutLipR = Math.min(B / 2 - 3.0, Math.max(RoctA * 0.86, boreA + 3.0));
+    const collarR = Math.min(B / 2 - 1.8, Math.max(afA / 2 + 1.8, nutLipR + 1.4));
+    const seatR = Math.min(collarR - 0.6, Math.max(boreA + 2.2, afA * 0.44));
+
+    const maleMajorR = Math.min(B / 2 - 2.2, Math.max(collarR - 0.5, afB / 2 + 1.6, boreB + 2.8));
+    const maleDepth = Math.max(0.65, Math.min(1.75, (maleMajorR - boreB) * 0.28));
+    const malePitch = Math.max(1.3, Math.min(2.8, maleDepth * 1.5));
+    const maleTurns = Math.max(3, Math.min(9, Math.floor((spigotLen * 0.84) / malePitch)));
+    const maleThdLen = maleTurns * malePitch;
+    const maleMinorR = Math.max(boreB + 1.1, maleMajorR - maleDepth);
+
+    // Apart spacing guarantees collar/seat & male thread are fully visible outside the nut
+    const sepA = exploded ? Math.max(16, B * 0.34) : 0;
+    const sepB = exploded ? Math.max(16, B * 0.34) : 0;
+
+    // 1. NUT (large 8-sided nut centered at x=0, wider than both ends)
+    const nutHw = nutW / 2;
+    const nutCh = Math.max(1.1, Math.min(nutW * 0.14, (RoctNut - B / 2) * 1.15));
+    const nutThreadInnerR = maleMajorR + 0.15;
+    const nutLipLen = Math.max(3.8, nutW * 0.24);
+    lines.push(
+      `_un_nut_rnd = revolve([(0,${f(-nutHw)}), (${f(B * 0.48)},${f(-nutHw)}), (${f(RoctNut + 0.2)},${f(-nutHw + nutCh)}), (${f(RoctNut + 0.2)},${f(nutHw - nutCh)}), (${f(B * 0.48)},${f(nutHw)}), (0,${f(nutHw)})], segs=48)`
+    );
+    lines.push(
+      `_un_nut_oct = cyl(${f(RoctNut)}, ${f(nutW)}, segs=8, at=(0,0,0)) | intersect(_un_nut_rnd) | rot(0,90,0)`
+    );
+    // Stepped internal bore: narrower retaining lip on End A (-X), wide bore on End B (+X)
+    const nutBorePts = [
+      `(0,${f(-nutHw - 0.5)})`,
+      `(${f(nutLipR)},${f(-nutHw - 0.5)})`,
+      `(${f(nutLipR)},${f(-nutHw + nutLipLen)})`,
+      `(${f(nutThreadInnerR)},${f(-nutHw + nutLipLen)})`,
+      `(${f(nutThreadInnerR)},${f(nutHw + 0.5)})`,
+      `(0,${f(nutHw + 0.5)})`
+    ];
+    lines.push(
+      `_un_nut_bore = revolve([${nutBorePts.join(", ")}], segs=${segs}) | rot(0,90,0)`
+    );
+    lines.push(`nut = _un_nut_oct | cut(_un_nut_bore) | ${mat}`);
+
+    // 2. END A (left): short 8-sided body, female inside thread, collar + rounded seat face
+    // Local frame: z=0 at nut-facing shoulder of body, body extends to -bodyLenA, collar/seat extend to +(collarLen+seatLen)
+    const aCh = Math.max(0.8, Math.min(bodyLenA * 0.12, (RoctA - afA / 2) * 1.1));
+    lines.push(
+      `_un_a_rnd = revolve([(0,${f(-bodyLenA)}), (${f(afA * 0.47)},${f(-bodyLenA)}), (${f(RoctA + 0.2)},${f(-bodyLenA + aCh)}), (${f(RoctA + 0.2)},${f(-aCh)}), (${f(afA * 0.47)},0), (0,0)], segs=48)`
+    );
+    lines.push(
+      `_un_a_oct = cyl(${f(RoctA)}, ${f(bodyLenA)}, segs=8, z0=${f(-bodyLenA)}) | intersect(_un_a_rnd) | rot(0,90,0)`
+    );
+    // Collar + rounded spherical/arc seat face profile (5-point smooth convex curve)
+    const seatSteps = 5;
+    const seatPts: string[] = [
+      `(${f(boreA)},0)`,
+      `(${f(collarR)},0)`,
+      `(${f(collarR)},${f(collarLen)})`,
+      `(${f(seatR)},${f(collarLen)})`
+    ];
+    for (let i = 1; i <= seatSteps; i++) {
+      const ang = (i / seatSteps) * (Math.PI / 2);
+      const rPt = boreA + (seatR - boreA) * Math.cos(ang);
+      const zPt = collarLen + seatLen * Math.sin(ang);
+      seatPts.push(`(${f(rPt)},${f(zPt)})`);
+    }
+    seatPts.push(`(${f(boreA)},${f(collarLen)})`);
+    lines.push(
+      `_un_a_seat = revolve([${seatPts.join(", ")}], segs=${segs}) | rot(0,90,0)`
+    );
+    lines.push(
+      `_un_a_bore = cyl(${f(boreA)}, ${f(bodyLenA + collarLen + seatLen + 3)}, segs=${segs}, z0=${f(-bodyLenA - 1.5)}) | rot(0,90,0)`
+    );
+    lines.push(
+      `_un_a_thd = thread(${f(fThdA.rMinor)}, ${f(fThdA.rMajor)}, ${f(fThdA.pitch)}, ${fThdA.turns}, segs=24) | align_z0(${f(-bodyLenA - 0.3)}) | rot(0,90,0)`
+    );
+    // Together: body's right shoulder sits at x = -nutHw - 0.2 so collar & seat sit hidden inside the nut
+    // Apart: shift left so rounded seat clears nut left face by sepA
+    const xEndAShift = exploded
+      ? (-nutHw - sepA - (collarLen + seatLen))
+      : (-nutHw - 0.2);
+    lines.push(
+      `end_a = _un_a_oct | add(_un_a_seat) | cut(_un_a_bore) | cut(_un_a_thd) | move(${f(xEndAShift)},0,0) | ${mat}`
+    );
+
+    // 3. END B (right): short 8-sided body, female inside thread, male thread on joint side
+    // Local frame: z=0 at nut-facing shoulder of body, body extends to +bodyLenB, male spigot extends to -spigotLen
+    const bCh = Math.max(0.8, Math.min(bodyLenB * 0.12, (RoctB - afB / 2) * 1.1));
+    lines.push(
+      `_un_b_rnd = revolve([(0,0), (${f(afB * 0.47)},0), (${f(RoctB + 0.2)},${f(bCh)}), (${f(RoctB + 0.2)},${f(bodyLenB - bCh)}), (${f(afB * 0.47)},${f(bodyLenB)}), (0,${f(bodyLenB)})], segs=48)`
+    );
+    lines.push(
+      `_un_b_oct = cyl(${f(RoctB)}, ${f(bodyLenB)}, segs=8, z0=0) | intersect(_un_b_rnd) | rot(0,90,0)`
+    );
+    // Male spigot core (revolve with chamfered leading edge) + helical thread on joint side (-X)
+    const leadCh = Math.max(0.8, maleDepth * 0.9);
+    const spigPts = [
+      `(${f(boreB)},${f(-spigotLen)})`,
+      `(${f(maleMinorR - leadCh * 0.35)},${f(-spigotLen)})`,
+      `(${f(maleMinorR)},${f(-spigotLen + leadCh)})`,
+      `(${f(maleMinorR)},0.3)`,
+      `(${f(boreB)},0.3)`
+    ];
+    lines.push(
+      `_un_b_spig = revolve([${spigPts.join(", ")}], segs=${segs}) | rot(0,90,0)`
+    );
+    lines.push(
+      `_un_b_mthd = thread(${f(maleMinorR)}, ${f(maleMajorR)}, ${f(malePitch)}, ${maleTurns}, segs=24) | align_z0(${f(-spigotLen + leadCh * 0.5)}) | rot(0,90,0)`
+    );
+    lines.push(
+      `_un_b_bore = cyl(${f(boreB)}, ${f(bodyLenB + spigotLen + 3)}, segs=${segs}, z0=${f(-spigotLen - 1.5)}) | rot(0,90,0)`
+    );
+    lines.push(
+      `_un_b_fthd = thread(${f(fThdB.rMinor)}, ${f(fThdB.rMajor)}, ${f(fThdB.pitch)}, ${fThdB.turns}, segs=24) | align_z0(${f(bodyLenB - fThdB.actualLen + 0.3)}) | rot(0,90,0)`
+    );
+    // Together: body's left shoulder sits at x = +nutHw + 0.2 so male joint thread sits hidden inside the nut
+    // Apart: shift right so male thread tip clears nut right face by sepB
+    const xEndBShift = exploded
+      ? (nutHw + sepB + spigotLen)
+      : (nutHw + 0.2);
+    lines.push(
+      `end_b = _un_b_oct | add(_un_b_spig) | add(_un_b_mthd) | cut(_un_b_bore) | cut(_un_b_fthd) | move(${f(xEndBShift)},0,0) | ${mat}`
+    );
+  }
+
+  return { code: lines.join("\n") };
+}
+
 function resolveClampFinishMat(values: any): string {
   const fin = resolveChoiceRaw(values?.finish, values?.finishOther).toUpperCase();
   if (fin === "HDG") {
@@ -2746,9 +3235,31 @@ function buildDrillShankCuts(
   shankR: number,
   shankLen: number,
   lines: string[],
-  cuts: string[]
+  cuts: string[],
+  adds: string[] = []
 ): void {
   const s = cleanStr(shankCode).toUpperCase();
+
+  const cutHexShank = (hexEnd: number, prefix: string): { hexR: number; hexCornerR: number } => {
+    const hexR = shankR * 0.81; // flat-to-center (across flats = 1.62 * shankR)
+    const hexCornerR = hexR / Math.cos(Math.PI / 6); // ~0.935 * shankR (< shankR)
+    const len = Math.max(2, hexEnd + 1.0);
+    lines.push(`_${prefix}_outer = cyl(${f(shankR + 1.5)}, ${f(len)}, segs=36, z0=-1)`);
+    lines.push(`_${prefix}_core = cyl(${f(hexCornerR)}, ${f(len + 2)}, segs=6, z0=-2)`);
+    lines.push(`_${prefix}_sleeve = _${prefix}_outer | cut(_${prefix}_core)`);
+    cuts.push(`_${prefix}_sleeve`);
+    return { hexR, hexCornerR };
+  };
+
+  const cutAnnularGroove = (name: string, zCenter: number, grooveW: number, innerR: number): void => {
+    const z0 = zCenter - grooveW / 2;
+    const outerR = shankR + 1.5;
+    lines.push(`_${name}_o = cyl(${f(outerR)}, ${f(grooveW)}, segs=36, z0=${f(z0)})`);
+    lines.push(`_${name}_i = cyl(${f(innerR)}, ${f(grooveW + 2)}, segs=36, z0=${f(z0 - 1)})`);
+    lines.push(`_${name} = _${name}_o | cut(_${name}_i)`);
+    cuts.push(`_${name}`);
+  };
+
   if (s === "SDS+") {
     /* 2 opposite open rear drive grooves + 2 opposite closed locking-ball slots (90° apart) */
     const openR = Math.max(0.55, shankR * 0.24);
@@ -2787,6 +3298,104 @@ function buildDrillShankCuts(
     lines.push(`_w_f1 = box(${f(cutDepth)}, ${f(cutW)}, ${f(flatLen)}, at=(${f(off)},0,${f(cz)}))`);
     lines.push(`_w_f2 = box(${f(cutW)}, ${f(cutDepth)}, ${f(flatLen)}, at=(0,${f(off)},${f(cz)}))`);
     cuts.push("_w_f1", "_w_f2");
+  } else if (s === "STRAIGHT") {
+    /* Plain round shank — no cuts */
+  } else if (s === "REDUCED") {
+    /* Thinner round rear end after a clean shoulder */
+    const rEnd = Math.max(0.7, shankR * 0.72);
+    const shoulderZ = Math.max(3, shankLen * 0.72);
+    lines.push(`_red_o = cyl(${f(shankR + 1.5)}, ${f(shoulderZ + 1)}, segs=40, z0=-1)`);
+    lines.push(`_red_i = cyl(${f(rEnd)}, ${f(shoulderZ + 3)}, segs=40, z0=-2)`);
+    lines.push(`_red_cut = _red_o | cut(_red_i)`);
+    cuts.push("_red_cut");
+  } else if (s === "1/2 REDUCED") {
+    /* Half-diameter round rear end after a clean shoulder */
+    const rEnd = Math.max(0.6, shankR * 0.50);
+    const shoulderZ = Math.max(3, shankLen * 0.72);
+    lines.push(`_hred_o = cyl(${f(shankR + 1.5)}, ${f(shoulderZ + 1)}, segs=40, z0=-1)`);
+    lines.push(`_hred_i = cyl(${f(rEnd)}, ${f(shoulderZ + 3)}, segs=40, z0=-2)`);
+    lines.push(`_hred_cut = _hred_o | cut(_hred_i)`);
+    cuts.push("_hred_cut");
+  } else if (s === "TRI-FLATS") {
+    /* 3 evenly spaced flat clamping faces at 120° */
+    const flatZ0 = Math.max(shankLen * 0.14, 1.2);
+    const flatZ1 = Math.max(flatZ0 + 2, shankLen * 0.86);
+    const flatLen = flatZ1 - flatZ0;
+    const flatDist = shankR * 0.76;
+    const cutDepth = shankR * 1.2;
+    const cutW = shankR * 2.4;
+    const cz = (flatZ0 + flatZ1) / 2;
+    const off = flatDist + cutDepth / 2;
+    for (let i = 0; i < 3; i++) {
+      const deg = i * 120;
+      const rad = (deg * Math.PI) / 180;
+      const cx = off * Math.cos(rad);
+      const cy = off * Math.sin(rad);
+      lines.push(`_tf_${i} = box(${f(cutDepth)}, ${f(cutW)}, ${f(flatLen)}) | rot(0,0,${f(deg)}) | move(${f(cx)},${f(cy)},${f(cz)})`);
+      cuts.push(`_tf_${i}`);
+    }
+  } else if (s === "HEX DIN3126.C") {
+    /* Hex shank with 2 small ball-retaining dimples on opposite flats */
+    const hexEnd = shankLen * 0.86;
+    const { hexR } = cutHexShank(hexEnd, "hc");
+    const dimpR = Math.max(0.45, shankR * 0.24);
+    const dimpZ = shankLen * 0.42;
+    const dimpOff = hexR + dimpR * 0.48;
+    lines.push(`_hc_d1 = sphere(${f(dimpR)}, segs=16, at=(0,${f(dimpOff)},${f(dimpZ)}))`);
+    lines.push(`_hc_d2 = sphere(${f(dimpR)}, segs=16, at=(0,${f(-dimpOff)},${f(dimpZ)}))`);
+    cuts.push("_hc_d1", "_hc_d2");
+  } else if (s === "HEX DIN3126.E") {
+    /* Hex shank with one annular retaining groove */
+    const hexEnd = shankLen * 0.86;
+    const { hexR } = cutHexShank(hexEnd, "he");
+    const grooveW = Math.max(1.6, shankLen * 0.13);
+    const grooveZ = shankLen * 0.36;
+    cutAnnularGroove("he_grv", grooveZ, grooveW, hexR * 0.78);
+  } else if (s === "DOUBLE R HEX") {
+    /* Hex shank with two annular retaining grooves */
+    const hexEnd = shankLen * 0.86;
+    const { hexR } = cutHexShank(hexEnd, "drh");
+    const grooveW = Math.max(1.4, shankLen * 0.11);
+    cutAnnularGroove("drh_g1", shankLen * 0.28, grooveW, hexR * 0.78);
+    cutAnnularGroove("drh_g2", shankLen * 0.60, grooveW, hexR * 0.78);
+  } else if (s === "THREADED HEX") {
+    /* Hex shank followed by a rear threaded stud */
+    const hexEnd = shankLen * 0.86;
+    const { hexR } = cutHexShank(hexEnd, "thx");
+    const studMajorR = Math.max(0.65, hexR * 0.62);
+    const studDepth = Math.max(0.18, Math.min(0.65, studMajorR * 0.20));
+    const studMinorR = Math.max(0.4, studMajorR - studDepth);
+    const studPitch = Math.max(0.55, Math.min(2.0, studDepth * 2.2));
+    const studLen = Math.max(4, shankLen * 0.42);
+    const turns = Math.max(3, Math.min(10, Math.floor((studLen * 0.82) / studPitch)));
+    const ch = Math.min(studMinorR * 0.25, 0.7);
+    lines.push(
+      `_thx_core = revolve([(0,${f(-studLen)}), (${f(studMinorR - ch)},${f(-studLen)}), (${f(studMinorR)},${f(-studLen + ch)}), (${f(studMinorR)},0.4), (0,0.4)], segs=28)`
+    );
+    lines.push(
+      `_thx_thd = thread(${f(studMinorR)}, ${f(studMajorR)}, ${f(studPitch)}, ${turns}, segs=20) | align_z0(${f(-studLen + ch * 0.5)})`
+    );
+    lines.push(`_thx_stud = _thx_core | add(_thx_thd)`);
+    adds.push("_thx_stud");
+  } else if (s === "MORSE TAPER") {
+    /* Tapered rear shank with a flat driving tang at the end */
+    const rTip = Math.max(0.65, shankR * 0.60);
+    const taperEnd = Math.max(4, shankLen * 0.90);
+    const slope = (shankR - rTip) / taperEnd;
+    const rBot = Math.max(0.3, rTip - slope * 0.5);
+    const rTop = shankR + slope * 0.5;
+    lines.push(`_mt_o = cyl(${f(shankR + 1.5)}, ${f(taperEnd + 0.6)}, segs=40, z0=-0.3)`);
+    lines.push(`_mt_i = cone(${f(rBot)}, ${f(rTop)}, ${f(taperEnd + 1.0)}, segs=40, z0=-0.5)`);
+    lines.push(`_mt_taper = _mt_o | cut(_mt_i)`);
+    const tangLen = Math.max(2.5, shankLen * 0.24);
+    const tangHalfThick = Math.max(0.4, rTip * 0.36);
+    const cutDepth = shankR * 1.6;
+    const cutW = shankR * 2.6;
+    const off = tangHalfThick + cutDepth / 2;
+    const cz = tangLen / 2 - 0.5;
+    lines.push(`_mt_t1 = box(${f(cutDepth)}, ${f(cutW)}, ${f(tangLen + 1.0)}, at=(${f(off)},0,${f(cz)}))`);
+    lines.push(`_mt_t2 = box(${f(cutDepth)}, ${f(cutW)}, ${f(tangLen + 1.0)}, at=(${f(-off)},0,${f(cz)}))`);
+    cuts.push("_mt_taper", "_mt_t1", "_mt_t2");
   }
 }
 
@@ -2797,7 +3406,25 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
   const d = parseNum(values?.diameter);
   const L = parseNum(values?.length);
 
-  const validTypes = ["METAL", "CONCRETE", "COUNTER CENTER", "ANNULAR CUTTER"];
+  const validTypes = [
+    "METAL",
+    "CONCRETE",
+    "COUNTER CENTER",
+    "ANNULAR CUTTER",
+    "MULTI-MATERIAL",
+    "TILE",
+    "WOOD",
+    "AUGER",
+    "SPADE",
+    "FORSTNER",
+    "MORTICE",
+    "COUNTERSINK",
+    "COUNTERBORE",
+    "STEP",
+    "HOLE SAW",
+    "CORE",
+    "STRAIGHT-FLUTED",
+  ];
   const missing: string[] = [];
   if (!typeRaw || validTypes.indexOf(typeRaw) === -1) missing.push("Type");
   if (d === null || d <= 0) missing.push("Diameter");
@@ -2808,7 +3435,8 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
   }
 
   const dia = d!;
-  const len = L!;
+  const realLen = L!;
+  const len = Math.max(6 * dia, Math.min(20 * dia, realLen));
   const r = dia / 2;
   const bodyMat = drillBitMaterial(matRaw);
   const carbideMat = `mat("carbide", color=(0.20,0.23,0.27), metallic=0.92, roughness=0.28)`;
@@ -2860,12 +3488,13 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
     const ch = Math.min(shankR * 0.20, shankLen * 0.08, 1.5);
 
     const bodyCuts: string[] = [];
+    const bodyAdds: string[] = [];
     lines.push(
       `_shank = revolve([(0,0), (${f(shankR - ch)},0), (${f(shankR)},${f(ch)}), (${f(shankR)},${f(zCol0 + 0.5)}), (0,${f(zCol0 + 0.5)})], segs=36)`
     );
     lines.push(`_collar = cyl(${f(r * 1.02)}, ${f(collarLen + 0.8)}, segs=36, z0=${f(zCol0 - 0.3)})`);
     lines.push(`_shaft = cyl(${f(bodyR)}, ${f(Math.max(2, zHead0 - zCol1 + 1.0))}, segs=36, z0=${f(zCol1 - 0.4)})`);
-    buildDrillShankCuts(shankRaw, shankR, shankLen, lines, bodyCuts);
+    buildDrillShankCuts(shankRaw, shankR, shankLen, lines, bodyCuts, bodyAdds);
 
     const fluteLen = Math.max(4, zHead0 - zCol1);
     const turns = Math.max(0.85, Math.min(4.2, fluteLen / Math.max(dia * 2.4, 10)));
@@ -2874,6 +3503,7 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
 
     let bExpr = "_shank | add(_collar) | add(_shaft)";
     for (const c of bodyCuts) bExpr += ` | cut(${c})`;
+    for (const a of bodyAdds) bExpr += ` | add(${a})`;
     lines.push(`body = ${bExpr} | rot(0,90,0) | ${bodyMat}`);
     lines.push(`braze = cyl(${f(tipR * 1.01)}, ${f(Math.max(0.8, Math.min(2.2, dia * 0.12)))}, segs=36, z0=${f(zHead0 - 0.4)}) | rot(0,90,0) | ${brazeMat}`);
 
@@ -2906,10 +3536,11 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
     const ch = Math.min(bodyR * 0.20, shankLen * 0.08, 1.4);
 
     const cuts: string[] = [];
+    const adds: string[] = [];
     lines.push(
       `_cc_prof = revolve([(0,0), (${f(bodyR - ch)},0), (${f(bodyR)},${f(ch)}), (${f(bodyR)},${f(zCone0)}), (${f(pilotR)},${f(zPilot0)}), (${f(pilotR)},${f(zPilot1)}), (${f(Math.max(0.08, pilotR * 0.08))},${f(zTip)}), (0,${f(zTip)})], segs=40)`
     );
-    buildDrillShankCuts(shankRaw, bodyR, shankLen, lines, cuts);
+    buildDrillShankCuts(shankRaw, bodyR, shankLen, lines, cuts, adds);
 
     const fluteLen = Math.max(2.5, zPilot1 - (zCone0 + coneH * 0.20));
     const turns = Math.max(1.0, Math.min(2.6, fluteLen / Math.max(pilotR * 3.6, 5)));
@@ -2917,6 +3548,7 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
 
     let expr = "_cc_prof";
     for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
     lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
     return { code: lines.join("\n") };
   }
@@ -2925,7 +3557,7 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
     /* Hollow core cutter: length = depth of cut; rear shank (Weldon default/optional) + shoulder + hollow fluted tube + end teeth */
     const cutterR = r;
     const rIn = Math.max(0.8, cutterR * 0.72);
-    const shankR = Math.max(3.5, Math.min(cutterR * 0.80, cutterR - 0.8));
+    const shankR = Math.max(0.85, Math.min(cutterR * 0.80, cutterR - 0.35));
     const cutLen = len;
     const shoulderLen = Math.max(2.5, Math.min(6.0, cutterR * 0.35));
     const shankLen = Math.max(dia * 1.1, Math.min(36, Math.max(18, cutLen * 0.58)));
@@ -2936,6 +3568,7 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
     const ch = Math.min(shankR * 0.22, shankLen * 0.08, 1.4);
 
     const cuts: string[] = [];
+    const adds: string[] = [];
     lines.push(
       `_ac_shank = revolve([(0,${f(zSh0)}), (${f(shankR - ch)},${f(zSh0)}), (${f(shankR)},${f(zSh0 + ch)}), (${f(shankR)},${f(zSh1)}), (${f(cutterR)},${f(zCol1)}), (${f(cutterR)},${f(zRim)}), (0,${f(zRim)})], segs=44)`
     );
@@ -2944,7 +3577,7 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
     lines.push(`_ac_bore = cyl(${f(rIn)}, ${f(boreDepth + 1.5)}, segs=40, z0=${f(zRim - boreDepth)})`);
     cuts.push("_ac_bore");
 
-    buildDrillShankCuts(shankRaw, shankR, shankLen, lines, cuts);
+    buildDrillShankCuts(shankRaw, shankR, shankLen, lines, cuts, adds);
 
     /* External helical chip flutes along the cutter barrel */
     const turns = Math.max(0.45, Math.min(1.6, cutLen / Math.max(dia * 2.8, 22)));
@@ -2970,7 +3603,740 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
 
     let expr = "_ac_shank";
     for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
     lines.push(`annular_cutter = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "MULTI-MATERIAL") {
+    /* Multi-material bit: round shank + spiral fluted body + braze ring + carbide chisel tip */
+    const tipR = r * 1.03;
+    const tipBaseLen = Math.max(2.2, Math.min(len * 0.10, dia * 0.34, 8.5));
+    const tipConeH = Math.max(2.0, Math.min(len * 0.10, dia * 0.32, 7.5));
+    const tipTotal = tipBaseLen + tipConeH;
+    const shankLen = Math.min(len * 0.36, Math.max(len * 0.24, Math.min(dia * 1.15, len * 0.36)));
+    const zFlute0 = shankLen;
+    const zHead0 = Math.max(zFlute0 + 4, len - tipTotal);
+    const zHead1 = zHead0 + tipBaseLen;
+    const zTip = zHead1 + tipConeH;
+    const ch = Math.min(r * 0.20, shankLen * 0.08, 1.2);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_mm_body = revolve([(0,0), (${f(r - ch)},0), (${f(r)},${f(ch)}), (${f(r)},${f(zHead0 + 0.4)}), (0,${f(zHead0 + 0.4)})], segs=40)`
+    );
+    buildDrillShankCuts(shankRaw, r, shankLen, lines, cuts, adds);
+
+    const fluteLen = Math.max(4, zHead0 - zFlute0);
+    const turns = Math.max(0.85, Math.min(4.6, fluteLen / Math.max(dia * 2.25, 8.5)));
+    const steps = Math.max(18, Math.min(46, Math.round(turns * 14)));
+    addHelixFlutes("mmfl", 2, zFlute0, zHead0 + 0.5, r * 1.03, Math.min(r * 0.44, fluteLen * 0.35), turns, steps, cuts);
+
+    let bExpr = "_mm_body";
+    for (const c of cuts) bExpr += ` | cut(${c})`;
+    for (const a of adds) bExpr += ` | add(${a})`;
+    lines.push(`body = ${bExpr} | rot(0,90,0) | ${bodyMat}`);
+    lines.push(`braze = cyl(${f(tipR * 1.005)}, ${f(Math.max(0.7, Math.min(2.0, dia * 0.10)))}, segs=36, z0=${f(zHead0 - 0.3)}) | rot(0,90,0) | ${brazeMat}`);
+
+    /* Ground carbide chisel blade insert extending to a crisp edge at the tip */
+    const bladeThick = Math.max(0.65, r * 0.28);
+    const bladeW = tipR * 1.04;
+    lines.push(`_mm_hb = cyl(${f(r * 0.99)}, ${f(tipBaseLen * 0.92)}, segs=36, z0=${f(zHead0 + 0.25)})`);
+    lines.push(`_mm_hc = cone(${f(r * 0.99)}, ${f(Math.max(0.18, r * 0.06))}, ${f(tipConeH * 0.96)}, segs=36, z0=${f(zHead0 + 0.25 + tipBaseLen * 0.90 - 0.15)})`);
+    lines.push(
+      `_mm_blade = extrude2d([(${f(-bladeW)},${f(-bladeThick / 2)}), (${f(bladeW)},${f(-bladeThick / 2)}), (${f(bladeW)},${f(bladeThick / 2)}), (${f(-bladeW)},${f(bladeThick / 2)})], z0=${f(zHead0 + 0.25)}, z1=${f(zTip)})`
+    );
+    lines.push(`_mm_trim = cone(${f(bladeW * 1.08)}, ${f(Math.max(0.14, r * 0.04))}, ${f(tipTotal * 1.04)}, segs=24, z0=${f(zHead0 + 0.2)})`);
+    lines.push(`_mm_chisel = _mm_blade | intersect(_mm_trim)`);
+    lines.push(`carbide_tip = _mm_hb | add(_mm_hc) | add(_mm_chisel) | rot(0,90,0) | ${carbideMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "TILE") {
+    /* Tile / glass drill bit: plain straight unfluted body + braze collar + wide spear-shaped carbide tip */
+    const shankLen = Math.min(len * 0.36, Math.max(len * 0.24, Math.min(dia * 1.15, len * 0.36)));
+    const spearLen = Math.max(dia * 0.95, Math.min(len * 0.28, dia * 1.65));
+    const spearSeat = Math.max(0.8, Math.min(dia * 0.22, spearLen * 0.18));
+    const spearHalfW = r * 1.24;
+    const spearThick = Math.max(0.65, Math.min(r * 0.32, 3.2));
+    const zHead0 = Math.max(shankLen + 4, len - spearLen);
+    const zShoulder = zHead0 + (len - zHead0) * 0.28;
+    const zTip = len;
+    const ch = Math.min(r * 0.20, shankLen * 0.08, 1.2);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_tl_body = revolve([(0,0), (${f(r - ch)},0), (${f(r)},${f(ch)}), (${f(r)},${f(zHead0)}), (0,${f(zHead0)})], segs=40)`
+    );
+    /* Slot at front face where the carbide spear blade seats */
+    lines.push(`_tl_slot = box(${f(r * 2.4)}, ${f(spearThick * 0.96)}, ${f(spearSeat + 0.8)}, at=(0,0,${f(zHead0 - spearSeat * 0.5 + 0.3)}))`);
+    cuts.push("_tl_slot");
+    buildDrillShankCuts(shankRaw, r, shankLen, lines, cuts, adds);
+
+    let bExpr = "_tl_body";
+    for (const c of cuts) bExpr += ` | cut(${c})`;
+    for (const a of adds) bExpr += ` | add(${a})`;
+    lines.push(`body = ${bExpr} | rot(0,90,0) | ${bodyMat}`);
+    lines.push(`braze = cyl(${f(r * 1.02)}, ${f(Math.max(0.7, Math.min(2.0, dia * 0.10)))}, segs=36, z0=${f(zHead0 - 0.55)}) | rot(0,90,0) | ${brazeMat}`);
+
+    /* Wide spear-shaped diamond carbide blade with slim central ridge */
+    const zSeat = zHead0 - spearSeat;
+    const baseHW = r * 0.78;
+    lines.push(
+      `_tl_spear_xy = extrude2d([(${f(-baseHW)},${f(zSeat)}), (${f(baseHW)},${f(zSeat)}), (${f(spearHalfW)},${f(zShoulder)}), (0,${f(zTip)}), (${f(-spearHalfW)},${f(zShoulder)})], z0=${f(-spearThick / 2)}, z1=${f(spearThick / 2)})`
+    );
+    lines.push(`_tl_spear_core = _tl_spear_xy | rot(90,0,0)`);
+    /* Beveled diamond ridge gives spear face crisp light-catching facets */
+    const ridgeThick = spearThick * 1.28;
+    lines.push(
+      `_tl_ridge_xy = extrude2d([(${f(-baseHW * 0.45)},${f(zSeat)}), (${f(baseHW * 0.45)},${f(zSeat)}), (${f(spearHalfW * 0.42)},${f(zShoulder)}), (0,${f(zTip)}), (${f(-spearHalfW * 0.42)},${f(zShoulder)})], z0=${f(-ridgeThick / 2)}, z1=${f(ridgeThick / 2)})`
+    );
+    lines.push(`_tl_ridge = _tl_ridge_xy | rot(90,0,0)`);
+    lines.push(`carbide_tip = _tl_spear_core | add(_tl_ridge) | rot(0,90,0) | ${carbideMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "WOOD") {
+    /* Wood brad point drill bit: round shank + spiral flutes + flat face with sharp center point and 2 side spurs */
+    const shankLen = Math.min(len * 0.36, Math.max(len * 0.24, Math.min(dia * 1.15, len * 0.36)));
+    const pointLen = Math.max(1.8, Math.min(len * 0.14, dia * 0.52, 10));
+    const spurH = Math.max(1.0, pointLen * 0.58);
+    const zFlute0 = shankLen;
+    const zFace = Math.max(zFlute0 + 4, len - pointLen);
+    const zTip = len;
+    const ch = Math.min(r * 0.20, shankLen * 0.08, 1.2);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_wd_body = revolve([(0,0), (${f(r - ch)},0), (${f(r)},${f(ch)}), (${f(r)},${f(zFace)}), (0,${f(zFace)})], segs=40)`
+    );
+    buildDrillShankCuts(shankRaw, r, shankLen, lines, cuts, adds);
+
+    const fluteLen = Math.max(4, zFace - zFlute0);
+    const turns = Math.max(0.85, Math.min(4.6, fluteLen / Math.max(dia * 2.25, 8.5)));
+    const steps = Math.max(18, Math.min(46, Math.round(turns * 14)));
+    addHelixFlutes("wdfl", 2, zFlute0, zFace + 0.15, r * 1.04, Math.min(r * 0.44, fluteLen * 0.35), turns, steps, cuts);
+
+    /* Center brad point (small sharp cone sticking furthest forward) */
+    const bradBaseR = Math.max(0.42, r * 0.22);
+    lines.push(
+      `_wd_brad = revolve([(0,${f(zFace - 0.4)}), (${f(bradBaseR * 1.15)},${f(zFace - 0.4)}), (${f(bradBaseR)},${f(zFace + pointLen * 0.22)}), (${f(Math.max(0.05, r * 0.03))},${f(zTip)}), (0,${f(zTip)})], segs=24)`
+    );
+    adds.push("_wd_brad");
+
+    /* Two sharp outer side spurs flush with the cylindrical circumference */
+    const spurThick = Math.max(0.42, r * 0.28);
+    const spurInnerR = r * 0.72;
+    const spurW = Math.max(0.55, r * 0.34);
+    lines.push(`_wd_rim = cyl(${f(r * 1.005)}, ${f(spurH + 0.6)}, segs=40, z0=${f(zFace - 0.35)}) | cut(cyl(${f(spurInnerR)}, ${f(spurH + 1.0)}, segs=36, z0=${f(zFace - 0.55)}))`);
+    lines.push(
+      `_wd_sp_a = extrude2d([(${f(-spurW / 2)},${f(zFace - 0.35)}), (${f(spurW / 2)},${f(zFace - 0.35)}), (0,${f(zFace + spurH)})], z0=${f(-r * 1.1)}, z1=${f(r * 1.1)}) | rot(90,0,0)`
+    );
+    lines.push(
+      `_wd_sp_b = extrude2d([(${f(-spurThick / 2)},${f(-r * 1.1)}), (${f(spurThick / 2)},${f(-r * 1.1)}), (${f(spurThick / 2)},${f(r * 1.1)}), (${f(-spurThick / 2)},${f(r * 1.1)})], z0=${f(zFace - 0.35)}, z1=${f(zFace + spurH + 0.2)})`
+    );
+    lines.push(`_wd_spurs = _wd_rim | intersect(_wd_sp_a) | intersect(_wd_sp_b)`);
+    adds.push("_wd_spurs");
+
+    let expr = "_wd_body";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "AUGER") {
+    /* Auger drill bit: shank + thin inner core + wide single spiral flight + tapered threaded screw tip */
+    const coreR = Math.max(0.55, r * 0.34);
+    const shankR = Math.max(coreR * 1.15, Math.min(r * 0.56, r - 0.25));
+    const shankLen = Math.min(len * 0.24, Math.max(len * 0.14, Math.min(dia * 1.35, len * 0.24)));
+    const screwLen = Math.max(3.8, Math.min(len * 0.16, dia * 0.90, 18));
+    const zFlute0 = shankLen;
+    const zHead0 = Math.max(zFlute0 + 6, len - screwLen);
+    const fluteLen = Math.max(6, zHead0 - zFlute0);
+    const ch = Math.min(shankR * 0.20, shankLen * 0.08, 1.2);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_au_shank = revolve([(0,0), (${f(shankR - ch)},0), (${f(shankR)},${f(ch)}), (${f(shankR)},${f(zFlute0)}), (${f(coreR)},${f(zFlute0 + Math.min(2.0, fluteLen * 0.06))}), (${f(coreR)},${f(zHead0)}), (0,${f(zHead0)})], segs=36)`
+    );
+    buildDrillShankCuts(shankRaw, shankR, shankLen, lines, cuts, adds);
+
+    /* Wide spiral auger flight around the thin core: solid outer cylinder minus one wide deep helical channel */
+    lines.push(`_au_outer = cyl(${f(r)}, ${f(fluteLen)}, segs=40, z0=${f(zFlute0)})`);
+    const turns = Math.max(2.0, Math.min(6.0, fluteLen / Math.max(dia * 1.35, 9)));
+    const steps = Math.max(28, Math.min(72, Math.round(turns * 16)));
+    const pitch = fluteLen / turns;
+    const cutR = Math.max(coreR * 0.95, Math.min(pitch * 0.36, (r - coreR) * 0.86));
+    const pathR = coreR + cutR * 0.92;
+    const pts: string[] = [];
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      const ang = 2 * Math.PI * turns * t;
+      const z = zFlute0 + fluteLen * t;
+      pts.push(`(${f(pathR * Math.cos(ang))},${f(pathR * Math.sin(ang))},${f(z)})`);
+    }
+    lines.push(`_au_ch = sweep(_db_ring(${f(cutR)}, 12), [${pts.join(", ")}])`);
+    lines.push(`_au_flight = _au_outer | cut(_au_ch)`);
+    adds.push("_au_flight");
+
+    /* Threaded conical screw tip (lead screw) pulling the auger into wood */
+    const sBaseR = Math.max(0.42, r * 0.30);
+    const sTipR = Math.max(0.06, sBaseR * 0.14);
+    const sPitch = Math.max(0.6, Math.min(screwLen / 4.2, sBaseR * 0.95));
+    const sTurns = Math.max(3, Math.min(7, Math.floor((screwLen * 0.92) / sPitch)));
+    lines.push(`_au_scone = cone(${f(sBaseR)}, ${f(sTipR)}, ${f(screwLen)}, segs=24, z0=${f(zHead0 - 0.3)})`);
+    lines.push(
+      `_au_sthd_raw = thread(${f(Math.max(0.18, sBaseR * 0.56))}, ${f(sBaseR * 1.18)}, ${f(sPitch)}, ${sTurns}, segs=20) | align_z0(${f(zHead0 - 0.1)})`
+    );
+    lines.push(`_au_smask = cone(${f(sBaseR * 1.18)}, ${f(sTipR * 1.2)}, ${f(screwLen)}, segs=24, z0=${f(zHead0 - 0.2)})`);
+    lines.push(`_au_screw = _au_scone | add(_au_sthd_raw | intersect(_au_smask))`);
+    adds.push("_au_screw");
+
+    let expr = "_au_shank";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "SPADE") {
+    /* Spade / paddle drill bit: hex end + thin shaft + flat blade with centre spike and 2 side spurs */
+    const shaftR = Math.max(1.2, Math.min(r * 0.28, 4.2));
+    const hexLen = Math.min(len * 0.22, Math.max(len * 0.14, Math.min(dia * 1.1, 24)));
+    const bladeLen = Math.max(dia * 1.15, Math.min(len * 0.30, dia * 1.85));
+    const zBlade0 = Math.max(hexLen + 4, len - bladeLen);
+    const bladeThick = Math.max(0.85, Math.min(r * 0.22, 3.2));
+    const spikeLen = Math.max(2.2, Math.min(bladeLen * 0.34, dia * 0.60));
+    const spurH = Math.max(1.0, spikeLen * 0.42);
+    const zShoulder = zBlade0 + (len - spikeLen - zBlade0) * 0.34;
+    const zFace = len - spikeLen;
+    const zTip = len;
+    const hexAF = Math.max(shaftR * 1.95, Math.min(r * 0.62, 7.6));
+    const hexR = hexAF / Math.sqrt(3) * 2 / 2; // circumradius = AF / sqrt(3)
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    if (!shankRaw) {
+      /* Default authentic hex power-bit end with retention groove */
+      const hPts: string[] = [];
+      for (let k = 0; k < 6; k++) {
+        const ang = (Math.PI / 3) * k;
+        hPts.push(`(${f(hexR * Math.cos(ang))},${f(hexR * Math.sin(ang))})`);
+      }
+      lines.push(`_sp_hex = extrude2d([${hPts.join(", ")}], z0=0, z1=${f(hexLen + 0.6)})`);
+      const grZ = Math.max(2.2, hexLen * 0.38);
+      const grW = Math.max(1.2, Math.min(3.0, hexLen * 0.18));
+      lines.push(`_sp_hgr_o = cyl(${f(hexR + 1.4)}, ${f(grW)}, segs=36, z0=${f(grZ)})`);
+      lines.push(`_sp_hgr_i = cyl(${f(hexAF * 0.41)}, ${f(grW + 0.8)}, segs=36, z0=${f(grZ - 0.4)})`);
+      lines.push(`_sp_hgr = _sp_hgr_o | cut(_sp_hgr_i)`);
+      lines.push(`_sp_shaft = cyl(${f(shaftR)}, ${f(Math.max(2, zBlade0 - hexLen + 2.5))}, segs=32, z0=${f(hexLen - 0.4)})`);
+      lines.push(`_sp_base = _sp_hex | add(_sp_shaft)`);
+      cuts.push("_sp_hgr");
+    } else {
+      const ch = Math.min(shaftR * 0.20, hexLen * 0.08, 1.0);
+      lines.push(
+        `_sp_base = revolve([(0,0), (${f(shaftR - ch)},0), (${f(shaftR)},${f(ch)}), (${f(shaftR)},${f(zBlade0 + 2.0)}), (0,${f(zBlade0 + 2.0)})], segs=32)`
+      );
+      buildDrillShankCuts(shankRaw, shaftR, hexLen, lines, cuts, adds);
+    }
+
+    /* Flat spade blade with flared shoulders, 2 outer cutting spurs, and long sharp centre spike */
+    const spX = r * 0.96;
+    const spIn = r * 0.72;
+    const spBaseW = r * 0.24;
+    const spikeHW = Math.max(0.55, r * 0.18);
+    const bladePts = [
+      `(${f(-shaftR * 0.95)},${f(zBlade0)})`,
+      `(${f(shaftR * 0.95)},${f(zBlade0)})`,
+      `(${f(r)},${f(zShoulder)})`,
+      `(${f(r)},${f(zFace)})`,
+      `(${f(spX)},${f(zFace + spurH)})`,
+      `(${f(spIn)},${f(zFace)})`,
+      `(${f(spikeHW)},${f(zFace)})`,
+      `(0,${f(zTip)})`,
+      `(${f(-spikeHW)},${f(zFace)})`,
+      `(${f(-spIn)},${f(zFace)})`,
+      `(${f(-spX)},${f(zFace + spurH)})`,
+      `(${f(-r)},${f(zFace)})`,
+      `(${f(-r)},${f(zShoulder)})`,
+    ];
+    lines.push(
+      `_sp_blade = extrude2d([${bladePts.join(", ")}], z0=${f(-bladeThick / 2)}, z1=${f(bladeThick / 2)}) | rot(90,0,0)`
+    );
+    /* Subtle raised central spine bridging the shaft into the blade */
+    const ribPts = [
+      `(${f(-shaftR * 0.65)},${f(zBlade0 - 0.5)})`,
+      `(${f(shaftR * 0.65)},${f(zBlade0 - 0.5)})`,
+      `(${f(shaftR * 0.55)},${f(zFace - 0.6)})`,
+      `(0,${f(zTip - 0.3)})`,
+      `(${f(-shaftR * 0.55)},${f(zFace - 0.6)})`,
+    ];
+    lines.push(
+      `_sp_rib = extrude2d([${ribPts.join(", ")}], z0=${f(-bladeThick * 0.85)}, z1=${f(bladeThick * 0.85)}) | rot(90,0,0)`
+    );
+    adds.push("_sp_blade", "_sp_rib");
+
+    /* Prevent unused warning on unused variable */
+    void spBaseW;
+
+    let expr = "_sp_base";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "FORSTNER") {
+    /* Forstner drill bit: plain shaft + wide round hollow rim + flat bottom + sharp centre point */
+    const shaftR = Math.max(1.4, Math.min(r * 0.36, 6.2));
+    const headLen = Math.max(dia * 0.42, Math.min(len * 0.30, dia * 0.72, 22));
+    const ptH = Math.max(2.4, Math.min(headLen * 0.42, dia * 0.28, 9.0));
+    const zHead0 = Math.max(8, len - headLen - ptH * 0.55);
+    const zHead1 = zHead0 + headLen;
+    const zTip = len;
+    const shankLen = Math.min(zHead0 * 0.55, Math.max(8, zHead0 * 0.42));
+    const rIn = r * 0.84;
+    const cupDepth = headLen * 0.44;
+    const zBottom = zHead1 - cupDepth;
+    const ch = Math.min(shaftR * 0.20, shankLen * 0.08, 1.0);
+    const shoulderH = Math.max(1.6, Math.min(5.0, (r - shaftR) * 0.45));
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_fs_body = revolve([(0,0), (${f(shaftR - ch)},0), (${f(shaftR)},${f(ch)}), (${f(shaftR)},${f(zHead0 - shoulderH)}), (${f(r)},${f(zHead0)}), (${f(r)},${f(zHead1)}), (0,${f(zHead1)})], segs=44)`
+    );
+    buildDrillShankCuts(shankRaw, shaftR, shankLen, lines, cuts, adds);
+
+    /* Hollow cylindrical recess leaving a crisp round outer rim and flat bottom */
+    lines.push(`_fs_cup = cyl(${f(rIn)}, ${f(cupDepth + 1.0)}, segs=40, z0=${f(zBottom)})`);
+    cuts.push("_fs_cup");
+
+    /* Two opposite radial flat-bottom cutting lips resting cleanly inside the round rim */
+    const lipThick = Math.max(0.55, r * 0.14);
+    const lipH = Math.max(0.9, cupDepth * 0.52);
+    lines.push(
+      `_fs_lip1 = box(${f(rIn * 1.94)}, ${f(lipThick)}, ${f(lipH)}, at=(0,0,${f(zBottom + lipH * 0.5 - 0.1)}))`
+    );
+    adds.push("_fs_lip1");
+
+    /* Sharp centre point in the middle of the flat bottom */
+    const ptBaseR = Math.max(0.45, r * 0.17);
+    lines.push(
+      `_fs_pt = revolve([(0,${f(zBottom - 0.4)}), (${f(ptBaseR)},${f(zBottom - 0.4)}), (${f(ptBaseR)},${f(zBottom + cupDepth * 0.42)}), (${f(Math.max(0.06, r * 0.03))},${f(zTip)}), (0,${f(zTip)})], segs=24)`
+    );
+    adds.push("_fs_pt");
+
+    let expr = "_fs_body";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "MORTICE") {
+    /* Mortice bit: round shaft + square hollow chisel with side window slots & sharp corner teeth + inner spiral auger */
+    const sqW = dia;
+    const wall = Math.max(0.85, r * 0.22);
+    const inW = Math.max(1.2, sqW - 2 * wall);
+    const shankR = Math.max(1.6, Math.min(r * 0.48, 7.5));
+    const tipPeek = Math.max(1.5, Math.min(len * 0.08, dia * 0.30, 8.0));
+    const chiselLen = Math.max(8, Math.min(len * 0.56, Math.max(dia * 2.4, len * 0.46)));
+    const zChisel0 = Math.max(8, len - chiselLen - tipPeek);
+    const zChisel1 = zChisel0 + chiselLen;
+    const zTip = len;
+    const shankLen = Math.max(6, zChisel0);
+    const ch = Math.min(shankR * 0.20, shankLen * 0.08, 1.0);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    /* Round rear shaft + short shoulder into the square chisel */
+    lines.push(
+      `_mo_shank = revolve([(0,0), (${f(shankR - ch)},0), (${f(shankR)},${f(ch)}), (${f(shankR)},${f(zChisel0 - 1.5)}), (${f(r * 0.92)},${f(zChisel0 + 1.2)}), (0,${f(zChisel0 + 1.2)})], segs=36)`
+    );
+    buildDrillShankCuts(shankRaw, shankR, shankLen * 0.72, lines, cuts, adds);
+
+    /* Square hollow chisel body with chip-clearance side slots and scalloped sharp corner teeth */
+    lines.push(`_mo_outer = box(${f(sqW)}, ${f(sqW)}, ${f(chiselLen)}, at=(0,0,${f(zChisel0 + chiselLen / 2)}))`);
+    lines.push(`_mo_bore = box(${f(inW)}, ${f(inW)}, ${f(chiselLen + 2.0)}, at=(0,0,${f(zChisel0 + chiselLen / 2 + 1.0)}))`);
+    const slotLen = Math.max(3.5, chiselLen * 0.48);
+    const slotW = Math.max(0.9, inW * 0.56);
+    const slotZ = zChisel0 + chiselLen * 0.42;
+    lines.push(`_mo_slot = box(${f(sqW + 2.0)}, ${f(slotW)}, ${f(slotLen)}, at=(0,0,${f(slotZ)}))`);
+    /* Scalloped cuts on each flat face at the front edge leave 4 sharp corner teeth standing proud */
+    const toothDrop = Math.max(1.2, Math.min(chiselLen * 0.14, r * 0.44));
+    const scallopR = Math.max(1.0, inW * 0.62);
+    const scZ = zChisel1 + scallopR * 0.62 - toothDrop;
+    lines.push(`_mo_sc1 = cyl(${f(scallopR)}, ${f(sqW + 2.0)}, segs=24) | rot(0,90,0) | move(${f(-(sqW + 2.0) / 2)},0,${f(scZ)})`);
+    lines.push(`_mo_sc2 = cyl(${f(scallopR)}, ${f(sqW + 2.0)}, segs=24) | rot(90,0,0) | move(0,${f((sqW + 2.0) / 2)},${f(scZ)})`);
+    lines.push(`_mo_chisel = _mo_outer | cut(_mo_bore) | cut(_mo_slot) | cut(_mo_sc1) | cut(_mo_sc2)`);
+    adds.push("_mo_chisel");
+
+    /* Spiral auger bit running up the inside of the square hollow chisel and peeking past the teeth */
+    const augR = Math.max(0.65, inW * 0.44);
+    const augCoreR = Math.max(0.32, augR * 0.38);
+    const augZ0 = zChisel0 + 1.0;
+    const augHeadZ = zChisel1 - Math.max(0.8, tipPeek * 0.35);
+    const augFluteLen = Math.max(4, augHeadZ - augZ0);
+    lines.push(`_mo_aug_cyl = cyl(${f(augR)}, ${f(augFluteLen)}, segs=28, z0=${f(augZ0)})`);
+    const augTurns = Math.max(2.0, Math.min(5.0, augFluteLen / Math.max(augR * 2.8, 6)));
+    const augSteps = Math.max(20, Math.min(56, Math.round(augTurns * 14)));
+    const augCutR = Math.min((augR - augCoreR) * 0.90, augFluteLen / (augTurns * 2.8));
+    const augPathR = augCoreR + augCutR * 0.90;
+    const aPts: string[] = [];
+    for (let k = 0; k <= augSteps; k++) {
+      const t = k / augSteps;
+      const ang = 2 * Math.PI * augTurns * t;
+      const z = augZ0 + augFluteLen * t;
+      aPts.push(`(${f(augPathR * Math.cos(ang))},${f(augPathR * Math.sin(ang))},${f(z)})`);
+    }
+    lines.push(`_mo_aug_fl = sweep(_db_ring(${f(augCutR)}, 10), [${aPts.join(", ")}])`);
+    lines.push(`_mo_aug_tip = cone(${f(augR * 0.92)}, ${f(Math.max(0.06, augR * 0.08))}, ${f(zTip - augHeadZ + 0.3)}, segs=24, z0=${f(augHeadZ - 0.3)})`);
+    lines.push(`_mo_auger = (_mo_aug_cyl | cut(_mo_aug_fl)) | add(_mo_aug_tip)`);
+    adds.push("_mo_auger");
+
+    let expr = "_mo_shank";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "COUNTERSINK") {
+    /* Countersink bit: straight round shank + wide 90° multi-flute cone head */
+    const shankR = Math.max(1.4, Math.min(r * 0.38, 6.2));
+    const coneH = Math.max(dia * 0.50, Math.min(len * 0.34, Math.max(r * 1.15, (r - shankR) * 1.35)));
+    const rimH = Math.max(0.8, Math.min(3.5, coneH * 0.16));
+    const zCone0 = Math.max(8, len - coneH - rimH);
+    const zCone1 = zCone0 + coneH;
+    const zTip = len;
+    const shankLen = Math.max(6, zCone0);
+    const ch = Math.min(shankR * 0.20, shankLen * 0.08, 1.0);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_cs_body = revolve([(0,0), (${f(shankR - ch)},0), (${f(shankR)},${f(ch)}), (${f(shankR)},${f(zCone0)}), (${f(r)},${f(zCone1)}), (${f(r)},${f(zTip)}), (${f(Math.max(0.3, shankR * 0.25))},${f(zTip)}), (0,${f(zTip)})], segs=44)`
+    );
+    buildDrillShankCuts(shankRaw, shankR, shankLen * 0.72, lines, cuts, adds);
+
+    /* 5 crisp radial cutting flutes carved into the wide cone head */
+    const fluteCount = 5;
+    const slopeDeg = (Math.atan2(r - shankR, coneH) * 180) / Math.PI;
+    const flLen = Math.sqrt(coneH * coneH + (r - shankR) * (r - shankR)) + rimH + 2.0;
+    const flW = Math.max(0.7, (2 * Math.PI * r) / (fluteCount * 3.4));
+    const flDepth = Math.max(0.6, (r - shankR) * 0.36);
+    const midR = (r + shankR) * 0.55;
+    const midZ = zCone0 + coneH * 0.56;
+    for (let j = 0; j < fluteCount; j++) {
+      const angDeg = (360 * j) / fluteCount;
+      const rad = (angDeg * Math.PI) / 180;
+      const mx = midR * Math.cos(rad);
+      const my = midR * Math.sin(rad);
+      lines.push(
+        `_cs_fl${j} = box(${f(flDepth * 2.0)}, ${f(flW)}, ${f(flLen)}) | rot(0,${f(slopeDeg)},0) | rot(0,0,${f(angDeg)}) | move(${f(mx)},${f(my)},${f(midZ)})`
+      );
+      cuts.push(`_cs_fl${j}`);
+    }
+
+    let expr = "_cs_body";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "COUNTERBORE") {
+    /* Counterbore bit: straight round shank + flat-faced cylinder cutter head + small pilot pin in front */
+    const shankR = Math.max(1.4, Math.min(r * 0.50, 8.2));
+    const pilotR = Math.max(0.65, r * 0.30);
+    const pilotLen = Math.max(2.6, Math.min(len * 0.24, dia * 0.65, 16));
+    const headLen = Math.max(dia * 0.52, Math.min(len * 0.36, dia * 0.96, 26));
+    const zFace = len - pilotLen;
+    const zHead0 = Math.max(8, zFace - headLen);
+    const shankLen = Math.max(6, zHead0);
+    const ch = Math.min(shankR * 0.20, shankLen * 0.08, 1.0);
+    const pch = Math.min(pilotR * 0.25, pilotLen * 0.20, 0.8);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_cb_body = revolve([(0,0), (${f(shankR - ch)},0), (${f(shankR)},${f(ch)}), (${f(shankR)},${f(zHead0)}), (${f(r)},${f(zHead0)}), (${f(r)},${f(zFace)}), (${f(pilotR)},${f(zFace)}), (${f(pilotR)},${f(len - pch)}), (${f(pilotR - pch)},${f(len)}), (0,${f(len)})], segs=44)`
+    );
+    buildDrillShankCuts(shankRaw, shankR, shankLen * 0.72, lines, cuts, adds);
+
+    /* 4 straight side cutting flutes along the cylindrical counterbore head */
+    const flCount = 4;
+    const flW = Math.max(0.9, (2 * Math.PI * r) / (flCount * 3.1));
+    const flDepth = Math.max(0.7, (r - pilotR) * 0.52);
+    for (let j = 0; j < flCount; j++) {
+      const angDeg = (360 * j) / flCount;
+      const rad = (angDeg * Math.PI) / 180;
+      const mx = r * Math.cos(rad);
+      const my = r * Math.sin(rad);
+      lines.push(
+        `_cb_fl${j} = box(${f(flDepth * 2.0)}, ${f(flW)}, ${f(headLen + 0.6)}) | rot(0,0,${f(angDeg)}) | move(${f(mx)},${f(my)},${f(zHead0 + headLen / 2 + 0.3)})`
+      );
+      cuts.push(`_cb_fl${j}`);
+    }
+
+    let expr = "_cb_body";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "STEP") {
+    /* Step drill bit: straight shank + 6-step tapered cone with 2 straight cutting flutes */
+    const shankR = Math.max(1.4, Math.min(r * 0.42, 6.2));
+    const minR = Math.max(0.75, r * 0.24);
+    const tipH = Math.max(1.0, Math.min(len * 0.10, minR * 1.4, 4.0));
+    const coneLen = Math.max(dia * 1.15, Math.min(len * 0.62, dia * 2.4));
+    const zCone1 = Math.max(10, len - tipH);
+    const zCone0 = Math.max(6, zCone1 - coneLen);
+    const shankLen = zCone0;
+    const ch = Math.min(shankR * 0.20, shankLen * 0.08, 1.0);
+    const numSteps = 6;
+    const stepLen = (zCone1 - zCone0) / numSteps;
+    const bevel = Math.min(stepLen * 0.22, Math.max(0.35, ((r - minR) / numSteps) * 0.65));
+
+    const prof: string[] = [
+      `(0,0)`,
+      `(${f(shankR - ch)},0)`,
+      `(${f(shankR)},${f(ch)})`,
+      `(${f(shankR)},${f(zCone0)})`,
+    ];
+    for (let s = 0; s < numSteps; s++) {
+      const sr = r - ((r - minR) * s) / (numSteps - 1);
+      const zs0 = zCone0 + s * stepLen;
+      const zs1 = zs0 + stepLen;
+      if (s === 0) {
+        prof.push(`(${f(sr)},${f(zs0)})`);
+      } else {
+        prof.push(`(${f(sr)},${f(zs0 + bevel)})`);
+      }
+      if (s < numSteps - 1) {
+        prof.push(`(${f(sr)},${f(zs1)})`);
+      } else {
+        prof.push(`(${f(sr)},${f(zCone1)})`);
+      }
+    }
+    prof.push(`(${f(Math.max(0.08, minR * 0.10))},${f(len)})`, `(0,${f(len)})`);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(`_st_body = revolve([${prof.join(", ")}], segs=44)`);
+    buildDrillShankCuts(shankRaw, shankR, shankLen * 0.78, lines, cuts, adds);
+
+    /* Two opposite straight chip flutes running down the stepped cone */
+    const flDz = zCone1 - zCone0;
+    const flDr = r - minR;
+    const slopeDeg = (Math.atan2(flDr, flDz) * 180) / Math.PI;
+    const flLen = Math.sqrt(flDz * flDz + flDr * flDr) + tipH + 1.2;
+    const flW = Math.max(0.65, r * 0.34);
+    const flDepth = Math.max(0.55, (r - minR) * 0.36);
+    const midR = (r + minR) * 0.50;
+    const midZ = zCone0 + flDz * 0.50;
+    for (let j = 0; j < 2; j++) {
+      const angDeg = 45 + j * 180;
+      const rad = (angDeg * Math.PI) / 180;
+      const mx = midR * Math.cos(rad);
+      const my = midR * Math.sin(rad);
+      lines.push(
+        `_st_fl${j} = box(${f(flDepth * 2.0)}, ${f(flW)}, ${f(flLen)}) | rot(0,${f(-slopeDeg)},0) | rot(0,0,${f(angDeg)}) | move(${f(mx)},${f(my)},${f(midZ)})`
+      );
+      cuts.push(`_st_fl${j}`);
+    }
+
+    let expr = "_st_body";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "HOLE SAW") {
+    /* Hole saw: hollow cup with saw teeth on rim + centre pilot drill + arbor at the back */
+    const wall = Math.max(0.32, r * 0.16);
+    const rIn = Math.max(0.55, r - wall);
+    const pilotR = Math.max(0.42, Math.min(r * 0.22, 3.8));
+    const arborShaftR = Math.max(1.2, Math.min(r * 0.30, 5.2));
+    const arborFlangeR = Math.max(arborShaftR * 1.45, Math.min(r * 0.56, rIn * 0.86));
+    const arborShaftLen = Math.max(6, Math.min(len * 0.24, dia * 1.05));
+    const flangeH = Math.max(1.6, Math.min(len * 0.08, dia * 0.22, 6.0));
+    const pilotPeek = Math.max(2.6, Math.min(len * 0.20, dia * 0.52, 16));
+    const zCup0 = arborShaftLen + flangeH;
+    const zRim = Math.max(zCup0 + 5, len - pilotPeek);
+    const cupLen = Math.max(4, zRim - zCup0);
+    const backThick = Math.max(1.2, Math.min(cupLen * 0.18, 5.0));
+    const zTip = len;
+    const ch = Math.min(arborShaftR * 0.20, arborShaftLen * 0.10, 1.0);
+
+    const arborMat = `mat("arbor", color=(0.56,0.60,0.66), metallic=0.88, roughness=0.34)`;
+    const pilotMat = `mat("pilot", color=(0.24,0.28,0.34), metallic=0.90, roughness=0.28)`;
+
+    /* Arbor at the back: shaft + flange collar + 2 drive pins */
+    const aCuts: string[] = [];
+    const aAdds: string[] = [];
+    lines.push(
+      `_hs_arbor_base = revolve([(0,0), (${f(arborShaftR - ch)},0), (${f(arborShaftR)},${f(ch)}), (${f(arborShaftR)},${f(arborShaftLen)}), (${f(arborFlangeR)},${f(arborShaftLen)}), (${f(arborFlangeR)},${f(zCup0 + 0.5)}), (0,${f(zCup0 + 0.5)})], segs=32)`
+    );
+    buildDrillShankCuts(shankRaw, arborShaftR, arborShaftLen * 0.82, lines, aCuts, aAdds);
+    if (arborFlangeR * 0.72 > pilotR * 1.4) {
+      const pinR = Math.max(0.4, Math.min(1.8, arborFlangeR * 0.16));
+      const pinX = arborFlangeR * 0.68;
+      lines.push(`_hs_pin0 = cyl(${f(pinR)}, ${f(backThick + 0.8)}, segs=12, z0=${f(zCup0 - 0.3)}) | move(${f(pinX)},0,0)`);
+      lines.push(`_hs_pin1 = cyl(${f(pinR)}, ${f(backThick + 0.8)}, segs=12, z0=${f(zCup0 - 0.3)}) | move(${f(-pinX)},0,0)`);
+      aAdds.push("_hs_pin0", "_hs_pin1");
+    }
+    let aExpr = "_hs_arbor_base";
+    for (const c of aCuts) aExpr += ` | cut(${c})`;
+    for (const a of aAdds) aExpr += ` | add(${a})`;
+    lines.push(`arbor = ${aExpr} | rot(0,90,0) | ${arborMat}`);
+
+    /* Hollow cup with closed back plate, chip slots, and saw teeth on the front rim */
+    lines.push(`_hs_outer = cyl(${f(r)}, ${f(cupLen)}, segs=44, z0=${f(zCup0)})`);
+    lines.push(`_hs_bore = cyl(${f(rIn)}, ${f(cupLen - backThick + 1.0)}, segs=40, z0=${f(zCup0 + backThick)})`);
+    const slotW = Math.max(0.9, Math.min(cupLen * 0.24, r * 0.36));
+    const slotH = Math.max(1.2, Math.min(cupLen * 0.28, r * 0.42));
+    const slotZ = zCup0 + backThick + (cupLen - backThick) * 0.44;
+    lines.push(`_hs_slot = box(${f(r * 2.4)}, ${f(slotW)}, ${f(slotH)}) | rot(26,0,0) | rot(0,0,90) | move(0,0,${f(slotZ)})`);
+
+    const toothCount = Math.max(8, Math.min(12, Math.round(dia / 2.6)));
+    const toothDepth = Math.max(0.9, Math.min(cupLen * 0.16, r * 0.24, 4.2));
+    const notchW = (2 * Math.PI * r) / (toothCount * 2.1);
+    const cupCuts: string[] = ["_hs_bore", "_hs_slot"];
+    for (let j = 0; j < toothCount; j++) {
+      const angDeg = (360 * j) / toothCount;
+      const rad = (angDeg * Math.PI) / 180;
+      const midR = (r + rIn) * 0.5;
+      const nx = midR * Math.cos(rad);
+      const ny = midR * Math.sin(rad);
+      lines.push(
+        `_hs_t${j} = box(${f(wall + 2.0)}, ${f(notchW)}, ${f(toothDepth * 1.9)}) | rot(22,0,0) | rot(0,0,${f(angDeg)}) | move(${f(nx)},${f(ny)},${f(zRim + toothDepth * 0.16)})`
+      );
+      cupCuts.push(`_hs_t${j}`);
+    }
+    let cExpr = "_hs_outer";
+    for (const c of cupCuts) cExpr += ` | cut(${c})`;
+    lines.push(`body = ${cExpr} | rot(0,90,0) | ${bodyMat}`);
+
+    /* Centre pilot drill projecting forward past the saw teeth */
+    const pTipH = Math.max(0.8, Math.min(pilotPeek * 0.35, pilotR * 1.4));
+    const pBodyEnd = Math.max(zCup0 + backThick + 2, zTip - pTipH);
+    const pCuts: string[] = [];
+    lines.push(
+      `_hs_pilot = revolve([(0,${f(zCup0 + 0.2)}), (${f(pilotR)},${f(zCup0 + 0.2)}), (${f(pilotR)},${f(pBodyEnd)}), (${f(Math.max(0.06, pilotR * 0.10))},${f(zTip)}), (0,${f(zTip)})], segs=24)`
+    );
+    const pFluteLen = Math.max(3, pBodyEnd - (zCup0 + backThick));
+    const pTurns = Math.max(1.0, Math.min(3.0, pFluteLen / Math.max(pilotR * 4.5, 4)));
+    addHelixFlutes("hsfl", 2, zCup0 + backThick, pBodyEnd + pTipH * 0.25, pilotR * 1.06, Math.max(0.22, pilotR * 0.42), pTurns, 16, pCuts);
+    let pExpr = "_hs_pilot";
+    for (const c of pCuts) pExpr += ` | cut(${c})`;
+    lines.push(`pilot_drill = ${pExpr} | rot(0,90,0) | ${pilotMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "CORE") {
+    /* Core drill bit: straight shank + smooth toothless hollow cup + diamond grit dot band at rim */
+    const wall = Math.max(0.32, r * 0.15);
+    const rIn = Math.max(0.55, r - wall);
+    const shankR = Math.max(1.4, Math.min(r * 0.36, 5.8));
+    const shankLen = Math.max(6, Math.min(len * 0.32, Math.max(dia * 0.95, len * 0.22)));
+    const shoulderH = Math.max(1.8, Math.min(8.0, (r - shankR) * 0.55));
+    const zCup0 = shankLen + shoulderH;
+    const zRim = len;
+    const cupLen = Math.max(6, zRim - zCup0);
+    const backThick = Math.max(1.2, Math.min(cupLen * 0.16, 4.8));
+    const bandLen = Math.max(1.6, Math.min(cupLen * 0.22, dia * 0.28, 7.5));
+    const zBand0 = zRim - bandLen;
+    const ch = Math.min(shankR * 0.20, shankLen * 0.08, 1.0);
+
+    const gritMat = `mat("diamond", color=(0.50,0.54,0.58), metallic=0.58, roughness=0.72)`;
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_cr_body = revolve([(0,0), (${f(shankR - ch)},0), (${f(shankR)},${f(ch)}), (${f(shankR)},${f(shankLen)}), (${f(r)},${f(zCup0)}), (${f(r)},${f(zRim)}), (0,${f(zRim)})], segs=44)`
+    );
+    lines.push(`_cr_bore = cyl(${f(rIn)}, ${f(cupLen - backThick + 1.0)}, segs=40, z0=${f(zCup0 + backThick)})`);
+    cuts.push("_cr_bore");
+    buildDrillShankCuts(shankRaw, shankR, shankLen * 0.80, lines, cuts, adds);
+
+    let bExpr = "_cr_body";
+    for (const c of cuts) bExpr += ` | cut(${c})`;
+    for (const a of adds) bExpr += ` | add(${a})`;
+    lines.push(`body = ${bExpr} | rot(0,90,0) | ${bodyMat}`);
+
+    /* Smooth toothless frosted diamond-grit rim band + staggered diamond grit dots */
+    const bandWallOut = r + Math.max(0.18, r * 0.032);
+    lines.push(`_cr_band_o = cyl(${f(bandWallOut)}, ${f(bandLen)}, segs=44, z0=${f(zBand0)})`);
+    lines.push(`_cr_band_i = cyl(${f(rIn + 0.05)}, ${f(bandLen + 0.8)}, segs=40, z0=${f(zBand0 - 0.4)})`);
+    const dotSize = Math.max(0.32, Math.min(1.15, bandLen * 0.26, (2 * Math.PI * r) / 36));
+    const dotCount = 12;
+    const dotNames: string[] = [];
+    for (let ringIdx = 0; ringIdx < 2; ringIdx++) {
+      const zDot = zBand0 + bandLen * (ringIdx === 0 ? 0.34 : 0.70);
+      const angOffset = ringIdx === 0 ? 0 : 180 / dotCount;
+      for (let j = 0; j < dotCount; j++) {
+        const angDeg = angOffset + (360 * j) / dotCount;
+        const rad = (angDeg * Math.PI) / 180;
+        const dx = bandWallOut * Math.cos(rad);
+        const dy = bandWallOut * Math.sin(rad);
+        const nm = `_cr_d${ringIdx}_${j}`;
+        lines.push(
+          `${nm} = box(${f(dotSize)}, ${f(dotSize)}, ${f(dotSize)}) | rot(45,0,0) | rot(0,0,${f(angDeg)}) | move(${f(dx)},${f(dy)},${f(zDot)})`
+        );
+        dotNames.push(nm);
+      }
+    }
+    let gExpr = "_cr_band_o | cut(_cr_band_i)";
+    for (const dn of dotNames) gExpr += ` | add(${dn})`;
+    lines.push(`diamond_band = ${gExpr} | rot(0,90,0) | ${gritMat}`);
+    return { code: lines.join("\n") };
+  }
+
+  if (typeRaw === "STRAIGHT-FLUTED") {
+    /* Straight-fluted drill bit: same body/shank/tip proportions as METAL, but straight flutes with no twist */
+    const shankLen = Math.min(len * 0.38, Math.max(len * 0.24, Math.min(dia * 1.15, len * 0.38)));
+    const tipH = Math.max(1.0, Math.min(len * 0.20, dia * 0.32));
+    const fluteStart = shankLen;
+    const fluteEnd = Math.max(fluteStart + 4, len - tipH);
+    const fluteLen = Math.max(4, fluteEnd - fluteStart);
+    const ch = Math.min(r * 0.20, shankLen * 0.08, 1.2);
+
+    const cuts: string[] = [];
+    const adds: string[] = [];
+    lines.push(
+      `_sf_body = revolve([(0,0), (${f(r - ch)},0), (${f(r)},${f(ch)}), (${f(r)},${f(fluteEnd)}), (${f(Math.max(0.12, r * 0.06))},${f(len)}), (0,${f(len)})], segs=40)`
+    );
+    buildDrillShankCuts(shankRaw, r, shankLen, lines, cuts, adds);
+
+    const fluteCutR = Math.min(r * 0.44, fluteLen * 0.35);
+    const fluteSpan = fluteLen + tipH * 0.45;
+    const sfAng = (45 * Math.PI) / 180;
+    const sfOx = r * 1.04 * Math.cos(sfAng);
+    const sfOy = r * 1.04 * Math.sin(sfAng);
+    lines.push(`_sf_fl0 = cyl(${f(fluteCutR)}, ${f(fluteSpan)}, segs=16, z0=${f(fluteStart)}) | move(${f(sfOx)},${f(sfOy)},0)`);
+    lines.push(`_sf_fl1 = cyl(${f(fluteCutR)}, ${f(fluteSpan)}, segs=16, z0=${f(fluteStart)}) | move(${f(-sfOx)},${f(-sfOy)},0)`);
+    cuts.push("_sf_fl0", "_sf_fl1");
+
+    let expr = "_sf_body";
+    for (const c of cuts) expr += ` | cut(${c})`;
+    for (const a of adds) expr += ` | add(${a})`;
+    if (isCarbideTipped) {
+      lines.push(`_tip_mask = cyl(${f(r * 1.2)}, ${f(tipH + 1.5)}, segs=32, z0=${f(fluteEnd)})`);
+      lines.push(`drill_body = (${expr}) | cut(_tip_mask) | rot(0,90,0) | ${bodyMat}`);
+      lines.push(`drill_tip = (${expr}) | intersect(_tip_mask) | rot(0,90,0) | ${carbideMat}`);
+    } else {
+      lines.push(`drill_bit = ${expr} | rot(0,90,0) | ${bodyMat}`);
+    }
     return { code: lines.join("\n") };
   }
 
@@ -2983,10 +4349,11 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
   const ch = Math.min(r * 0.20, shankLen * 0.08, 1.2);
 
   const cuts: string[] = [];
+  const adds: string[] = [];
   lines.push(
     `_m_body = revolve([(0,0), (${f(r - ch)},0), (${f(r)},${f(ch)}), (${f(r)},${f(fluteEnd)}), (${f(Math.max(0.12, r * 0.06))},${f(len)}), (0,${f(len)})], segs=40)`
   );
-  buildDrillShankCuts(shankRaw, r, shankLen, lines, cuts);
+  buildDrillShankCuts(shankRaw, r, shankLen, lines, cuts, adds);
 
   const turns = Math.max(0.85, Math.min(4.8, fluteLen / Math.max(dia * 2.2, 8)));
   const steps = Math.max(18, Math.min(48, Math.round(turns * 14)));
@@ -2995,6 +4362,7 @@ export function translateDrillBit(values: any): { code?: string; error?: string 
 
   let expr = "_m_body";
   for (const c of cuts) expr += ` | cut(${c})`;
+  for (const a of adds) expr += ` | add(${a})`;
   if (isCarbideTipped) {
     lines.push(`_tip_mask = cyl(${f(r * 1.2)}, ${f(tipH + 1.5)}, segs=32, z0=${f(fluteEnd)})`);
     lines.push(`drill_body = (${expr}) | cut(_tip_mask) | rot(0,90,0) | ${bodyMat}`);
