@@ -128,9 +128,9 @@ window.QS_MODULES.push({
       "TAP LOCK": "tap lock washer"
     },
     grade: {
-      "G8.8": "strength grade 8.8",
-      "G10.9": "strength grade 10.9",
-      "G12.9": "strength grade 12.9",
+      "G8.8": "material grade 8.8",
+      "G10.9": "material grade 10.9",
+      "G12.9": "material grade 12.9",
       "A2-70": "stainless steel A2, strength class 70"
     }
   },

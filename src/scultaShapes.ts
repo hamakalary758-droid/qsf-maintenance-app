@@ -231,9 +231,628 @@ export function translateNut(values: any) {
   const d = parseNum(values.diameter);
   if (d === null) return { error: "size missing: diameter" };
   const type = String(values.type || "HEX");
+  const typeKey = type.trim().toUpperCase();
   const s = WRENCH[d] || d * 1.5, P = PITCH[d] || d * 0.13, R = s / Math.sqrt(3);
   const k = type === "COUPLING" ? d * 3 : type === "THIN" || type === "JAM" ? d * 0.5 : d * 0.8;
   const mat = steelMaterial(values?.material);
+  const rCore = d / 2 - 0.55 * P;
+  const rOut = d / 2;
+
+  if (typeKey === "SLOTTED") {
+    const h = d * 1.15;
+    const slotH = d * 0.34;
+    const slotW = Math.max(0.8, s * 0.16);
+    const slotLen = R * 2.4;
+    const slotZ = h - slotH / 2 + 0.1;
+    const turns = Math.ceil(h / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(s * 0.48)},0), (${f(R + 0.05)},${f(h * 0.11)}), (${f(R + 0.05)},${f(h * 0.89)}), (${f(s * 0.48)},${f(h)}), (0,${f(h)})], segs=72)
+_body = cyl(${f(R)}, ${f(h)}, segs=6, z0=0) | intersect(_round)
+_slot0 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}, at=(0,0,${f(slotZ)})) | rot(0,0,30)
+_slot1 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}, at=(0,0,${f(slotZ)})) | rot(0,0,90)
+_slot2 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}, at=(0,0,${f(slotZ)})) | rot(0,0,150)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _body | cut(_slot0) | cut(_slot1) | cut(_slot2) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "CASTLE") {
+    const totalH = d * 1.25;
+    const hexH = d * 0.8;
+    const crownH = totalH - hexH;
+    const crownR = s * 0.44;
+    const ch = Math.max(0.25, crownH * 0.14);
+    const slotH = crownH * 0.65;
+    const slotW = Math.max(0.7, crownR * 0.28);
+    const slotLen = crownR * 2.5;
+    const slotZ = totalH - slotH / 2 + 0.1;
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(s * 0.48)},0), (${f(R + 0.05)},${f(hexH * 0.14)}), (${f(R + 0.05)},${f(hexH * 0.86)}), (${f(s * 0.48)},${f(hexH)}), (0,${f(hexH)})], segs=72)
+_hex = cyl(${f(R)}, ${f(hexH)}, segs=6, z0=0) | intersect(_round)
+_crown = revolve([(0,${f(hexH - 0.1)}), (${f(crownR)},${f(hexH - 0.1)}), (${f(crownR)},${f(totalH - ch)}), (${f(crownR - ch)},${f(totalH)}), (0,${f(totalH)})], segs=72)
+_slot0 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}, at=(0,0,${f(slotZ)})) | rot(0,0,30)
+_slot1 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}, at=(0,0,${f(slotZ)})) | rot(0,0,90)
+_slot2 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}, at=(0,0,${f(slotZ)})) | rot(0,0,150)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _hex | add(_crown) | cut(_slot0) | cut(_slot1) | cut(_slot2) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "FLANGE") {
+    const totalH = d * 1.0;
+    const flangeH = d * 0.24;
+    const fCh = Math.max(0.2, flangeH * 0.16);
+    const hexS = s * 0.88;
+    const hexR = R * 0.88;
+    const flangeR = R * 1.24;
+    const hexH = totalH - flangeH;
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_flange = revolve([(0,0), (${f(flangeR - fCh)},0), (${f(flangeR)},${f(fCh)}), (${f(flangeR)},${f(flangeH * 0.52)}), (${f(hexS * 0.49)},${f(flangeH)}), (0,${f(flangeH)})], segs=72)
+_round = revolve([(0,${f(flangeH - 0.1)}), (${f(hexR + 0.05)},${f(flangeH - 0.1)}), (${f(hexR + 0.05)},${f(totalH - hexH * 0.16)}), (${f(hexS * 0.48)},${f(totalH)}), (0,${f(totalH)})], segs=72)
+_hex = cyl(${f(hexR)}, ${f(hexH + 0.1)}, segs=6, z0=${f(flangeH - 0.1)}) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _flange | add(_hex) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "CAP") {
+    const totalH = d * 1.45;
+    const domeH = totalH * 0.48;
+    const hexH = totalH - domeH;
+    const domeR = Math.max(rOut + 0.8, s * 0.47);
+    const collarH = Math.max(0.35, totalH * 0.045);
+    const collarR = Math.min(s * 0.5, domeR * 1.04);
+    const domePts: string[] = [
+      `(0,${f(hexH - collarH)})`,
+      `(${f(collarR)},${f(hexH - collarH)})`,
+      `(${f(collarR)},${f(hexH)})`,
+      `(${f(domeR)},${f(hexH)})`
+    ];
+    const segs = 14;
+    for (let i = 1; i <= segs; i++) {
+      const ang = (i / segs) * (Math.PI / 2);
+      const pr = i === segs ? 0 : domeR * Math.cos(ang);
+      const pz = hexH + domeH * Math.sin(ang);
+      domePts.push(`(${f(pr)},${f(pz)})`);
+    }
+    const holeDepth = hexH + domeH * 0.42;
+    const turns = Math.max(2, Math.floor((holeDepth + P) / P));
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(s * 0.48)},0), (${f(R + 0.05)},${f(hexH * 0.14)}), (${f(R + 0.05)},${f(hexH * 0.86)}), (${f(s * 0.48)},${f(hexH)}), (0,${f(hexH)})], segs=72)
+_hex = cyl(${f(R)}, ${f(hexH)}, segs=6, z0=0) | intersect(_round)
+_dome = revolve([${domePts.join(", ")}], segs=72)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _hex | add(_dome) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "WING") {
+    const totalH = d * 1.35;
+    const bodyH = totalH * 0.48;
+    const bodyRBase = Math.max(rOut + 1.35, s * 0.46);
+    const bodyRTop = Math.max(rOut + 1.0, s * 0.36);
+    const ch = Math.max(0.22, bodyH * 0.08);
+    const wingThick = Math.max(1.6, d * 0.24);
+    const wingReach = Math.max(bodyRBase * 2.0, s * 1.1);
+    const earR = Math.max(1.8, totalH * 0.25);
+    const earCx = wingReach - earR;
+    const earCz = totalH - earR;
+    const joinX = Math.max(rOut + 0.35, bodyRTop * 0.72);
+    const wingRightPts: [number, number][] = [];
+    // Lower edge sweeping smoothly from lower body out and up to bottom of rounded ear
+    const b0x = joinX, b0z = bodyH * 0.14;
+    const b1x = earCx * 0.72, b1z = bodyH * 0.16;
+    const b2x = earCx + earR * Math.cos((-55 * Math.PI) / 180);
+    const b2z = earCz + earR * Math.sin((-55 * Math.PI) / 180);
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const u = 1 - t;
+      wingRightPts.push([u * u * b0x + 2 * u * t * b1x + t * t * b2x, u * u * b0z + 2 * u * t * b1z + t * t * b2z]);
+    }
+    // Rounded outer ear arc rising up to z = totalH and reaching x = wingReach
+    for (let i = 1; i <= 10; i++) {
+      const ang = ((-55 + (175 * i) / 10) * Math.PI) / 180;
+      wingRightPts.push([earCx + earR * Math.cos(ang), earCz + earR * Math.sin(ang)]);
+    }
+    // Upper inner edge sweeping smoothly down and inward to join the upper body
+    const u0x = earCx + earR * Math.cos((120 * Math.PI) / 180);
+    const u0z = earCz + earR * Math.sin((120 * Math.PI) / 180);
+    const u1x = bodyRTop * 1.12, u1z = bodyH * 1.06;
+    const u2x = joinX, u2z = bodyH * 0.84;
+    for (let i = 1; i <= 6; i++) {
+      const t = i / 6;
+      const u = 1 - t;
+      wingRightPts.push([u * u * u0x + 2 * u * t * u1x + t * t * u2x, u * u * u0z + 2 * u * t * u1z + t * t * u2z]);
+    }
+    const rPoly = wingRightPts.map(([px, pz]) => `(${f(px)},${f(pz)})`).join(", ");
+    const lPoly = [...wingRightPts].reverse().map(([px, pz]) => `(${f(-px)},${f(pz)})`).join(", ");
+    const turns = Math.ceil(bodyH / P) + 2;
+    const code = `units("mm")
+_body = revolve([(0,0), (${f(bodyRBase)},0), (${f(bodyRBase)},${f(bodyH * 0.16)}), (${f(bodyRTop)},${f(bodyH - ch)}), (${f(bodyRTop - ch)},${f(bodyH)}), (0,${f(bodyH)})], segs=64)
+_wing_r = extrude2d([${rPoly}], z0=${f(-wingThick * 0.5)}, z1=${f(wingThick * 0.5)}) | rot(90,0,0)
+_wing_l = extrude2d([${lPoly}], z0=${f(-wingThick * 0.5)}, z1=${f(wingThick * 0.5)}) | rot(90,0,0)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _body | add(_wing_r) | add(_wing_l) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "SQUARE") {
+    const h = d * 0.8;
+    const sqW = s;
+    const diagR = (sqW / 2) * Math.SQRT2;
+    const turns = Math.ceil(h / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(sqW * 0.49)},0), (${f(diagR + 0.05)},${f(h * 0.14)}), (${f(diagR + 0.05)},${f(h * 0.86)}), (${f(sqW * 0.49)},${f(h)}), (0,${f(h)})], segs=72)
+_body = box(${f(sqW)}, ${f(sqW)}, ${f(h)}, at=(0,0,${f(h / 2)})) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _body | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "HEAVY HEX") {
+    const h = d * 1.05;
+    const hS = s * 1.16;
+    const hR = hS / Math.sqrt(3);
+    const turns = Math.ceil(h / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(hS * 0.48)},0), (${f(hR + 0.05)},${f(h * 0.12)}), (${f(hR + 0.05)},${f(h * 0.88)}), (${f(hS * 0.48)},${f(h)}), (0,${f(h)})], segs=72)
+_body = cyl(${f(hR)}, ${f(h)}, segs=6, z0=0) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _body | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "NYLOC JAM") {
+    const hexH = d * 0.5;
+    const turns = Math.ceil(hexH / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(s * 0.48)},0), (${f(R + 0.05)},${f(hexH * 0.16)}), (${f(R + 0.05)},${f(hexH * 0.84)}), (${f(s * 0.48)},${f(hexH)}), (0,${f(hexH)})], segs=72)
+_body = cyl(${f(R)}, ${f(hexH)}, segs=6, z0=0) | intersect(_round)
+_collar = pipe(${f(s * 0.46)}, ${f(rOut)}, ${f(d * 0.12)}, segs=72, at=(0,0,${f(hexH + d * 0.06)}))
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _body | add(_collar) | cut(_thread) | ${mat}
+insert = pipe(${f(s * 0.42)}, ${f(rOut)}, ${f(d * 0.2)}, segs=72, at=(0,0,${f(hexH + d * 0.1)})) | mat("nylon", color=(0.10,0.35,0.85), roughness=0.6)`;
+    return { code };
+  }
+
+  if (typeKey === "K-LOCK") {
+    const totalH = d * 1.0;
+    const washH = Math.max(0.7, d * 0.14);
+    const gap = Math.max(0.15, d * 0.03);
+    const hexZ0 = washH + gap;
+    const hexH = totalH - hexZ0;
+    const hexS = s * 0.88;
+    const hexR = R * 0.88;
+    const washRo = R * 1.12;
+    const toothLen = R * 0.18;
+    const toothW = Math.max(0.6, R * 0.22);
+    const toothH = washH + gap * 0.5;
+    const toothZ = Math.max(washH * 0.5, (toothW * 0.5) * Math.sin((18 * Math.PI) / 180) + (toothH * 0.5) * Math.cos((18 * Math.PI) / 180));
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_wring = pipe(${f(washRo)}, ${f(rOut + 0.12)}, ${f(washH)}, segs=72, at=(0,0,${f(washH / 2)}))
+_teeth = box(${f(toothLen)}, ${f(toothW)}, ${f(toothH)}) | rot(18,0,0) | move(${f(washRo + toothLen * 0.25)},0,${f(toothZ)}) | radial(12, r=0)
+_round = revolve([(0,${f(hexZ0)}), (${f(hexS * 0.48)},${f(hexZ0)}), (${f(hexR + 0.05)},${f(hexZ0 + hexH * 0.15)}), (${f(hexR + 0.05)},${f(totalH - hexH * 0.15)}), (${f(hexS * 0.48)},${f(totalH)}), (0,${f(totalH)})], segs=72)
+_hex = cyl(${f(hexR)}, ${f(hexH)}, segs=6, z0=${f(hexZ0)}) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+washer = _wring | add(_teeth) | ${mat}
+nut = _hex | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "SERRATED FLANGE") {
+    const totalH = d * 1.0;
+    const flangeH = d * 0.24;
+    const toothH = Math.max(0.35, d * 0.055);
+    const hexS = s * 0.88;
+    const hexR = R * 0.88;
+    const flangeR = R * 1.24;
+    const hexH = totalH - flangeH;
+    const ribLen = Math.max(1, flangeR - rOut - 0.5);
+    const ribMidR = rOut + 0.35 + ribLen * 0.5;
+    const ribW = Math.max(0.45, flangeR * 0.09);
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_flange = revolve([(0,${f(toothH)}), (${f(flangeR)},${f(toothH)}), (${f(flangeR)},${f(toothH + (flangeH - toothH) * 0.45)}), (${f(hexS * 0.49)},${f(flangeH)}), (0,${f(flangeH)})], segs=72)
+_teeth = box(${f(ribLen)}, ${f(ribW)}, ${f(toothH + 0.2)}, at=(${f(ribMidR)},0,${f((toothH + 0.2) / 2)})) | radial(16, r=0)
+_round = revolve([(0,${f(flangeH - 0.1)}), (${f(hexR + 0.05)},${f(flangeH - 0.1)}), (${f(hexR + 0.05)},${f(totalH - hexH * 0.16)}), (${f(hexS * 0.48)},${f(totalH)}), (0,${f(totalH)})], segs=72)
+_hex = cyl(${f(hexR)}, ${f(hexH + 0.1)}, segs=6, z0=${f(flangeH - 0.1)}) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _flange | add(_teeth) | add(_hex) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "MACHINE") {
+    const h = d * 0.52;
+    const mS = Math.max(d * 1.25, s * 0.82);
+    const mR = mS / Math.sqrt(3);
+    const turns = Math.ceil(h / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(mS * 0.48)},0), (${f(mR + 0.05)},${f(h * 0.16)}), (${f(mR + 0.05)},${f(h * 0.84)}), (${f(mS * 0.48)},${f(h)}), (0,${f(h)})], segs=72)
+_body = cyl(${f(mR)}, ${f(h)}, segs=6, z0=0) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _body | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "KNURLED") {
+    const h = d * 0.85;
+    const knR = Math.max(rOut + 1.4, s * 0.49);
+    const ch = Math.max(0.3, h * 0.09);
+    const grooveSize = Math.max(0.45, knR * 0.11);
+    const grooveH = Math.max(1, h - ch * 1.6);
+    const turns = Math.ceil(h / P) + 2;
+    const code = `units("mm")
+_body = revolve([(0,0), (${f(knR - ch)},0), (${f(knR)},${f(ch)}), (${f(knR)},${f(h - ch)}), (${f(knR - ch)},${f(h)}), (0,${f(h)})], segs=72)
+_grooves = box(${f(grooveSize)}, ${f(grooveSize)}, ${f(grooveH)}) | rot(0,0,45) | move(${f(knR)},0,${f(h / 2)}) | radial(20, r=0)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _body | cut(_grooves) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "TEE") {
+    const totalH = d * 1.05;
+    const flangeH = Math.max(0.9, d * 0.14);
+    const flangeR = R * 1.24;
+    const barrelR = Math.max(rOut + 0.9, R * 0.58);
+    const barrelH = totalH - flangeH;
+    const ch = Math.max(0.25, barrelH * 0.08);
+    const fCh = Math.max(0.15, flangeH * 0.18);
+    const prongH = Math.max(1.8, totalH * 0.34);
+    const prongW = Math.max(1.0, flangeR * 0.24);
+    const prongT = Math.max(0.6, flangeH * 0.72);
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_flange = revolve([(0,0), (${f(flangeR - fCh)},0), (${f(flangeR)},${f(fCh)}), (${f(flangeR)},${f(flangeH - fCh)}), (${f(flangeR - fCh)},${f(flangeH)}), (0,${f(flangeH)})], segs=72)
+_barrel = revolve([(0,${f(flangeH - 0.1)}), (${f(barrelR)},${f(flangeH - 0.1)}), (${f(barrelR)},${f(totalH - ch)}), (${f(barrelR - ch)},${f(totalH)}), (0,${f(totalH)})], segs=72)
+_prong = extrude2d([(${f(-prongW * 0.5)},${f(flangeH * 0.5)}), (${f(prongW * 0.5)},${f(flangeH * 0.5)}), (0,${f(flangeH + prongH)})], z0=${f(-prongT * 0.5)}, z1=${f(prongT * 0.5)}) | rot(90,0,0) | rot(0,0,90) | move(${f(flangeR - prongT * 0.55)},0,0) | rot(0,0,45) | radial(4, r=0)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _flange | add(_barrel) | add(_prong) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "BARREL" || typeKey === "CROSS BARREL") {
+    const barR = Math.max(rOut * 1.38, s * 0.46);
+    const barLen = Math.max(d * 2.1, s * 1.35);
+    const halfLen = barLen * 0.5;
+    const ch = Math.max(0.4, barR * 0.14);
+    const slotW = Math.max(0.8, barR * 0.22);
+    const slotD = Math.max(0.9, barLen * 0.12);
+    const turns = Math.ceil((barR * 2) / P) + 2;
+    const crossCut = typeKey === "CROSS BARREL"
+      ? `\n_slot_v = box(${f(slotD + 0.4)}, ${f(slotW)}, ${f(barR * 1.6)}) | move(${f(halfLen - slotD * 0.5 + 0.2)},0,${f(barR)})`
+      : "";
+    const crossOp = typeKey === "CROSS BARREL" ? " | cut(_slot_v)" : "";
+    const code = `units("mm")
+_bar = revolve([(0,${f(-halfLen)}), (${f(barR - ch)},${f(-halfLen)}), (${f(barR)},${f(-halfLen + ch)}), (${f(barR)},${f(halfLen - ch)}), (${f(barR - ch)},${f(halfLen)}), (0,${f(halfLen)})], segs=72) | rot(0,90,0) | move(0,0,${f(barR)})
+_slot_h = box(${f(slotD + 0.4)}, ${f(barR * 2.4)}, ${f(slotW)}) | move(${f(halfLen - slotD * 0.5 + 0.2)},0,${f(barR)})${crossCut}
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _bar | cut(_slot_h)${crossOp} | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "CAGE") {
+    const cageW = s * 1.08;
+    const halfC = cageW * 0.5;
+    const t = Math.max(0.55, d * 0.08);
+    const nutH = d * 0.72;
+    const clearance = Math.max(0.35, d * 0.06);
+    const nutW = Math.max(d * 1.25, cageW - t * 2 - clearance * 2);
+    const nutZ0 = t + clearance;
+    const totalH = nutZ0 + nutH + clearance + t;
+    const clipOut = Math.max(1.0, cageW * 0.14);
+    const clipW = Math.max(1.2, cageW * 0.65);
+    const clipTopZ = t + nutH * 0.35;
+    const holeR = rOut + Math.max(0.3, d * 0.05);
+    const diagR = (nutW * 0.5) * Math.SQRT2;
+    const turns = Math.ceil(nutH / P) + 2;
+    const hoodPts = [
+      `(${f(-halfC)},${f(t)})`,
+      `(${f(-halfC)},${f(totalH - t)})`,
+      `(${f(-halfC + t)},${f(totalH)})`,
+      `(${f(halfC - t)},${f(totalH)})`,
+      `(${f(halfC)},${f(totalH - t)})`,
+      `(${f(halfC)},${f(t)})`,
+      `(${f(halfC - t)},${f(t)})`,
+      `(${f(halfC - t)},${f(totalH - t)})`,
+      `(${f(-halfC + t)},${f(totalH - t)})`,
+      `(${f(-halfC + t)},${f(t)})`,
+    ];
+    const clipRPts = [
+      `(${f(halfC - t)},${f(clipTopZ)})`,
+      `(${f(halfC)},${f(clipTopZ)})`,
+      `(${f(halfC + clipOut)},${f(t * 0.15)})`,
+      `(${f(halfC + clipOut - t)},0)`,
+      `(${f(halfC - t)},${f(clipTopZ - t)})`,
+    ];
+    const clipLPts = [
+      `(${f(-halfC + t)},${f(clipTopZ)})`,
+      `(${f(-halfC)},${f(clipTopZ)})`,
+      `(${f(-halfC - clipOut)},${f(t * 0.15)})`,
+      `(${f(-halfC - clipOut + t)},0)`,
+      `(${f(-halfC + t)},${f(clipTopZ - t)})`,
+    ];
+    const code = `units("mm")
+_hood = extrude2d([${hoodPts.join(", ")}], z0=${f(-halfC)}, z1=${f(halfC)}) | rot(90,0,0)
+_base = box(${f(cageW - t * 0.4)}, ${f(cageW)}, ${f(t)}) | move(0,0,${f(t * 0.5)})
+_clip_r = extrude2d([${clipRPts.join(", ")}], z0=${f(-clipW * 0.5)}, z1=${f(clipW * 0.5)}) | rot(90,0,0)
+_clip_l = extrude2d([${clipLPts.join(", ")}], z0=${f(-clipW * 0.5)}, z1=${f(clipW * 0.5)}) | rot(90,0,0)
+_cage_hole = cyl(${f(holeR)}, ${f(totalH + 1)}, segs=48, z0=-0.5)
+_nut_round = revolve([(0,${f(nutZ0)}), (${f(nutW * 0.48)},${f(nutZ0)}), (${f(diagR + 0.05)},${f(nutZ0 + nutH * 0.14)}), (${f(diagR + 0.05)},${f(nutZ0 + nutH * 0.86)}), (${f(nutW * 0.48)},${f(nutZ0 + nutH)}), (0,${f(nutZ0 + nutH)})], segs=72)
+_nut_sq = box(${f(nutW)}, ${f(nutW)}, ${f(nutH)}) | move(0,0,${f(nutZ0 + nutH * 0.5)}) | intersect(_nut_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(nutZ0 - P)})
+cage = _hood | add(_base) | add(_clip_r) | add(_clip_l) | cut(_cage_hole) | ${mat}
+nut = _nut_sq | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  const arc2d = (cx: number, cz: number, rad: number, a0Deg: number, a1Deg: number, steps = 8) => {
+    const pts: string[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const a = ((a0Deg + ((a1Deg - a0Deg) * i) / steps) * Math.PI) / 180;
+      pts.push(`(${f(cx + rad * Math.cos(a))},${f(cz + rad * Math.sin(a))})`);
+    }
+    return pts;
+  };
+
+  if (typeKey === "G") {
+    const clipLen = Math.max(d * 2.2, s * 1.45);
+    const clipL = -clipLen * 0.5;
+    const clipR = clipLen * 0.5;
+    const clipW = Math.max(d * 1.5, s * 1.15);
+    const t = Math.max(0.6, d * 0.1);
+    const totalH = d * 1.15;
+    const bendR = Math.max(t * 1.5, Math.min(totalH * 0.28, clipLen * 0.2));
+    const innerR = Math.max(t * 0.5, bendR - t);
+    const midHookZ = totalH * 0.46;
+    const hookLen = Math.max(d * 0.4, clipLen * 0.24);
+    const hookL = clipR - hookLen;
+    const brR = bendR * 0.7;
+    const brInnerR = Math.max(t * 0.4, brR - t);
+    const gPts = [
+      `(${f(clipR - t * 1.2)},${f(totalH)})`,
+      ...arc2d(clipL + bendR, totalH - bendR, bendR, 90, 180, 6),
+      ...arc2d(clipL + bendR, bendR, bendR, 180, 270, 6),
+      ...arc2d(clipR - brR, brR, brR, 270, 360, 6),
+      `(${f(clipR)},${f(midHookZ + t)})`,
+      `(${f(hookL)},${f(midHookZ + t)})`,
+      `(${f(hookL)},${f(midHookZ)})`,
+      `(${f(clipR - t)},${f(midHookZ)})`,
+      ...arc2d(clipR - brR, brR, brInnerR, 360, 270, 6),
+      ...arc2d(clipL + bendR, bendR, innerR, 270, 180, 6),
+      ...arc2d(clipL + bendR, totalH - bendR, innerR, 180, 90, 6),
+      `(${f(clipR - t * 1.2)},${f(totalH - t)})`,
+    ];
+    const bossH = Math.max(0.9, d * 0.16);
+    const bossR = Math.max(rOut + 0.8, s * 0.44);
+    const bossZ0 = totalH - t - bossH;
+    const clearR = rOut + Math.max(0.25, d * 0.04);
+    const turns = Math.ceil((t + bossH) / P) + 2;
+    const code = `units("mm")
+_clip = extrude2d([${gPts.join(", ")}], z0=${f(-clipW * 0.5)}, z1=${f(clipW * 0.5)}) | rot(90,0,0)
+_boss = cyl(${f(bossR)}, ${f(bossH + 0.15)}, segs=48, z0=${f(bossZ0)})
+_clear = cyl(${f(clearR)}, ${f(t * 2.4)}, segs=48, z0=-0.5)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(bossZ0 - P)})
+nut = _clip | add(_boss) | cut(_clear) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "J") {
+    const clipLen = Math.max(d * 2.2, s * 1.45);
+    const clipL = -clipLen * 0.5;
+    const clipR = clipLen * 0.5;
+    const clipW = Math.max(d * 1.5, s * 1.15);
+    const t = Math.max(0.6, d * 0.1);
+    const totalH = d * 1.25;
+    const nutH = Math.max(d * 0.42, totalH * 0.36);
+    const nutW = Math.max(d * 1.2, clipW * 0.76);
+    const zLongTop = totalH - nutH;
+    const zLongBot = zLongTop - t;
+    const shortR = Math.max(rOut + Math.max(1.2, d * 0.25), clipLen * 0.2);
+    const bendR = Math.max(t * 1.5, Math.min(zLongTop * 0.42, clipLen * 0.2));
+    const innerR = Math.max(t * 0.5, bendR - t);
+    const jPts = [
+      `(${f(clipR)},${f(zLongTop)})`,
+      ...arc2d(clipL + bendR, zLongTop - bendR, bendR, 90, 180, 6),
+      ...arc2d(clipL + bendR, bendR, bendR, 180, 270, 6),
+      `(${f(shortR)},0)`,
+      `(${f(shortR)},${f(t)})`,
+      ...arc2d(clipL + bendR, bendR, innerR, 270, 180, 6),
+      ...arc2d(clipL + bendR, zLongTop - bendR, innerR, 180, 90, 6),
+      `(${f(clipR)},${f(zLongBot)})`,
+    ];
+    const clearR = rOut + Math.max(0.25, d * 0.04);
+    const turns = Math.ceil((nutH + t) / P) + 2;
+    const code = `units("mm")
+_clip = extrude2d([${jPts.join(", ")}], z0=${f(-clipW * 0.5)}, z1=${f(clipW * 0.5)}) | rot(90,0,0)
+_nut_block = box(${f(nutW)}, ${f(nutW)}, ${f(nutH + 0.15)}) | move(0,0,${f(zLongTop - 0.15 + (nutH + 0.15) * 0.5)})
+_clear = cyl(${f(clearR)}, ${f(t * 2.4)}, segs=48, z0=-0.5)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(zLongBot - P)})
+nut = _clip | add(_nut_block) | cut(_clear) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "U") {
+    const clipLen = Math.max(d * 2.2, s * 1.45);
+    const clipL = -clipLen * 0.5;
+    const clipR = clipLen * 0.5;
+    const clipW = Math.max(d * 1.5, s * 1.15);
+    const t = Math.max(0.6, d * 0.1);
+    const totalH = d * 1.15;
+    const barrelH = Math.max(d * 0.34, totalH * 0.30);
+    const barrelR = Math.max(rOut + 0.85, s * 0.44);
+    const barrelCh = Math.max(0.2, barrelH * 0.14);
+    const zTopLegTop = totalH - barrelH;
+    const zTopLegBot = zTopLegTop - t;
+    const bendR = Math.max(t * 1.5, Math.min(zTopLegTop * 0.42, clipLen * 0.2));
+    const innerR = Math.max(t * 0.5, bendR - t);
+    const flare = Math.max(0.35, t * 0.55);
+    const zShift = flare * 0.5;
+    const lipRun = Math.max(t * 1.4, clipLen * 0.1);
+    const uPts = [
+      `(${f(clipR)},${f(zTopLegTop + flare + zShift)})`,
+      `(${f(clipR - lipRun)},${f(zTopLegTop + zShift)})`,
+      ...arc2d(clipL + bendR, zTopLegTop - bendR + zShift, bendR, 90, 180, 6),
+      ...arc2d(clipL + bendR, bendR + zShift, bendR, 180, 270, 6),
+      `(${f(clipR - lipRun)},${f(zShift)})`,
+      `(${f(clipR)},0)`,
+      `(${f(clipR - lipRun * 0.35)},${f(t - flare * 0.35 + zShift)})`,
+      `(${f(clipR - lipRun)},${f(t + zShift)})`,
+      ...arc2d(clipL + bendR, bendR + zShift, innerR, 270, 180, 6),
+      ...arc2d(clipL + bendR, zTopLegTop - bendR + zShift, innerR, 180, 90, 6),
+      `(${f(clipR - lipRun)},${f(zTopLegBot + zShift)})`,
+      `(${f(clipR - lipRun * 0.35)},${f(zTopLegBot + flare + zShift)})`,
+    ];
+    const clearR = rOut + Math.max(0.25, d * 0.04);
+    const turns = Math.ceil((barrelH + t) / P) + 2;
+    const code = `units("mm")
+_clip = extrude2d([${uPts.join(", ")}], z0=${f(-clipW * 0.5)}, z1=${f(clipW * 0.5)}) | rot(90,0,0)
+_barrel = revolve([(0,${f(zTopLegTop + zShift - 0.15)}), (${f(barrelR)},${f(zTopLegTop + zShift - 0.15)}), (${f(barrelR)},${f(totalH + zShift - barrelCh)}), (${f(barrelR - barrelCh)},${f(totalH + zShift)}), (0,${f(totalH + zShift)})], segs=64)
+_clear = cyl(${f(clearR)}, ${f(t * 2.4 + zShift)}, segs=48, z0=-0.5)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(zTopLegBot + zShift - P)})
+nut = _clip | add(_barrel) | cut(_clear) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "T-SLOT") {
+    const totalH = d * 0.78;
+    const baseH = Math.max(d * 0.34, totalH * 0.44);
+    const neckH = totalH - baseH;
+    const baseLen = Math.max(d * 2.1, s * 1.4);
+    const baseW = Math.max(d * 1.5, s * 1.15);
+    const neckLen = Math.max(rOut * 2 + d * 0.24, baseLen * 0.58);
+    const neckW = Math.max(rOut * 2 + d * 0.24, baseW * 0.58);
+    const bev = Math.max(0.25, baseH * 0.18);
+    const turns = Math.ceil(totalH / P) + 2;
+    const basePts = [
+      `(${f(-baseLen * 0.5 + bev)},0)`,
+      `(${f(baseLen * 0.5 - bev)},0)`,
+      `(${f(baseLen * 0.5)},${f(bev)})`,
+      `(${f(baseLen * 0.5)},${f(baseH - bev)})`,
+      `(${f(baseLen * 0.5 - bev)},${f(baseH)})`,
+      `(${f(-baseLen * 0.5 + bev)},${f(baseH)})`,
+      `(${f(-baseLen * 0.5)},${f(baseH - bev)})`,
+      `(${f(-baseLen * 0.5)},${f(bev)})`,
+    ];
+    const neckPts = [
+      `(${f(-neckLen * 0.5)},${f(baseH - 0.1)})`,
+      `(${f(neckLen * 0.5)},${f(baseH - 0.1)})`,
+      `(${f(neckLen * 0.5)},${f(totalH - bev)})`,
+      `(${f(neckLen * 0.5 - bev)},${f(totalH)})`,
+      `(${f(-neckLen * 0.5 + bev)},${f(totalH)})`,
+      `(${f(-neckLen * 0.5)},${f(totalH - bev)})`,
+    ];
+    const code = `units("mm")
+_base = extrude2d([${basePts.join(", ")}], z0=${f(-baseW * 0.5)}, z1=${f(baseW * 0.5)}) | rot(90,0,0)
+_neck = extrude2d([${neckPts.join(", ")}], z0=${f(-neckW * 0.5)}, z1=${f(neckW * 0.5)}) | rot(90,0,0)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _base | add(_neck) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "THREADED INSERT") {
+    const totalH = d * 1.45;
+    const collarH = Math.max(d * 0.16, totalH * 0.14);
+    const bodyH = totalH - collarH;
+    const outerCoreR = Math.max(rOut + d * 0.22, s * 0.42);
+    const outerCrestR = outerCoreR + Math.max(0.55, d * 0.085);
+    const collarR = outerCrestR + Math.max(0.45, d * 0.05);
+    const cCh = Math.max(0.2, collarH * 0.18);
+    const outerP = Math.max(P * 1.85, bodyH / 6.2);
+    const outerTurns = Math.max(3, Math.floor((bodyH - outerP * 0.4) / outerP));
+    const sockR = Math.min(outerCoreR * 0.90, rOut * 1.24);
+    const sockH = Math.max(collarH * 1.15, totalH * 0.16);
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_core = cyl(${f(outerCoreR)}, ${f(bodyH + 0.1)}, segs=64, z0=0)
+_ext_thd = thread(${f(outerCoreR - 0.2)}, ${f(outerCrestR)}, ${f(outerP)}, ${outerTurns}) | align_z0(${f(outerP * 0.15)})
+_collar = revolve([(0,${f(bodyH - 0.1)}), (${f(collarR)},${f(bodyH - 0.1)}), (${f(collarR)},${f(totalH - cCh)}), (${f(collarR - cCh)},${f(totalH)}), (0,${f(totalH)})], segs=64)
+_sock = cyl(${f(sockR)}, ${f(sockH + 0.25)}, segs=6, z0=${f(totalH - sockH)})
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _core | add(_ext_thd) | add(_collar) | cut(_sock) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "LEVELLING") {
+    const totalH = d * 1.08;
+    const seatH = Math.max(d * 0.26, totalH * 0.28);
+    const hexH = totalH - seatH;
+    const seatTopR = Math.max(rOut + 0.9, s * 0.49);
+    const seatBotR = Math.max(rOut + 0.5, seatTopR * 0.64);
+    const seatPts: string[] = [`(0,0)`];
+    for (let i = 0; i <= 8; i++) {
+      const a = (-Math.PI * 0.5) * (1 - i / 8);
+      const pr = seatBotR + (seatTopR - seatBotR) * Math.cos(a);
+      const pz = seatH + seatH * Math.sin(a);
+      seatPts.push(`(${f(pr)},${f(pz)})`);
+    }
+    seatPts.push(`(0,${f(seatH)})`);
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_seat = revolve([${seatPts.join(", ")}], segs=72)
+_round = revolve([(0,${f(seatH - 0.1)}), (${f(R + 0.05)},${f(seatH - 0.1)}), (${f(R + 0.05)},${f(totalH - hexH * 0.15)}), (${f(s * 0.48)},${f(totalH)}), (0,${f(totalH)})], segs=72)
+_hex = cyl(${f(R)}, ${f(hexH + 0.1)}, segs=6, z0=${f(seatH - 0.1)}) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _seat | add(_hex) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "SPLIT") {
+    const h = d * 0.85;
+    const gap = Math.max(0.5, d * 0.08);
+    const halfGap = gap * 0.5;
+    const scR = Math.max(0.45, h * 0.11);
+    const scHeadR = scR * 1.55;
+    const scHeadLen = Math.max(0.7, scR * 1.35);
+    const scOffY = Math.max(rOut + scHeadR * 0.85, s * 0.34);
+    const clampedY = Math.min(scOffY, s * 0.41);
+    const xFlank = R * (1 - clampedY / s);
+    const scMidZ = h * 0.5;
+    const shankLen = Math.max(2, xFlank * 2 + 0.2);
+    const turns = Math.ceil(h / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(s * 0.48)},0), (${f(R + 0.05)},${f(h * 0.14)}), (${f(R + 0.05)},${f(h * 0.86)}), (${f(s * 0.48)},${f(h)}), (0,${f(h)})], segs=72)
+_body = cyl(${f(R)}, ${f(h)}, segs=6, z0=0) | intersect(_round)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+_split_nut = _body | cut(_thread)
+_mask_l = box(${f(R * 1.2)}, ${f(s * 1.2)}, ${f(h + 2)}) | move(${f(-halfGap - R * 0.6)},0,${f(h * 0.5)})
+_mask_r = box(${f(R * 1.2)}, ${f(s * 1.2)}, ${f(h + 2)}) | move(${f(halfGap + R * 0.6)},0,${f(h * 0.5)})
+_sc_f = cyl(${f(scR)}, ${f(shankLen)}, segs=24) | rot(0,90,0) | move(0,${f(clampedY)},${f(scMidZ)})
+_sh_f = cyl(${f(scHeadR)}, ${f(scHeadLen)}, segs=24) | rot(0,90,0) | move(${f(-xFlank - scHeadLen * 0.5)},${f(clampedY)},${f(scMidZ)})
+_sc_b = cyl(${f(scR)}, ${f(shankLen)}, segs=24) | rot(0,90,0) | move(0,${f(-clampedY)},${f(scMidZ)})
+_sh_b = cyl(${f(scHeadR)}, ${f(scHeadLen)}, segs=24) | rot(0,90,0) | move(${f(-xFlank - scHeadLen * 0.5)},${f(-clampedY)},${f(scMidZ)})
+half_l = _split_nut | intersect(_mask_l) | ${mat}
+half_r = _split_nut | intersect(_mask_r) | ${mat}
+screw_f = _sc_f | add(_sh_f) | ${mat}
+screw_b = _sc_b | add(_sh_b) | ${mat}`;
+    return { code };
+  }
+
+  if (typeKey === "SELF LOCKING") {
+    const totalH = d * 0.95;
+    const coneH = totalH * 0.30;
+    const hexH = totalH - coneH;
+    const coneRTop = Math.max(rOut + d * 0.08, s * 0.39);
+    const coneRBot = Math.max(coneRTop + d * 0.08, s * 0.47);
+    const slotH = coneH * 0.62;
+    const slotW = Math.max(0.4, d * 0.065);
+    const slotLen = coneRBot * 2.4;
+    const slotZ = totalH - slotH * 0.5 + 0.1;
+    const turns = Math.ceil(totalH / P) + 2;
+    const code = `units("mm")
+_round = revolve([(0,0), (${f(s * 0.48)},0), (${f(R + 0.05)},${f(hexH * 0.16)}), (${f(R + 0.05)},${f(hexH * 0.84)}), (${f(s * 0.48)},${f(hexH)}), (0,${f(hexH)})], segs=72)
+_hex = cyl(${f(R)}, ${f(hexH)}, segs=6, z0=0) | intersect(_round)
+_collar = revolve([(0,${f(hexH - 0.1)}), (${f(coneRBot)},${f(hexH - 0.1)}), (${f(coneRTop)},${f(totalH)}), (0,${f(totalH)})], segs=72)
+_slot0 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}) | move(0,0,${f(slotZ)}) | rot(0,0,30)
+_slot1 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}) | move(0,0,${f(slotZ)}) | rot(0,0,90)
+_slot2 = box(${f(slotLen)}, ${f(slotW)}, ${f(slotH + 0.2)}) | move(0,0,${f(slotZ)}) | rot(0,0,150)
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}) | align_z0(${f(-P)})
+nut = _hex | add(_collar) | cut(_slot0) | cut(_slot1) | cut(_slot2) | cut(_thread) | ${mat}`;
+    return { code };
+  }
+
   let code = `units("mm")
 _round = revolve([(0,0), (${s * 0.48},0), (${R + 0.05},${k * 0.14}), (${R + 0.05},${k * 0.86}), (${s * 0.48},${k}), (0,${k})], segs=72)
 _body = cyl(${R}, ${k}, segs=6, z0=0) | intersect(_round)
@@ -5523,20 +6142,32 @@ export function translateTBoltClamp(values: any): { code?: string; error?: strin
   const loopLen = isTwin ? bw * 0.38 : bw * 0.86;
   const boltYs = isTwin ? [-bw * 0.24, bw * 0.24] : [0];
 
-  /* Material colors */
+  /* Material colors — stainless steel bolts are bright silver (never black).
+     Even SS 304/CS uses zinc-plated steel silver instead of near-black charcoal. */
   const matRaw = clean(values?.material === "__OTHER__" ? values?.materialOther : values?.material).toUpperCase();
-  const silverMat = `mat("tbc_silver", color=(0.82,0.85,0.88), metallic=0.92, roughness=0.26)`;
-  const darkCsMat = `mat("tbc_cs_dark", color=(0.28,0.32,0.37), metallic=0.86, roughness=0.38)`;
-  const msZpMat = `mat("tbc_mszp", color=(0.56,0.65,0.75), metallic=0.78, roughness=0.36)`;
+  const silverMat = `mat("tbc_silver", color=(0.86,0.89,0.92), metallic=0.74, roughness=0.26)`;
+  const plateSilverMat = `mat("tbc_plate_silver", color=(0.79,0.83,0.87), metallic=0.72, roughness=0.30)`;
+  const bridgeSilverMat = `mat("tbc_bridge", color=(0.68,0.74,0.80), metallic=0.68, roughness=0.36)`;
+  const hwSilverMat = `mat("tbc_hw_silver", color=(0.84,0.87,0.91), metallic=0.72, roughness=0.24)`;
+  const zincCsMat = `mat("tbc_cs_zinc", color=(0.66,0.71,0.77), metallic=0.74, roughness=0.34)`;
+  const msZpMat = `mat("tbc_mszp", color=(0.60,0.69,0.79), metallic=0.72, roughness=0.34)`;
+  const msZpPlateMat = `mat("tbc_mszp_plate", color=(0.54,0.63,0.73), metallic=0.70, roughness=0.36)`;
+  const msZpBridgeMat = `mat("tbc_mszp_bridge", color=(0.46,0.55,0.66), metallic=0.66, roughness=0.40)`;
   const rubberMat = `mat("tbc_rubber", color=(0.11,0.12,0.14), metallic=0.05, roughness=0.88)`;
 
   let bandMat = silverMat;
-  let hardwareMat = silverMat;
+  let plateMat = plateSilverMat;
+  let bridgeMat = bridgeSilverMat;
+  let hardwareMat = hwSilverMat;
   if (matRaw === "SS 304/CS") {
     bandMat = silverMat;
-    hardwareMat = darkCsMat;
+    plateMat = plateSilverMat;
+    bridgeMat = bridgeSilverMat;
+    hardwareMat = zincCsMat;
   } else if (matRaw === "MS ZP") {
     bandMat = msZpMat;
+    plateMat = msZpPlateMat;
+    bridgeMat = msZpBridgeMat;
     hardwareMat = msZpMat;
   }
 
@@ -5544,108 +6175,255 @@ export function translateTBoltClamp(values: any): { code?: string; error?: strin
   const gapH = rOut * 1.5;
   const gapZ = rOut * 0.75;
 
+  const fmtPts = (pts: [number, number][]) =>
+    "[" + pts.map(([x, y]) => `(${f(x)},${f(y)})`).join(", ") + "]";
+
+  const makeCirclePts = (cx: number, cy: number, r: number, segs: number, ccw = true): [number, number][] => {
+    const pts: [number, number][] = [];
+    for (let i = 0; i < segs; i++) {
+      const a = ((ccw ? i : segs - i) / segs) * Math.PI * 2;
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    return pts;
+  };
+
+  const makeArcPts = (
+    cx: number,
+    cy: number,
+    r: number,
+    a0: number,
+    a1: number,
+    segs: number
+  ): [number, number][] => {
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= segs; i++) {
+      const a = a0 + ((a1 - a0) * i) / segs;
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+    return pts;
+  };
+
+  const makeStadiumPts = (cx: number, cy: number, halfSpanX: number, r: number, arcSegs = 12, ccw = true): [number, number][] => {
+    const raw: [number, number][] = [
+      ...makeArcPts(cx + halfSpanX, cy, r, -Math.PI / 2, Math.PI / 2, arcSegs),
+      ...makeArcPts(cx - halfSpanX, cy, r, Math.PI / 2, (Math.PI * 3) / 2, arcSegs)
+    ];
+    return ccw ? raw : raw.reverse();
+  };
+
   if (isTwin) {
-    /* Heavy-duty twin T-bolt clamp (two half rings, 180° opposite socket-head bolt assemblies) */
-    const twinBw = Math.max(12, Math.min(110, d * 0.56));
+    /* Heavy-duty twin T-bolt clamp (two integral rolled half-bands, 180° opposite bolts,
+       rounded-end side plates with long bolt slots on both edges, and two prominent curved bridge plates) */
+    const twinBw = Math.max(14, Math.min(110, d * 0.56));
     const twinHb = twinBw / 2;
-    const trunR = boltR * 1.58;
-    const loopInR = trunR + 0.08;
-    const loopOutR2 = loopInR + Math.max(bt * 1.05, boltR * 0.52);
-    const twinGapHalf = Math.min(rIn * 0.45, Math.max(boltR * 2.15, rIn * 0.19));
-    const twinTx = twinGapHalf + loopOutR2 * 0.58;
-    const twinLoopZ = rOut + loopOutR2 * 0.76;
 
-    /* Central slot separates the two looped side plates holding each round trunnion */
-    const slotHalf = Math.min(twinHb * 0.42, Math.max(boltR * 1.25, twinBw * 0.13));
-    const earW = Math.max(bt * 1.6, twinHb - slotHalf);
-    const earY = slotHalf + earW / 2;
-    const trunOver = Math.max(0.7, bt * 0.6);
-    const trunLen = twinBw + trunOver * 2;
+    const trunR = boltR * 1.48;
+    const loopInR = trunR; // snug interference fit so trunnion touches the wrapped band
+    const loopWall = Math.max(bt * 1.08, boltR * 0.42);
+    const loopOutR2 = loopInR + loopWall;
 
-    /* 1. Band made of two semicircular half rings (180° opposite gaps at +Z and -Z) */
-    lines.push(
-      `_twn_band_raw = pipe(${f(rOut)}, ${f(rIn)}, ${f(twinBw)}, segs=72) | rot(90,0,0)`,
-      `_twn_gap_t = box(${f(twinGapHalf * 2)}, ${f(twinBw + 4)}, ${f(gapH)}, at=(0,0,${f(gapZ)}))`,
-      `_twn_gap_b = box(${f(twinGapHalf * 2)}, ${f(twinBw + 4)}, ${f(gapH)}, at=(0,0,${f(-gapZ)}))`,
-      `tbc_band = _twn_band_raw | cut(_twn_gap_t) | cut(_twn_gap_b) | ${bandMat}`
+    const twinGapHalf = Math.min(rIn * 0.42, Math.max(boltR * 2.1, rIn * 0.20));
+    const twinTx = twinGapHalf + loopOutR2 * 0.62;
+    const bandZAtTx = Math.sqrt(Math.max(1, rOut * rOut - twinTx * twinTx));
+
+    const plateT = Math.max(1.0, bt * 0.88);
+    const plateMargin = Math.max(0.9, bt * 0.72);
+    const plateLobeR = loopOutR2 + plateMargin * 0.82;
+    const plateOuterR = rOut + plateMargin;
+    const slotR = Math.min(trunR * 0.98, plateLobeR - Math.max(bt * 1.0, 1.0));
+
+    // Place bolt/trunnion center high enough to clear both band crest and bore cutout cleanly
+    const bandCrestZ = Math.sqrt(Math.max(1, rOut * rOut - twinGapHalf * twinGapHalf));
+    const twinLoopZ = Math.max(
+      bandZAtTx + loopOutR2 * 0.94,
+      bandCrestZ + boltR * 1.38,
+      rIn + slotR + Math.max(bt * 1.15, 1.2)
     );
 
-    /* 2. Bridge plates tucked directly under both opposite gaps (+Z and -Z) */
-    const brT = Math.max(0.65, bt * 0.78);
-    const brSpanHalf = Math.min(rIn * 0.88, twinGapHalf + loopOutR2 * 1.05);
-    const brZMin = Math.sqrt(Math.max(1, rOut * rOut - brSpanHalf * brSpanHalf)) - bt * 1.2;
-    const brCutH = brZMin + rOut + 6;
-    const brCutZ = brZMin - brCutH / 2;
+    // Central bolt slot splits only the rolled trunnion loops into forked ears (band body stays full width)
+    const slotHalf = Math.min(twinHb * 0.44, Math.max(boltR * 1.48, twinBw * 0.16));
+    const trunOver = Math.max(0.85, bt * 0.58);
+    const trunLen = twinBw + plateT * 2 + trunOver * 2;
+
+    /* 1. Build ONE connected half-band polygon per side (+X right, -X left):
+          each half-band smoothly flows from its circular body into both rolled trunnion wraps.
+          In extrude2d XY space (before rot(90,0,0)), X = world X, Y = world Z, Z = -world Y. */
+    const buildHalfBandOuter = (sx: number): [number, number][] => {
+      // Angles along the band for the smooth tangent neck leaving the band onto the outer loop
+      const aOut = Math.atan2(bandZAtTx, Math.max(0.01, twinTx + loopOutR2 * 0.55));
+      const aIn = Math.atan2(
+        Math.sqrt(Math.max(1, rIn * rIn - twinGapHalf * twinGapHalf)),
+        twinGapHalf
+      );
+      const neckInnerX = Math.max(twinGapHalf * 0.96, twinTx - loopOutR2 * 0.95);
+      const neckTopY = twinLoopZ;
+
+      // Build right half (+X) CCW first, then mirror X and reverse if sx = -1
+      const outerRight: [number, number][] = [];
+      // Outer circular arc of the band from bottom flare up to top flare
+      outerRight.push(...makeArcPts(0, 0, rOut, -aOut, aOut, 28));
+      // Smooth blend point on outer flare neck into outer edge of top-right loop
+      const rLoopTanRight = 0.08; // slightly upward from horizontal +X on loop circle
+      const pTopOuter = [twinTx + Math.cos(rLoopTanRight) * loopOutR2, twinLoopZ + Math.sin(rLoopTanRight) * loopOutR2] as [number, number];
+      const pTopArcStart = outerRight[outerRight.length - 1];
+      outerRight.push([
+        (pTopArcStart[0] + pTopOuter[0]) * 0.5 + bt * 0.25,
+        (pTopArcStart[1] + pTopOuter[1]) * 0.5
+      ]);
+      // Wrap continuously CCW around the top-right trunnion loop (from right side over the top to inner gap side)
+      outerRight.push(...makeArcPts(twinTx, twinLoopZ, loopOutR2, rLoopTanRight, Math.PI, 16));
+      // Inner neck descending straight back into the band inner circle (ensuring wrap meets band solidly)
+      outerRight.push([neckInnerX, (neckTopY + rIn * Math.sin(aIn)) * 0.5]);
+      // Inner circular arc of the band from top gap end down to bottom gap end (CW)
+      outerRight.push(...makeArcPts(0, 0, rIn, aIn, -aIn, 28));
+      // Mirror lower neck ascending out to bottom-right trunnion loop
+      outerRight.push([neckInnerX, -(neckTopY + rIn * Math.sin(aIn)) * 0.5]);
+      // Wrap continuously CCW around bottom-right trunnion loop (from inner gap side under bottom to right side)
+      outerRight.push(...makeArcPts(twinTx, -twinLoopZ, loopOutR2, Math.PI, Math.PI * 2 - rLoopTanRight, 16));
+      // Blend point returning to outer band arc
+      const pBotOuter = [twinTx + Math.cos(-rLoopTanRight) * loopOutR2, -twinLoopZ + Math.sin(-rLoopTanRight) * loopOutR2] as [number, number];
+      const pBotArcStart = outerRight[0];
+      outerRight.push([
+        (pBotArcStart[0] + pBotOuter[0]) * 0.5 + bt * 0.25,
+        (pBotArcStart[1] + pBotOuter[1]) * 0.5
+      ]);
+
+      if (sx === 1) return outerRight;
+      return outerRight.map(([x, y]) => [-x, y] as [number, number]).reverse();
+    };
+
+    const rOuterPoly = buildHalfBandOuter(1);
+    const lOuterPoly = buildHalfBandOuter(-1);
+    const rHoleTop = makeCirclePts(twinTx, twinLoopZ, loopInR, 24, false);
+    const rHoleBot = makeCirclePts(twinTx, -twinLoopZ, loopInR, 24, false);
+    const lHoleTop = makeCirclePts(-twinTx, twinLoopZ, loopInR, 24, false);
+    const lHoleBot = makeCirclePts(-twinTx, -twinLoopZ, loopInR, 24, false);
+
+    // Cut the central bolt slot only in the upper/lower rolled loop regions (leaving the circular band body solid full-width)
+    const slotCutZ0 = rOut - bt * 0.05;
+    const slotCutH = (twinLoopZ + loopOutR2 + 4) - slotCutZ0;
+    const slotCutZMid = slotCutZ0 + slotCutH / 2;
+    const slotCutW = (twinTx + loopOutR2 + 4) * 2;
     lines.push(
-      `_twn_br_raw = pipe(${f(rIn + 0.12)}, ${f(Math.max(0.4, rIn - brT))}, ${f(twinBw * 0.94)}, segs=64) | rot(90,0,0)`,
-      `_twn_br_cut_t = box(${f(rOut * 2.4)}, ${f(twinBw + 6)}, ${f(brCutH)}, at=(0,0,${f(brCutZ)}))`,
-      `_twn_br_cut_b = box(${f(rOut * 2.4)}, ${f(twinBw + 6)}, ${f(brCutH)}, at=(0,0,${f(-brCutZ)}))`,
-      `tbc_bridge_top = _twn_br_raw | cut(_twn_br_cut_t) | ${bandMat}`,
-      `tbc_bridge_bot = _twn_br_raw | cut(_twn_br_cut_b) | ${bandMat}`
+      `_twn_slot_t = box(${f(slotCutW)}, ${f(slotHalf * 2)}, ${f(slotCutH)}, at=(0,0,${f(slotCutZMid)}))`,
+      `_twn_slot_b = box(${f(slotCutW)}, ${f(slotHalf * 2)}, ${f(slotCutH)}, at=(0,0,${f(-slotCutZMid)}))`,
+      `tbc_band_r = extrude2d(${fmtPts(rOuterPoly)}, z0=${f(-twinHb)}, z1=${f(twinHb)}, holes=[${fmtPts(rHoleTop)}, ${fmtPts(rHoleBot)}]) | rot(90,0,0) | cut(_twn_slot_t) | cut(_twn_slot_b) | ${bandMat}`,
+      `tbc_band_l = extrude2d(${fmtPts(lOuterPoly)}, z0=${f(-twinHb)}, z1=${f(twinHb)}, holes=[${fmtPts(lHoleTop)}, ${fmtPts(lHoleBot)}]) | rot(90,0,0) | cut(_twn_slot_t) | cut(_twn_slot_b) | ${bandMat}`
     );
 
-    /* Neck geometry tying each looped side plate smoothly into its half-ring end */
-    const neckBaseZ = Math.sqrt(Math.max(1, rOut * rOut - twinGapHalf * twinGapHalf));
-    const neckLen = Math.max(loopOutR2, Math.hypot(twinTx - twinGapHalf, twinLoopZ - neckBaseZ) + bt * 0.85);
-    const neckTilt = (Math.atan2(twinTx - twinGapHalf, twinLoopZ - neckBaseZ) * 180) / Math.PI;
-    const neckMidX = (twinTx + twinGapHalf) / 2;
-    const neckMidZ = (twinLoopZ + neckBaseZ) / 2 - bt * 0.25;
+    /* 2. Two clearly visible curved bridge plates tucked under both opposite gaps (+Z and -Z) */
+    const brT = Math.max(1.15, bt * 0.96);
+    const brOutR = rIn + 0.22; // overlaps slightly into both half-band inner walls so it connects solidly
+    const brInR = Math.max(0.8, rIn - brT);
+    const brSpanHalf = Math.min(rIn * 0.90, twinGapHalf + loopOutR2 * 1.45);
+    const brArcHalf = Math.asin(Math.min(0.95, brSpanHalf / rIn));
+    const brHalfW = twinHb; // spans full band width so both side plates clamp against it too
+    const makeBridgePoly = (sZ: number): [number, number][] => {
+      const aCenter = sZ > 0 ? Math.PI / 2 : -Math.PI / 2;
+      const outerArc = makeArcPts(0, 0, brOutR, aCenter - brArcHalf, aCenter + brArcHalf, 24);
+      const innerArc = makeArcPts(0, 0, brInR, aCenter + brArcHalf, aCenter - brArcHalf, 24);
+      return [...outerArc, ...innerArc];
+    };
+    lines.push(
+      `tbc_bridge_top = extrude2d(${fmtPts(makeBridgePoly(1))}, z0=${f(-brHalfW)}, z1=${f(brHalfW)}) | rot(90,0,0) | ${bridgeMat}`,
+      `tbc_bridge_bot = extrude2d(${fmtPts(makeBridgePoly(-1))}, z0=${f(-brHalfW)}, z1=${f(brHalfW)}) | rot(90,0,0) | ${bridgeMat}`
+    );
+
+    /* 3. Side plates on BOTH axial edges (-Y and +Y), running from the top bolt to the bottom bolt,
+          rounded at both ends, with long horizontal slots where the bolts pass */
+    const sidePlateOuter: [number, number][] = (() => {
+      const lobeEdgeX = twinTx + plateLobeR;
+      const lobeY = twinLoopZ;
+      const aBand = Math.min(
+        Math.PI * 0.30,
+        Math.max(Math.PI * 0.16, Math.acos(Math.min(0.92, lobeEdgeX / Math.max(lobeEdgeX + 0.5, plateOuterR * 1.06))))
+      );
+      const qBlend = (p0: [number, number], p1: [number, number], p2: [number, number], steps = 5): [number, number][] => {
+        const out: [number, number][] = [];
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const mt = 1 - t;
+          out.push([
+            mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0],
+            mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]
+          ]);
+        }
+        return out;
+      };
+      const bx = plateOuterR * Math.cos(aBand);
+      const by = plateOuterR * Math.sin(aBand);
+      const pts: [number, number][] = [];
+      // Right outer arc of ring from bottom lobe join to top lobe join
+      pts.push(...makeArcPts(0, 0, plateOuterR, -aBand, aBand, 20));
+      // Smooth curved waist up into right side of top rounded lobe
+      pts.push(...qBlend([bx, by], [lobeEdgeX * 0.94, by + (lobeY - by) * 0.48], [lobeEdgeX, lobeY]));
+      // Top rounded end sweeping from +X side over top to -X side
+      pts.push(...makeArcPts(twinTx, lobeY, plateLobeR, 0, Math.PI / 2, 12));
+      pts.push(...makeArcPts(-twinTx, lobeY, plateLobeR, Math.PI / 2, Math.PI, 12));
+      // Smooth curved waist down left side onto outer band rim
+      pts.push(...qBlend([-lobeEdgeX, lobeY], [-lobeEdgeX * 0.94, by + (lobeY - by) * 0.48], [-bx, by]));
+      // Left outer arc of ring down to bottom lobe join
+      pts.push(...makeArcPts(0, 0, plateOuterR, Math.PI - aBand, Math.PI + aBand, 20));
+      // Smooth curved waist into left side of bottom rounded lobe
+      pts.push(...qBlend([-bx, -by], [-lobeEdgeX * 0.94, -(by + (lobeY - by) * 0.48)], [-lobeEdgeX, -lobeY]));
+      // Bottom rounded end sweeping from -X side under bottom to +X side
+      pts.push(...makeArcPts(-twinTx, -lobeY, plateLobeR, Math.PI, (Math.PI * 3) / 2, 12));
+      pts.push(...makeArcPts(twinTx, -lobeY, plateLobeR, (Math.PI * 3) / 2, Math.PI * 2, 12));
+      // Smooth curved waist back up to right outer band rim
+      pts.push(...qBlend([lobeEdgeX, -lobeY], [lobeEdgeX * 0.94, -(by + (lobeY - by) * 0.48)], [bx, -by]));
+      return pts;
+    })();
+
+    const sidePlateHoles = [
+      makeCirclePts(0, 0, rIn, 40, false),
+      makeStadiumPts(0, twinLoopZ, twinTx, slotR, 10, false),
+      makeStadiumPts(0, -twinLoopZ, twinTx, slotR, 10, false)
+    ];
+    const plateHolesStr = `[${sidePlateHoles.map(fmtPts).join(", ")}]`;
+    // After rot(90,0,0), extrude z0..z1 maps to world Y = -z1..-z0.
+    // Overlap 0.25mm into the band edges so front/back side plates are firmly joined to the bands, bridge plates & trunnions.
+    lines.push(
+      `tbc_plate_f = extrude2d(${fmtPts(sidePlateOuter)}, z0=${f(twinHb - 0.25)}, z1=${f(twinHb + plateT)}, holes=${plateHolesStr}) | rot(90,0,0) | ${plateMat}`,
+      `tbc_plate_b = extrude2d(${fmtPts(sidePlateOuter)}, z0=${f(-(twinHb + plateT))}, z1=${f(-(twinHb - 0.25))}, holes=${plateHolesStr}) | rot(90,0,0) | ${plateMat}`
+    );
 
     /* Socket-head (Allen) bolt dimensions (no Allen key) */
-    const headR = boltR * 1.52;
+    const headR = Math.min(slotHalf * 0.88, boltR * 1.48);
     const headLen = boltR * 1.85;
     const headCh = Math.max(0.25, boltR * 0.22);
-    const tailExt = boltR * 2.4;
+    const tailExt = boltR * 2.2;
     const thdPitch = Math.max(0.9, Math.min(3.2, boltR * 0.56));
     const thdDepth = Math.max(0.32, Math.min(1.1, boltR * 0.24));
     const thdMinor = Math.max(0.5, boltR - thdDepth);
 
-    /* Bolt spans from outer face of head-side trunnion to exposed threaded tail */
-    const headInnerX = -(twinTx + trunR * 0.90);
+    /* Bolt spans from outer face of head-side trunnion (slight overlap for solid seating) to exposed threaded tail */
+    const headInnerX = -(twinTx + trunR * 0.88);
     const headOuterX = headInnerX - headLen;
     const boltEndX = twinTx + trunR + tailExt;
-    const shaftLen = boltEndX - headInnerX;
-    const shaftMidX = (headInnerX + boltEndX) / 2;
 
     /* Build both opposite clamping assemblies: top (+Z, head at -X) and bottom (-Z, head at +X) */
     [{ tag: "top", sZ: 1, sX: 1 }, { tag: "bot", sZ: -1, sX: -1 }].forEach(({ tag, sZ, sX }) => {
       const zC = sZ * twinLoopZ;
-      const nMidZ = sZ * neckMidZ;
 
-      /* Looped side plates with open center slot (2 ears on left end, 2 ears on right end) */
+      /* Round trunnion barrels seated tightly inside both wrapped half-band loops and side plate slots */
       for (const side of [{ k: "l", sx: -1 }, { k: "r", sx: 1 }]) {
-        for (const ear of [{ e: "1", sy: -1 }, { e: "2", sy: 1 }]) {
-          const yC = ear.sy * earY;
-          const xC = side.sx * twinTx;
-          const nx = side.sx * neckMidX;
-          const tilt = side.sx * sZ * -neckTilt;
-          lines.push(
-            `tbc_ear_neck_${tag}_${side.k}_${ear.e} = box(${f(bt * 1.25)}, ${f(earW)}, ${f(neckLen)}, at=(0,0,0)) | rot(0,${f(tilt)},0) | move(${f(nx)},${f(yC)},${f(nMidZ)}) | ${bandMat}`,
-            `tbc_ear_loop_${tag}_${side.k}_${ear.e} = pipe(${f(loopOutR2)}, ${f(loopInR)}, ${f(earW)}, segs=32) | rot(90,0,0) | move(${f(xC)},${f(yC)},${f(zC)}) | ${bandMat}`
-          );
-        }
-
-        /* Round trunnion barrel held by the two side plates, with transverse bolt hole */
         const tName = `tbc_trun_${tag}_${side.k}`;
         lines.push(
           `_${tName}_cyl = cyl(${f(trunR)}, ${f(trunLen)}, segs=32) | rot(90,0,0)`,
-          `_${tName}_hole = cyl(${f(boltR * 1.04)}, ${f(trunR * 2 + 2)}, segs=24, axis=x, at=(0,0,0))`,
+          `_${tName}_hole = cyl(${f(boltR * 1.02)}, ${f(trunR * 2 + 2)}, segs=24, axis=x, at=(0,0,0))`,
           `${tName} = _${tName}_cyl | cut(_${tName}_hole) | move(${f(side.sx * twinTx)},0,${f(zC)}) | ${hardwareMat}`
         );
       }
 
       /* Socket head (Allen) cap screw with recessed 6-sided socket + threaded end */
       const rotY = sX === 1 ? 90 : -90;
-      const headCoreLen = headLen;
       const sockDepth = headLen * 0.56;
       const sockR = headR * 0.54;
-      const headZStart = headOuterX;
-      const headZEnd = headInnerX;
-      const hOuter = sX === 1 ? headZStart : -headZStart;
-      const hInner = sX === 1 ? headZEnd : -headZEnd;
+      const hOuter = sX === 1 ? headOuterX : -headOuterX;
+      const hInner = sX === 1 ? headInnerX : -headInnerX;
       const z0 = Math.min(hOuter, hInner);
       const z1 = Math.max(hOuter, hInner);
-      const ch = Math.min(headCh, headCoreLen * 0.25);
+      const ch = Math.min(headCh, headLen * 0.25);
 
       lines.push(
         `_tbc_hd_r_${tag} = revolve([(0,${f(z0)}), (${f(headR - ch)},${f(z0)}), (${f(headR)},${f(z0 + ch)}), (${f(headR)},${f(z1 - ch * 0.5)}), (${f(headR - ch * 0.3)},${f(z1)}), (0,${f(z1)})], segs=32)`,
@@ -5653,14 +6431,13 @@ export function translateTBoltClamp(values: any): { code?: string; error?: strin
         `tbc_head_${tag} = _tbc_hd_r_${tag} | cut(_tbc_hd_s_${tag}) | rot(0,90,0) | move(0,0,${f(zC)}) | ${hardwareMat}`
       );
 
-      /* Smooth bolt shank (cut back inside threaded zone for crisp helical ridges) */
+      /* Smooth bolt shank overlapping both trunnion barrels + helical threaded end */
       const thdSpan = Math.max(thdPitch * 3, twinTx * 2 + trunR + tailExt - (twinTx - trunR * 0.8));
-      const thdStartLocal = boltEndX - thdSpan;
       const thdTurns = Math.max(3, Math.floor(thdSpan / thdPitch));
       const actualThdLen = thdTurns * thdPitch;
       const actualThdStart = boltEndX - actualThdLen;
 
-      const shankEnd = actualThdStart + 0.25;
+      const shankEnd = actualThdStart + 0.3;
       const shankLenSmooth = Math.max(1, shankEnd - headInnerX);
       const shankMid = sX * ((headInnerX + shankEnd) / 2);
       const thdStartWorld = sX * actualThdStart;

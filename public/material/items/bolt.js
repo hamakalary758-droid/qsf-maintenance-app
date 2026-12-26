@@ -60,9 +60,9 @@ window.QS_MODULES.push({
       "QTR THD": "quarter threaded"
     },
     grade: {
-      "G8.8": "strength grade 8.8",
-      "G10.9": "strength grade 10.9",
-      "G12.9": "strength grade 12.9",
+      "G8.8": "material grade 8.8",
+      "G10.9": "material grade 10.9",
+      "G12.9": "material grade 12.9",
       "A2-70": "stainless steel A2, strength class 70"
     }
   },
@@ -90,7 +90,7 @@ window.QS_MODULES.push({
         text: "The thread, the spiral grooves, covers the whole bolt. HALF THD means half of it. QTR THD means a quarter.",
         pills: [["FULL THD","whole bolt"],["HALF THD","half"],["QTR THD","quarter"]],
         parts: ["thread"] },
-      { code: "G8.8", title: "Strength grade: G8.8",
+      { code: "G8.8", title: "Material grade: G8.8",
         text: "How strong the bolt is. A bigger number means stronger. It is stamped on the head.",
         pills: [["G8.8","strong"],["G10.9","stronger"],["G12.9","strongest"],["A2-70","stainless steel A2"]],
         parts: ["grade"] }
