@@ -31,10 +31,20 @@ window.QS_MODULES.push({
     angle: ["90", "45"],
     endType: [
       { code: "W", label: "W (weldable)" },
-      { code: "THD", label: "THD (threaded)" }
+      { code: "M", label: "M (male threaded)" },
+      { code: "F", label: "F (female threaded)" }
     ],
     inchSize: ["1/2", "3/4", "1", "1.1/4", "1.1/2", "2", "2.1/2", "3", "4", "5", "6", "8", "10", "12", "14", "16", "18", "20", "24"],
-    schedule: ["SCH10S", "SCH20", "SCH40", "SCH80", "SCH160"]
+    threadType: [
+      { code: "G", label: "G (parallel, male or female, seals with washer or O-ring)" },
+      { code: "R", label: "R (taper male, BSPT)" },
+      { code: "Rc", label: "Rc (taper female, BSPT)" },
+      { code: "Rp", label: "Rp (parallel female, takes an R male, seals on the thread)" },
+      { code: "RXRc", label: "RXRc (BSPT male + female)" },
+      { code: "NPT", label: "NPT thread (taper)" }
+    ],
+    schedule: ["SCH10S", "SCH20", "SCH40", "SCH80", "SCH160"],
+    pressureClass: ["150#", "300#", "600#", "2000#", "3000#", "6000#"]
   },
 
   /* Easy-to-edit material colors for the drawing */
@@ -59,7 +69,17 @@ window.QS_MODULES.push({
     },
     endType: {
       "W": "weldable",
+      "M": "male",
+      "F": "female",
       "THD": "threaded"
+    },
+    thread: {
+      "G": "G thread (BSPP parallel, seals with washer or O-ring)",
+      "R": "R thread (BSPT taper male)",
+      "Rc": "Rc thread (BSPT taper female)",
+      "Rp": "Rp thread (BSPT system parallel female, takes an R male)",
+      "RXRc": "R male and Rc female threads (BSPT taper)",
+      "NPT": "NPT thread (taper)"
     }
   },
 
@@ -120,16 +140,41 @@ window.QS_MODULES.push({
       return (endCode || "?") + (sizeStr || "?");
     };
 
+    const isThd = function (e) {
+      return e === "M" || e === "F" || e === "THD";
+    };
+    const normalizeThread = function (choice, otherVal, e1, e2) {
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
+      if (!raw) return "";
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        const hasM = e1 === "M" || e2 === "M";
+        const hasF = e1 === "F" || e2 === "F";
+        if (hasM && hasF) return "RXRc";
+        if (hasM) return "R";
+        if (hasF) return "Rc";
+        if (u === "R") return "R";
+        if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+        return "Rc";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    };
+
     const material = normalizeMaterial(values.material, values.materialOther);
     const angle = normalizeAngle(values.angle, values.angleOther);
     const end1 = upper(values.end1);
     const size1 = formatInchSize(values.size1, values.size1Other);
     const end2 = upper(values.end2);
     const size2 = formatInchSize(values.size2, values.size2Other);
+    const thread = normalizeThread(values.thread, values.threadOther, end1, end2);
     const schedule = formatSchedule(values.schedule, values.scheduleOther);
+    const pressureClass = (values.pressureClass === "__OTHER__" ? upper(values.pressureClassOther) : upper(values.pressureClass));
 
     const hasAnyField = Boolean(
-      material || angle || end1 || size1 || end2 || size2 || schedule
+      material || angle || end1 || size1 || end2 || size2 || thread || schedule || pressureClass
     );
     if (!hasAnyField) {
       return "";
@@ -137,11 +182,23 @@ window.QS_MODULES.push({
 
     const matPart = material || "?";
     const anglePart = angle || "?";
-    const schPart = schedule || "?";
+    const hasWeldEnd = end1 === "W" || end2 === "W";
+    const hasThdEnd = isThd(end1) || isThd(end2);
+    const useSch = hasWeldEnd || !hasThdEnd;
+    const schPart = useSch ? (schedule || "?") : "";
+    const classPart = (hasThdEnd && !hasWeldEnd) ? pressureClass : "";
 
     let endSizePart = "?";
     const hasSide1 = Boolean(end1 || size1);
     const hasSide2 = Boolean(end2 || size2);
+
+    const sizesEqual = function (a, b) {
+      if (!a || !b) return false;
+      const va = parseInchValue(a);
+      const vb = parseInchValue(b);
+      if (!isNaN(va) && !isNaN(vb)) return va === vb;
+      return a === b;
+    };
 
     if (!hasSide1 && !hasSide2) {
       endSizePart = "?";
@@ -149,7 +206,7 @@ window.QS_MODULES.push({
       endSizePart = formatEndPart(end1, size1);
     } else if (!hasSide1) {
       endSizePart = formatEndPart(end2, size2);
-    } else if (end1 === end2 && size1 === size2) {
+    } else if (end1 === end2 && sizesEqual(size1, size2)) {
       endSizePart = formatEndPart(end1, size1);
     } else {
       let first = { end: end1, size: size1 };
@@ -160,15 +217,21 @@ window.QS_MODULES.push({
         first = { end: end2, size: size2 };
         second = { end: end1, size: size1 };
       }
-      const sameEndType = (first.end === "W" && second.end === "W") || (first.end === "THD" && second.end === "THD");
-      if (sameEndType) {
+      const sameEndType = (first.end === "W" || isThd(first.end)) && first.end === second.end;
+      if (sameEndType && sizesEqual(first.size, second.size)) {
+        endSizePart = first.end + first.size;
+      } else if (sameEndType) {
         endSizePart = first.end + (first.size || "?") + "X" + (second.size || "?");
       } else {
         endSizePart = formatEndPart(first.end, first.size) + "X" + formatEndPart(second.end, second.size);
       }
     }
 
-    return [matPart, "ELBOW", anglePart, endSizePart, schPart].join(" ");
+    const threadPart = hasThdEnd ? (thread || "?") : "";
+
+    return [matPart, "ELBOW", anglePart, endSizePart, threadPart, classPart, schPart]
+      .filter(Boolean)
+      .join(" ");
   },
 
   /* Build plain-word Long Text from current values and meanings */
@@ -219,6 +282,29 @@ window.QS_MODULES.push({
       return isNaN(num) ? NaN : num;
     };
 
+    const isThd = function (e) {
+      return e === "M" || e === "F" || e === "THD";
+    };
+    const normalizeThread = function (choice, otherVal, e1, e2) {
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
+      if (!raw) return "";
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        const hasM = e1 === "M" || e2 === "M";
+        const hasF = e1 === "F" || e2 === "F";
+        if (hasM && hasF) return "RXRc";
+        if (hasM) return "R";
+        if (hasF) return "Rc";
+        if (u === "R") return "R";
+        if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+        return "Rc";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    };
+
     const matRaw = normalizeMaterial(values.material, values.materialOther);
     const matCode = upper(matRaw);
     const angle = normalizeAngle(values.angle, values.angleOther);
@@ -226,11 +312,13 @@ window.QS_MODULES.push({
     const size1 = formatInchSize(values.size1, values.size1Other);
     const end2 = upper(values.end2);
     const size2 = formatInchSize(values.size2, values.size2Other);
+    const threadCode = normalizeThread(values.thread, values.threadOther, end1, end2);
     const schRaw = values.schedule === "__OTHER__" ? clean(values.scheduleOther) : clean(values.schedule);
     const schClean = schRaw ? schRaw.replace(/^SCH/i, "").trim() : "";
+    const pressureClass = values.pressureClass === "__OTHER__" ? clean(values.pressureClassOther) : clean(values.pressureClass);
 
     const hasAnyField = Boolean(
-      matRaw || angle || end1 || size1 || end2 || size2 || schClean
+      matRaw || angle || end1 || size1 || end2 || size2 || threadCode || schClean || pressureClass
     );
     if (!hasAnyField) {
       return "";
@@ -244,19 +332,27 @@ window.QS_MODULES.push({
       return endCode ? (mod.meanings.endType[endCode] || endCode.toLowerCase()) : "";
     };
 
+    const formatSizePhrase = function (sizeStr) {
+      const s = clean(sizeStr).replace(/"/g, "").trim();
+      if (!s) return "";
+      return "size " + s + " inch";
+    };
+
     const describeBoth = function (endCode, sizeStr) {
       const ew = endWords(endCode);
-      if (ew && sizeStr) return "both sides are " + ew + " with " + sizeStr;
+      const sz = formatSizePhrase(sizeStr);
+      if (ew && sz) return "both sides are " + ew + ", " + sz;
       if (ew) return "both sides are " + ew;
-      if (sizeStr) return "both sides with " + sizeStr;
+      if (sz) return "both sides, " + sz;
       return "";
     };
 
     const describeOne = function (endCode, sizeStr) {
       const ew = endWords(endCode);
-      if (ew && sizeStr) return "one side is " + ew + " with " + sizeStr;
+      const sz = formatSizePhrase(sizeStr);
+      if (ew && sz) return "one side is " + ew + ", " + sz;
       if (ew) return "one side is " + ew;
-      if (sizeStr) return "one side with " + sizeStr;
+      if (sz) return "one side, " + sz;
       return "";
     };
 
@@ -269,11 +365,12 @@ window.QS_MODULES.push({
     } else if (!hasSide1 && hasSide2) {
       endsClause = describeBoth(end2, size2);
     } else if (hasSide1 && hasSide2) {
-      if (end1 === end2 && size1 === size2) {
+      const v1 = parseInchValue(size1);
+      const v2 = parseInchValue(size2);
+      const sizesEqual = (size1 && size2) && ((!isNaN(v1) && !isNaN(v2)) ? (v1 === v2) : (size1 === size2));
+      if (end1 === end2 && sizesEqual) {
         endsClause = describeBoth(end1, size1);
       } else {
-        const v1 = parseInchValue(size1);
-        const v2 = parseInchValue(size2);
         let first = { end: end1, size: size1 };
         let second = { end: end2, size: size2 };
         if (!isNaN(v1) && !isNaN(v2) && v2 > v1) {
@@ -286,13 +383,39 @@ window.QS_MODULES.push({
       }
     }
 
-    const schClause = schClean ? ("with the schedule " + schClean + " thickness") : "";
-    const tail = [endsClause, schClause].filter(Boolean).join(" ");
+    const hasWeldEnd = end1 === "W" || end2 === "W";
+    const hasThdEnd = isThd(end1) || isThd(end2);
+    const useSch = hasWeldEnd || !hasThdEnd;
+    const threadMeaning = threadCode && mod.meanings.thread ? (mod.meanings.thread[threadCode] || "") : "";
+    const isKnownThread = threadCode === "G" || threadCode === "R" || threadCode === "Rc" || threadCode === "Rp" || threadCode === "RXRc" || threadCode === "NPT";
+    const threadClause = (threadCode && hasThdEnd)
+      ? ("with " + ((isKnownThread && threadMeaning) ? threadMeaning : (threadCode + (threadMeaning ? (" (" + threadMeaning + ")") : "") + " thread")))
+      : "";
+    const ratingClause = [
+      (useSch && schClean) ? ("with the schedule " + schClean + " thickness") : "",
+      (hasThdEnd && !hasWeldEnd && pressureClass) ? ("with " + pressureClass + " pressure class") : ""
+    ].filter(Boolean).join(", ");
+    const tail = [endsClause, threadClause, ratingClause].filter(Boolean).join(", ");
 
     if (tail) {
       return leadWithAngle + ", " + tail;
     }
     return leadWithAngle;
+  },
+
+  /* Check for invalid combinations that must be preserved with a warning (e.g. Rp on a male end) */
+  getWarnings: function (values) {
+    const clean = function (v) { return String(v || "").trim().replace(/\s+/g, " "); };
+    const upper = function (v) { return clean(v).toUpperCase(); };
+    const e1 = upper(values && values.end1);
+    const e2 = upper(values && values.end2);
+    const hasM = e1 === "M" || e2 === "M";
+    const rawThread = (values && values.thread === "__OTHER__") ? clean(values.threadOther) : clean(values && values.thread);
+    const isRp = upper(rawThread) === "RP";
+    if (hasM && isRp) {
+      return ["Warning: Rp is female only and cannot be used on a male end. The old value \"Rp\" was kept—please choose G, R, RXRc, or NPT."];
+    }
+    return [];
   },
 
   /* Find which Required fields are still empty */
@@ -394,13 +517,38 @@ window.QS_MODULES.push({
       return isNaN(num) ? NaN : num;
     };
 
+    const isThd = function (e) {
+      return e === "M" || e === "F" || e === "THD";
+    };
+    const normalizeThread = function (choice, otherVal, e1, e2) {
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
+      if (!raw) return "";
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        const hasM = e1 === "M" || e2 === "M";
+        const hasF = e1 === "F" || e2 === "F";
+        if (hasM && hasF) return "RXRc";
+        if (hasM) return "R";
+        if (hasF) return "Rc";
+        if (u === "R") return "R";
+        if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+        return "Rc";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    };
+
     const material = normalizeMaterial(values.material, values.materialOther);
     const angle = normalizeAngle(values.angle, values.angleOther);
     const end1Raw = upper(values.end1);
     const size1Raw = formatInchSize(values.size1, values.size1Other);
     const end2Raw = upper(values.end2);
     const size2Raw = formatInchSize(values.size2, values.size2Other);
+    const thread = normalizeThread(values.thread, values.threadOther, end1Raw, end2Raw);
     const schedule = formatSchedule(values.schedule, values.scheduleOther);
+    const pressureClass = values.pressureClass === "__OTHER__" ? upper(values.pressureClassOther) : upper(values.pressureClass);
 
     /* Order sides identically to short text (if both sides set and side 2 > side 1, side 2 leads) */
     let leftEnd = end1Raw;
@@ -493,8 +641,8 @@ window.QS_MODULES.push({
             '" stroke="' + strokeColor + '" stroke-width="1" />'
         );
       }
-      if (endCode === "THD") {
-        /* Threaded end: slightly thicker shaded collar with crisp slanted thread lines */
+      if (isThd(endCode)) {
+        /* Threaded end: slightly thicker shaded collar with crisp slanted thread lines (dashed for internal F) */
         const cHalf = halfW + 2.5;
         const cLen = 18;
         const p1x = mx - nx * cHalf;
@@ -517,7 +665,7 @@ window.QS_MODULES.push({
           ridges.push(
             '<line x1="' + (rx + tx * 1.1 - nx * (cHalf - 1.2)).toFixed(1) + '" y1="' + (ry + ty * 1.1 - ny * (cHalf - 1.2)).toFixed(1) +
               '" x2="' + (rx - tx * 1.1 + nx * (cHalf - 1.2)).toFixed(1) + '" y2="' + (ry - ty * 1.1 + ny * (cHalf - 1.2)).toFixed(1) +
-              '" stroke="' + strokeColor + '" stroke-width="1.15" />'
+              '" stroke="' + strokeColor + '" stroke-width="1.15"' + (endCode === "F" ? ' stroke-dasharray="2.5 1.8"' : '') + ' />'
           );
         }
         return (
@@ -752,15 +900,21 @@ window.QS_MODULES.push({
     const infoStartY = bottomAnchorY + 48;
     const matLabel = material ? ("Material: " + material) : "Material: ?";
     const matCol = material ? reqColor : missingColor;
-    const schLabel = schedule ? ("Schedule: " + schedule) : "Schedule: ?";
-    const schCol = schedule ? optColor : missingColor;
+    const hasWeld = end1Raw === "W" || end2Raw === "W";
+    const hasThd = isThd(end1Raw) || isThd(end2Raw);
+    const useSch = hasWeld || !hasThd;
     const angleSummary = angle ? ("Angle: " + angle) : "Angle: ?";
+    const specParts = [angleSummary];
+    if (hasThd) specParts.push("Thread: " + (thread || "?"));
+    if (useSch) specParts.push(schedule ? ("Schedule: " + schedule) : "Schedule: ?");
+    if (hasThd && !hasWeld && pressureClass) specParts.push("Class: " + pressureClass);
+    const specCol = (hasThd || schedule) ? optColor : missingColor;
 
     const infoSvg =
       '<circle cx="132" cy="' + (infoStartY - 4) + '" r="5" fill="' + dotColor + '" stroke="' + strokeColor + '" stroke-width="1" />' +
       '<text x="142" y="' + infoStartY + '" text-anchor="start" font-size="12" font-weight="700" fill="' + matCol + '">' + esc(matLabel) + '</text>' +
-      '<text x="190" y="' + (infoStartY + 18) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + schCol + '">' +
-        esc(angleSummary + "  |  " + schLabel) +
+      '<text x="190" y="' + (infoStartY + 18) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + specCol + '">' +
+        esc(specParts.join("  |  ")) +
       '</text>';
 
     const totalHeight = infoStartY + 34;
@@ -938,7 +1092,19 @@ window.QS_MODULES.push({
             '<input id="elbow-size2-other" type="text" class="field-control" style="display: none;" placeholder="Type size, e.g. 1.1/2" />' +
           '</div>' +
 
-          '<div class="field-group">' +
+          '<div class="field-group" id="elbow-thread-group" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="elbow-thread">Thread</label>' +
+              '<span class="field-tag is-optional">Optional</span>' +
+            '</div>' +
+            '<select id="elbow-thread" class="field-control">' +
+              makeOptionsHtml(mod.lists.threadType, "Select thread", true) +
+            '</select>' +
+            '<input id="elbow-thread-other" type="text" class="field-control" style="display: none;" placeholder="Type thread, e.g. G, R, Rc, Rp, NPT" />' +
+            '<div id="elbow-rp-warning" role="alert" style="display: none; margin-top: 0.35rem; padding: 0.45rem 0.6rem; border-radius: 6px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 0.78rem; line-height: 1.35;"></div>' +
+          '</div>' +
+
+          '<div class="field-group" id="elbow-schedule-group">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="elbow-schedule">Schedule</label>' +
               '<span class="field-tag is-optional">Optional</span>' +
@@ -947,6 +1113,17 @@ window.QS_MODULES.push({
               makeOptionsHtml(mod.lists.schedule, "Select schedule", true) +
             '</select>' +
             '<input id="elbow-schedule-other" type="text" class="field-control" style="display: none;" placeholder="Type schedule, e.g. SCH10S" />' +
+          '</div>' +
+
+          '<div class="field-group" id="elbow-pressure-group" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="elbow-pressure">Class (optional)</label>' +
+              '<span class="field-tag is-optional">Optional</span>' +
+            '</div>' +
+            '<select id="elbow-pressure" class="field-control">' +
+              makeOptionsHtml(mod.lists.pressureClass, "None (optional)", true) +
+            '</select>' +
+            '<input id="elbow-pressure-other" type="text" class="field-control" style="display: none;" placeholder="Type class, e.g. 3000#" />' +
           '</div>' +
         '</div>' +
       '</section>';
@@ -963,6 +1140,10 @@ window.QS_MODULES.push({
     const drawingFrame = document.getElementById("elbow-drawing-frame");
     const addExportBtn = document.getElementById("elbow-add-export-btn");
     const exportFeedback = document.getElementById("elbow-export-feedback");
+    const threadGroup = document.getElementById("elbow-thread-group");
+    const rpWarning = document.getElementById("elbow-rp-warning");
+    const scheduleGroup = document.getElementById("elbow-schedule-group");
+    const pressureGroup = document.getElementById("elbow-pressure-group");
 
     const inputs = {
       material: document.getElementById("elbow-material"),
@@ -975,16 +1156,90 @@ window.QS_MODULES.push({
       end2: document.getElementById("elbow-end2"),
       size2: document.getElementById("elbow-size2"),
       size2Other: document.getElementById("elbow-size2-other"),
+      thread: document.getElementById("elbow-thread"),
+      threadOther: document.getElementById("elbow-thread-other"),
       schedule: document.getElementById("elbow-schedule"),
-      scheduleOther: document.getElementById("elbow-schedule-other")
+      scheduleOther: document.getElementById("elbow-schedule-other"),
+      pressureClass: document.getElementById("elbow-pressure"),
+      pressureClassOther: document.getElementById("elbow-pressure-other")
     };
+
+    function hasThreadedEnd() {
+      const isT = function (v) { return v === "M" || v === "F" || v === "THD"; };
+      return isT(inputs.end1.value) || isT(inputs.end2.value);
+    }
+
+    function hasWeldableEnd() {
+      return inputs.end1.value === "W" || inputs.end2.value === "W";
+    }
+
+    let currentThreadMode = "ALL";
+
+    function syncThreadOptionsForEnds() {
+      const e1 = inputs.end1.value;
+      const e2 = inputs.end2.value;
+      const hasM = e1 === "M" || e2 === "M";
+      const hasF = e1 === "F" || e2 === "F";
+      const taperCode = (hasM && hasF) ? "RXRc" : (hasM ? "R" : (hasF ? "Rc" : ""));
+      const prev = inputs.thread.value;
+      const keepOldRp = hasM && prev === "Rp";
+      const targetMode = (taperCode || "ALL") + (hasM ? "_NO_RP" : "_RP") + (keepOldRp ? "_KEEP" : "");
+      if (targetMode !== currentThreadMode) {
+        currentThreadMode = targetMode;
+        const optsList = mod.lists.threadType.filter(function (o) {
+          if (hasM && o.code === "Rp" && !keepOldRp) return false;
+          if (!taperCode) return true;
+          if (o.code === "R" || o.code === "Rc" || o.code === "RXRc") return o.code === taperCode;
+          return true;
+        });
+        const mappedOpts = optsList.map(function (o) {
+          if (keepOldRp && o.code === "Rp") {
+            return { code: "Rp", label: "Rp (warning: female only, not valid on male end)" };
+          }
+          return o;
+        });
+        inputs.thread.innerHTML = makeOptionsHtml(mappedOpts, "Select thread type", true);
+        if (prev === "R" || prev === "Rc" || prev === "RXRc") {
+          inputs.thread.value = taperCode || prev;
+        } else if (prev === "__OTHER__" || mappedOpts.some(function (o) { return o.code === prev; })) {
+          inputs.thread.value = prev;
+        } else {
+          inputs.thread.value = "";
+        }
+      }
+    }
 
     function syncConditionalControls() {
       inputs.materialOther.style.display = inputs.material.value === "__OTHER__" ? "" : "none";
       inputs.angleOther.style.display = inputs.angle.value === "__OTHER__" ? "" : "none";
       inputs.size1Other.style.display = inputs.size1.value === "__OTHER__" ? "" : "none";
       inputs.size2Other.style.display = inputs.size2.value === "__OTHER__" ? "" : "none";
-      inputs.scheduleOther.style.display = inputs.schedule.value === "__OTHER__" ? "" : "none";
+
+      syncThreadOptionsForEnds();
+      const showThread = hasThreadedEnd();
+      const showSchedule = hasWeldableEnd() || !showThread;
+      const showPressure = showThread && !hasWeldableEnd();
+      if (threadGroup) threadGroup.style.display = showThread ? "" : "none";
+      if (scheduleGroup) scheduleGroup.style.display = showSchedule ? "" : "none";
+      if (pressureGroup) pressureGroup.style.display = showPressure ? "" : "none";
+      inputs.threadOther.style.display = (showThread && inputs.thread.value === "__OTHER__") ? "" : "none";
+      inputs.scheduleOther.style.display = (showSchedule && inputs.schedule.value === "__OTHER__") ? "" : "none";
+      inputs.pressureClassOther.style.display = (showPressure && inputs.pressureClass.value === "__OTHER__") ? "" : "none";
+      if (rpWarning) {
+        const warns = showThread && typeof mod.getWarnings === "function" ? mod.getWarnings({
+          end1: inputs.end1.value,
+          end2: inputs.end2.value,
+          thread: inputs.thread.value,
+          threadOther: inputs.threadOther.value
+        }) : [];
+        if (warns.length > 0) {
+          rpWarning.textContent = warns.join(" ");
+          rpWarning.style.display = "";
+        } else {
+          rpWarning.textContent = "";
+          rpWarning.style.display = "none";
+        }
+      }
     }
 
     function readFieldValues() {
@@ -992,6 +1247,21 @@ window.QS_MODULES.push({
       Object.keys(inputs).forEach(function (k) {
         out[k] = inputs[k].value;
       });
+      const showThread = hasThreadedEnd();
+      const showSchedule = hasWeldableEnd() || !showThread;
+      const showPressure = showThread && !hasWeldableEnd();
+      if (!showThread) {
+        out.thread = "";
+        out.threadOther = "";
+      }
+      if (!showSchedule) {
+        out.schedule = "";
+        out.scheduleOther = "";
+      }
+      if (!showPressure) {
+        out.pressureClass = "";
+        out.pressureClassOther = "";
+      }
       return out;
     }
 
@@ -1083,7 +1353,10 @@ window.QS_MODULES.push({
     nameBox.addEventListener("input", function () {
       const start = nameBox.selectionStart;
       const end = nameBox.selectionEnd;
-      const upper = nameBox.value.toUpperCase();
+      const upper = nameBox.value.toUpperCase()
+        .replace(/\bRXRC\b/g, "RXRc")
+        .replace(/\bRC\b/g, "Rc")
+        .replace(/\bRP\b/g, "Rp");
       if (nameBox.value !== upper) {
         nameBox.value = upper;
         if (typeof start === "number" && typeof end === "number") {

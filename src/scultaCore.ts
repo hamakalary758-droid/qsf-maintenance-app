@@ -553,8 +553,9 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
 
           if (modId === "bolt") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.8, cameraDistance * 0.78);
           else if (modId === "screw") camera.position.set(cameraDistance * 0.55, cameraDistance * 0.76, cameraDistance * 0.78);
-          else if (modId === "nipple" && String(values?.kind || "").trim().toUpperCase() === "SOCKET") camera.position.set(cameraDistance * 0.78, cameraDistance * 0.30, cameraDistance * 0.56);
-          else if (modId === "pipe" || modId === "elbow" || modId === "tee" || modId === "reducer" || modId === "nipple" || modId === "union" || modId === "ubolt" || modId === "shaftkey" || modId === "stauffclamp" || modId === "tboltclamp") camera.position.set(cameraDistance * 0.62, cameraDistance * 0.48, cameraDistance * 0.62);
+          else if (modId === "nipple" && /^(?:PIPE )?SOCKET$/.test(String(values?.kind || "").trim().toUpperCase())) camera.position.set(cameraDistance * 0.78, cameraDistance * 0.30, cameraDistance * 0.56);
+          else if (modId === "elbow") camera.position.set(cameraDistance * 0.90, cameraDistance * 0.26, cameraDistance * 0.36);
+          else if (modId === "pipe" || modId === "tee" || modId === "reducer" || modId === "nipple" || modId === "union" || modId === "ubolt" || modId === "shaftkey" || modId === "stauffclamp" || modId === "tboltclamp") camera.position.set(cameraDistance * 0.62, cameraDistance * 0.48, cameraDistance * 0.62);
           else if (modId === "hosejoint") camera.position.set(cameraDistance * 0.56, cameraDistance * 0.42, cameraDistance * 0.72);
           else if (modId === "drillbit") camera.position.set(cameraDistance * 0.48, cameraDistance * 0.36, cameraDistance * 0.80);
           else if (modId === "hose") camera.position.set(cameraDistance * 0.56, cameraDistance * 0.36, cameraDistance * 0.78);

@@ -461,6 +461,228 @@ window.QS_MODULES.push({
     let frontSvg = "";
     let sideSvg = "";
 
+    /* ----- DEDICATED TWIN T-BOLT CLAMP 2D DRAWING (2 half rings, 180° opposite bolts) ----- */
+    if (isTwin) {
+      const tfx = 114;
+      const tsx = 298;
+      const tcy = headerY + 124;
+      const trOut = 42;
+      const trIn = 36;
+      const tGapDeg = 20;
+      const tBoltOff = 54; // distance from center to top/bottom bolt axis
+      const tLoopDx = 19;
+      const tTrunR = 8.4;
+      const tTrunPinR = 5.0;
+      const tHeadW = 10.5;
+      const tHeadH = 12.0;
+      const tTailExt = 13;
+
+      const tDivTop = headerY - 12;
+      const tDivBot = tcy + tBoltOff + 22;
+      const tHeaders =
+        '<line x1="224" y1="' + tDivTop + '" x2="224" y2="' + tDivBot + '" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3" />' +
+        '<text x="' + tfx + '" y="' + headerY + '" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing="0.8" fill="#64748B">FRONT VIEW</text>' +
+        '<text x="' + tsx + '" y="' + headerY + '" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing="0.8" fill="#64748B">SIDE VIEW</text>' +
+        '<text x="' + tsx + '" y="' + (headerY + 12) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#64748B">(2 half rings, 180°)</text>';
+
+      let tFront = "";
+      let tSide = "";
+
+      /* Contact shadow beneath bottom bolt assembly */
+      tFront += '<ellipse cx="' + tfx + '" cy="' + (tcy + tBoltOff + 17) + '" rx="34" ry="3.5" fill="#0F172A" opacity="0.09" />';
+
+      /* Two bridge plates (top -90° and bottom +90°) tucked under each gap */
+      const tBrSpan = tGapDeg + 18;
+      tFront +=
+        '<path d="' + ringArcPath(tfx, tcy, trIn + 1.1, trIn - 2.6, -90 - tBrSpan, -90 + tBrSpan) + '" fill="' + pal.bridgeFill + '" stroke="' + pal.bridgeStroke + '" stroke-width="1" stroke-linejoin="round" />' +
+        '<path d="' + ringArcPath(tfx, tcy, trIn + 1.1, trIn - 2.6, 90 - tBrSpan, 90 + tBrSpan) + '" fill="' + pal.bridgeFill + '" stroke="' + pal.bridgeStroke + '" stroke-width="1" stroke-linejoin="round" />';
+
+      /* Two semicircular half-ring bands (left half and right half) */
+      const rightHalfPath = ringArcPath(tfx, tcy, trOut, trIn, -90 + tGapDeg, 90 - tGapDeg);
+      const leftHalfPath = ringArcPath(tfx, tcy, trOut, trIn, 90 + tGapDeg, 270 - tGapDeg);
+      tFront +=
+        '<path d="' + rightHalfPath + '" fill="url(#tbc-ring-g)" stroke="' + pal.bandEdge + '" stroke-width="1.25" stroke-linejoin="round" />' +
+        '<path d="' + leftHalfPath + '" fill="url(#tbc-ring-g)" stroke="' + pal.bandEdge + '" stroke-width="1.25" stroke-linejoin="round" />';
+
+      /* Outer specular highlights on both half rings */
+      [[-90 + tGapDeg + 5, 90 - tGapDeg - 5], [90 + tGapDeg + 5, 270 - tGapDeg - 5]].forEach(function (arc) {
+        const s0 = pt(tfx, tcy, trOut - 1.9, arc[0]);
+        const s1 = pt(tfx, tcy, trOut - 1.9, arc[1]);
+        tFront += '<path d="M ' + f1(s0.x) + ' ' + f1(s0.y) + ' A ' + (trOut - 1.9) + ' ' + (trOut - 1.9) + ' 0 0 1 ' + f1(s1.x) + ' ' + f1(s1.y) + '" fill="none" stroke="#FFFFFF" stroke-width="1.15" opacity="0.45" stroke-linecap="round" />';
+      });
+
+      /* Draw both opposite bolt assemblies: sZ = -1 (top, head on LEFT), sZ = +1 (bottom, head on RIGHT) */
+      [{ sZ: -1, headLeft: true }, { sZ: 1, headLeft: false }].forEach(function (asm) {
+        const by = tcy + asm.sZ * tBoltOff;
+        const txL2 = tfx - tLoopDx;
+        const txR2 = tfx + tLoopDx;
+        const endL2 = pt(tfx, tcy, trOut - 3, asm.sZ === -1 ? -90 - tGapDeg : 90 + tGapDeg);
+        const endR2 = pt(tfx, tcy, trOut - 3, asm.sZ === -1 ? -90 + tGapDeg : 90 - tGapDeg);
+        const yOffEar = asm.sZ === -1 ? 4 : -4;
+        const yOffLoop = asm.sZ === -1 ? 4.5 : -4.5;
+
+        /* Rolled side-plate necks joining band ends to trunnion loops */
+        tFront +=
+          '<path d="M ' + f1(endL2.x - 2.6) + ' ' + f1(endL2.y - yOffEar) +
+            ' L ' + f1(txL2 - 3.6) + ' ' + f1(by + yOffLoop) +
+            ' L ' + f1(txL2 + 5.2) + ' ' + f1(by + yOffLoop) +
+            ' L ' + f1(endL2.x + 4.4) + ' ' + f1(endL2.y - yOffEar) + ' Z" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.1" stroke-linejoin="round" />' +
+          '<path d="M ' + f1(endR2.x + 2.6) + ' ' + f1(endR2.y - yOffEar) +
+            ' L ' + f1(txR2 + 3.6) + ' ' + f1(by + yOffLoop) +
+            ' L ' + f1(txR2 - 5.2) + ' ' + f1(by + yOffLoop) +
+            ' L ' + f1(endR2.x - 4.4) + ' ' + f1(endR2.y - yOffEar) + ' Z" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.1" stroke-linejoin="round" />';
+
+        /* Socket-head (Allen) bolt shaft + threaded end (NO hex nut, NO Allen key) */
+        const shaftH = 5.6;
+        const sY = by - shaftH / 2;
+        const headX = asm.headLeft ? (txL2 - tTrunR - tHeadW + 0.5) : (txR2 + tTrunR - 0.5);
+        const sStart = asm.headLeft ? (txL2 - tTrunR + 1) : (txL2 - tTrunR - tTailExt);
+        const sEnd = asm.headLeft ? (txR2 + tTrunR + tTailExt) : (txR2 + tTrunR - 1);
+
+        tFront +=
+          '<rect x="' + f1(sStart) + '" y="' + f1(sY) + '" width="' + f1(sEnd - sStart) + '" height="' + shaftH + '" rx="1.2" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1" />';
+
+        /* Thread ticks across gap and on exposed threaded end */
+        for (let txTick = txL2 + tTrunR + 1; txTick < txR2 - tTrunR - 0.5; txTick += 2.8) {
+          tFront += '<line x1="' + f1(txTick) + '" y1="' + f1(sY + 0.6) + '" x2="' + f1(txTick - 1.2) + '" y2="' + f1(sY + shaftH - 0.6) + '" stroke="' + pal.threadLine + '" stroke-width="0.7" opacity="0.75" />';
+        }
+        const tailStart = asm.headLeft ? (txR2 + tTrunR + 1.5) : (txL2 - tTrunR - tTailExt + 1.6);
+        const tailEnd = asm.headLeft ? (sEnd - 1.2) : (txL2 - tTrunR - 1.2);
+        for (let txTick = tailStart; txTick < tailEnd; txTick += 2.6) {
+          tFront += '<line x1="' + f1(txTick) + '" y1="' + f1(sY + 0.6) + '" x2="' + f1(txTick - 1.2) + '" y2="' + f1(sY + shaftH - 0.6) + '" stroke="' + pal.threadLine + '" stroke-width="0.75" opacity="0.85" />';
+        }
+
+        /* Two looped side plates holding the two round trunnions */
+        [txL2, txR2].forEach(function (txP) {
+          tFront +=
+            '<circle cx="' + f1(txP) + '" cy="' + f1(by) + '" r="' + tTrunR + '" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.2" />' +
+            '<circle cx="' + f1(txP) + '" cy="' + f1(by) + '" r="' + tTrunPinR + '" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1" />' +
+            '<circle cx="' + f1(txP) + '" cy="' + f1(by) + '" r="2.1" fill="' + pal.boltStroke + '" opacity="0.4" />';
+        });
+
+        /* Cylindrical Allen socket head with recessed inner dark edge hint */
+        tFront +=
+          '<rect x="' + f1(headX) + '" y="' + f1(by - tHeadH / 2) + '" width="' + tHeadW + '" height="' + tHeadH + '" rx="1.8" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1.15" />' +
+          '<rect x="' + f1(asm.headLeft ? headX + 1.2 : headX + tHeadW - 4.0) + '" y="' + f1(by - 2.6) + '" width="2.8" height="5.2" rx="0.6" fill="' + pal.boltStroke + '" opacity="0.62" />';
+      });
+
+      /* Inside-the-ring dimension line & size label */
+      const tDimR = trIn - 1;
+      const tDimL = tfx - tDimR + 2;
+      const tDimRgt = tfx + tDimR - 2;
+      const tFontSize = sizeLabel.length > 13 ? 6.8 : (sizeLabel.length > 10 ? 7.8 : (sizeLabel.length > 7 ? 8.8 : 9.6));
+      const tPillW = Math.min(tDimR * 2 - 10, Math.max(36, Math.round(sizeLabel.length * tFontSize * 0.68 + 8)));
+      tFront +=
+        '<line x1="' + f1(tDimL) + '" y1="' + f1(tcy) + '" x2="' + f1(tDimRgt) + '" y2="' + f1(tcy) + '" stroke="#10302A" stroke-width="1" />' +
+        '<polygon points="' + f1(tDimL) + ',' + f1(tcy) + ' ' + f1(tDimL + 5) + ',' + f1(tcy - 2.4) + ' ' + f1(tDimL + 5) + ',' + f1(tcy + 2.4) + '" fill="#10302A" />' +
+        '<polygon points="' + f1(tDimRgt) + ',' + f1(tcy) + ' ' + f1(tDimRgt - 5) + ',' + f1(tcy - 2.4) + ' ' + f1(tDimRgt - 5) + ',' + f1(tcy + 2.4) + '" fill="#10302A" />' +
+        '<rect x="' + f1(tfx - tPillW / 2) + '" y="' + f1(tcy - 7.5) + '" width="' + tPillW + '" height="15" rx="3" fill="#FFFFFF" />' +
+        '<text x="' + tfx + '" y="' + f1(tcy + tFontSize * 0.36) + '" text-anchor="middle" font-size="' + tFontSize + '" font-weight="700" fill="#10302A">' + esc(sizeLabel) + '</text>';
+
+      /* Callout balloons on Front View */
+      tFront += balloon(34, tcy - tBoltOff, 2, tfx - tLoopDx - tTrunR - tHeadW, tcy - tBoltOff);
+      tFront += balloon(196, tcy - tBoltOff + 2, 3, tfx + tLoopDx + 1, tcy - tBoltOff);
+      const tBandPt = pt(tfx, tcy, (trOut + trIn) / 2, 22);
+      tFront += balloon(196, tcy + 22, 1, tBandPt.x, tBandPt.y);
+      const tBrPt = pt(tfx, tcy, trIn - 1, -90);
+      tFront += balloon(34, tcy - 24, 5, tBrPt.x - 10, tBrPt.y + 1);
+      tFront += balloon(34, tcy + tBoltOff, 4, tfx - tLoopDx - tTrunR, tcy + tBoltOff);
+
+      /* ----- SIDE VIEW (two half rings, 180° opposite looped side plates with center slot) ----- */
+      const tbw = 64;
+      const tbx0 = tsx - tbw / 2;
+      const tbyTop = tcy - trOut;
+      const tbyBot = tcy + trOut;
+      const tSlotW = 16;
+      const tEarW = (tbw - tSlotW) / 2;
+
+      tSide += '<ellipse cx="' + tsx + '" cy="' + (tcy + tBoltOff + 17) + '" rx="' + f1(tbw / 2 + 6) + '" ry="3.5" fill="#0F172A" opacity="0.09" />';
+
+      /* Cylindrical band body */
+      tSide +=
+        '<rect x="' + f1(tbx0) + '" y="' + f1(tbyTop) + '" width="' + tbw + '" height="' + f1(tbyBot - tbyTop) + '" rx="2" fill="url(#tbc-band-v)" stroke="' + pal.bandEdge + '" stroke-width="1.25" />' +
+        '<line x1="' + f1(tbx0 + 3) + '" y1="' + f1(tbyTop + 2) + '" x2="' + f1(tbx0 + 3) + '" y2="' + f1(tbyBot - 2) + '" stroke="#FFFFFF" stroke-width="1" opacity="0.45" />' +
+        '<line x1="' + f1(tbx0 + tbw - 3) + '" y1="' + f1(tbyTop + 2) + '" x2="' + f1(tbx0 + tbw - 3) + '" y2="' + f1(tbyBot - 2) + '" stroke="' + pal.bandEdge + '" stroke-width="0.8" opacity="0.35" />';
+
+      /* Top and Bottom opposite assemblies showing two looped side plates + slot + trunnion + bolt end */
+      [{ sZ: -1, showHead: true }, { sZ: 1, showHead: false }].forEach(function (asm) {
+        const yEdge = asm.sZ === -1 ? tbyTop : tbyBot;
+        const lH = 19;
+        const lTop = asm.sZ === -1 ? (yEdge - lH + 2) : (yEdge - 2);
+        const midY = lTop + lH / 2;
+
+        /* Round trunnion pin visible across full width (including inside the open slot!) */
+        tSide +=
+          '<rect x="' + f1(tbx0 - 2.5) + '" y="' + f1(midY - 5.2) + '" width="' + f1(tbw + 5) + '" height="10.4" rx="2" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1" />';
+
+        /* Left & right looped side plates framing the open central slot */
+        [tbx0, tbx0 + tEarW + tSlotW].forEach(function (ex) {
+          tSide +=
+            '<rect x="' + f1(ex) + '" y="' + f1(lTop) + '" width="' + f1(tEarW) + '" height="' + lH + '" rx="4" fill="url(#tbc-loop-v)" stroke="' + pal.loopStroke + '" stroke-width="1.2" />' +
+            '<line x1="' + f1(ex + 3) + '" y1="' + f1(lTop + 3.5) + '" x2="' + f1(ex + tEarW - 3) + '" y2="' + f1(lTop + 3.5) + '" stroke="#FFFFFF" stroke-width="1.1" opacity="0.48" stroke-linecap="round" />';
+        });
+
+        /* Central bolt shaft end inside the open slot (top: Allen head with hex socket; bottom: threaded end) */
+        if (asm.showHead) {
+          tSide +=
+            '<circle cx="' + tsx + '" cy="' + f1(midY) + '" r="6.8" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1.1" />' +
+            '<polygon points="' + hexPoints(tsx, midY, 3.8) + '" fill="' + pal.boltStroke + '" opacity="0.72" />';
+        } else {
+          tSide +=
+            '<circle cx="' + tsx + '" cy="' + f1(midY) + '" r="4.6" fill="url(#tbc-bolt-v)" stroke="' + pal.boltStroke + '" stroke-width="1.05" />' +
+            '<circle cx="' + tsx + '" cy="' + f1(midY) + '" r="2.8" fill="none" stroke="' + pal.threadLine + '" stroke-width="0.7" stroke-dasharray="1.8 1.2" />';
+        }
+      });
+
+      /* Side View band-width dimension arrows underneath */
+      const tSwDimY = tcy + tBoltOff + 25;
+      tSide +=
+        '<line x1="' + f1(tbx0) + '" y1="' + f1(tbyBot + 18) + '" x2="' + f1(tbx0) + '" y2="' + f1(tSwDimY + 4) + '" stroke="#94A3B8" stroke-width="0.8" />' +
+        '<line x1="' + f1(tbx0 + tbw) + '" y1="' + f1(tbyBot + 18) + '" x2="' + f1(tbx0 + tbw) + '" y2="' + f1(tSwDimY + 4) + '" stroke="#94A3B8" stroke-width="0.8" />' +
+        '<line x1="' + f1(tbx0) + '" y1="' + f1(tSwDimY) + '" x2="' + f1(tbx0 + tbw) + '" y2="' + f1(tSwDimY) + '" stroke="#10302A" stroke-width="0.95" />' +
+        '<polygon points="' + f1(tbx0) + ',' + f1(tSwDimY) + ' ' + f1(tbx0 + 5) + ',' + f1(tSwDimY - 2.3) + ' ' + f1(tbx0 + 5) + ',' + f1(tSwDimY + 2.3) + '" fill="#10302A" />' +
+        '<polygon points="' + f1(tbx0 + tbw) + ',' + f1(tSwDimY) + ' ' + f1(tbx0 + tbw - 5) + ',' + f1(tSwDimY - 2.3) + ' ' + f1(tbx0 + tbw - 5) + ',' + f1(tSwDimY + 2.3) + '" fill="#10302A" />' +
+        '<text x="' + tsx + '" y="' + f1(tSwDimY + 13) + '" text-anchor="middle" font-size="9.5" font-weight="600" fill="#64748B">Twin band width</text>';
+
+      /* Parts list box */
+      const tLegendItems = [
+        ["1", "Band (2 half rings)"],
+        ["2", "Socket-head bolt"],
+        ["3", "Round trunnion"],
+        ["4", "Looped plate (slot)"],
+        ["5", "Bridge plate"]
+      ];
+      const tRows = Math.ceil(tLegendItems.length / 2);
+      const tLegendY = tSwDimY + 24;
+      const tLegendH = 30 + tRows * 21;
+      let tLegendSvg =
+        '<rect x="16" y="' + tLegendY + '" width="348" height="' + tLegendH + '" rx="8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />' +
+        '<text x="28" y="' + (tLegendY + 17) + '" font-size="9.5" font-weight="700" letter-spacing="0.8" fill="#64748B">PARTS</text>';
+      tLegendItems.forEach(function (item, idx) {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const lx = col === 0 ? 36 : 202;
+        const ly = tLegendY + 37 + row * 21;
+        tLegendSvg +=
+          '<circle cx="' + lx + '" cy="' + (ly - 3) + '" r="8" fill="#FFFFFF" stroke="#10302A" stroke-width="1.15" />' +
+          '<text x="' + lx + '" y="' + (ly + 0.5) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#10302A">' + item[0] + '</text>' +
+          '<text x="' + (lx + 14) + '" y="' + (ly + 0.5) + '" font-size="11" font-weight="500" fill="#1E293B">' + esc(item[1]) + '</text>';
+      });
+      const tTotalH = tLegendY + tLegendH + 14;
+      const tAria = esc((topText || "Twin T-bolt clamp") + " technical drawing");
+      return (
+        '<svg viewBox="0 0 380 ' + tTotalH + '" font-family="system-ui,-apple-system,Segoe UI,Roboto,sans-serif" shape-rendering="geometricPrecision" role="img" aria-label="' + tAria + '">' +
+          defs +
+          '<rect x="0" y="0" width="380" height="' + tTotalH + '" fill="#FFFFFF" />' +
+          topSvg +
+          tHeaders +
+          tFront +
+          tSide +
+          tLegendSvg +
+        '</svg>'
+      );
+    }
+
     /* Subtle section divider & view headings */
     const divTop = headerY - 12;
     const divBot = cy + rOut + 26;

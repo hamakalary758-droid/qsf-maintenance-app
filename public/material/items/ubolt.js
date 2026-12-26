@@ -53,7 +53,11 @@ window.QS_MODULES.push({
     inchSize: ["1/2", "3/4", "1", "1.1/4", "1.1/2", "2", "2.1/2", "3", "4", "5", "6", "8", "10", "12"],
     mmSize: ["20", "25", "32", "40", "50", "60", "75", "90", "110", "114", "140", "168"],
     threadSize: ["M6", "M8", "M10", "M12", "M16"],
-    threadType: ["BSPP", "BSPT", "NPT"],
+    threadType: [
+      { code: "G", label: "G (parallel, male or female, seals with washer or O-ring)" },
+      { code: "R", label: "R (taper male, BSPT)" },
+      { code: "NPT", label: "NPT thread (taper)" }
+    ],
     finish: [
       { code: "HDG", label: "HDG (hot-dip galvanized)" },
       { code: "ZP", label: "ZP (zinc-plated)" }
@@ -86,6 +90,14 @@ window.QS_MODULES.push({
     finish: {
       "HDG": "hot-dip galvanized",
       "ZP": "zinc-plated"
+    },
+    threadType: {
+      "G": "G thread (BSPP parallel, seals with washer or O-ring)",
+      "R": "R thread (BSPT taper male)",
+      "Rc": "Rc thread (BSPT taper female)",
+      "Rp": "Rp thread (BSPT system parallel female, takes an R male)",
+      "RXRc": "R male and Rc female threads (BSPT taper)",
+      "NPT": "NPT thread (taper)"
     }
   },
 
@@ -290,13 +302,24 @@ window.QS_MODULES.push({
     const kindWord = kind === "U-BOLT" ? "U-bolt" : "U-bolt / U-clamp";
     const lead = [matLead, typeWord, kindWord].filter(Boolean).join(" ");
 
+    const normalizeThread = function (choice, otherVal) {
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
+      if (!raw) return "";
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "R";
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    };
+
     const pipeInch = resolveChoiceClean(values.boltPipeSize, values.boltPipeSizeOther)
       .replace(/^OD\s*/i, "")
       .replace(/"/g, "")
       .trim();
     const legRaw = clean(values.legLength).replace(/^L\s*=?\s*/i, "").replace(/\s*mm$/i, "").trim();
     const threadSize = resolveChoiceClean(values.threadSize, values.threadSizeOther);
-    const threadType = resolveChoiceClean(values.threadType, values.threadTypeOther);
+    const threadType = normalizeThread(values.threadType, values.threadTypeOther);
     const threadLenRaw = clean(values.threadLength).replace(/^T\s*=?\s*/i, "").replace(/\s*mm$/i, "").trim();
 
     const hasAnyField = Boolean(
@@ -310,11 +333,27 @@ window.QS_MODULES.push({
     if (pipeInch) specs.push("pipe size = " + pipeInch + " inch");
     if (legRaw) specs.push("leg length " + legRaw + " mm");
     if (threadSize) specs.push("thread size " + upper(threadSize));
-    if (threadType) specs.push("thread type " + upper(threadType));
+    if (threadType) {
+      const threadMeaning = mod.meanings.threadType ? (mod.meanings.threadType[threadType] || "") : "";
+      const isKnownThread = threadType === "G" || threadType === "R" || threadType === "Rc" || threadType === "Rp" || threadType === "RXRc" || threadType === "NPT";
+      specs.push((isKnownThread && threadMeaning) ? threadMeaning : ("thread type " + threadType + (threadMeaning ? (" (" + threadMeaning + ")") : "")));
+    }
     if (threadLenRaw) specs.push("thread length " + threadLenRaw + " mm");
     if (finishWord) specs.push(finishWord);
 
     return specs.length > 0 ? (lead + " with " + specs.join(", ")) : lead;
+  },
+
+  /* Check for invalid combinations that must be preserved with a warning (e.g. Rp on male U-bolt legs) */
+  getWarnings: function (values) {
+    const clean = function (v) { return String(v || "").trim().replace(/\s+/g, " "); };
+    const upper = function (v) { return clean(v).toUpperCase(); };
+    if (upper(values && values.kind) === "U-CLAMP") return [];
+    const rawThread = (values && values.threadType === "__OTHER__") ? clean(values.threadTypeOther) : clean(values && values.threadType);
+    if (upper(rawThread) === "RP") {
+      return ["Warning: Rp is female only and cannot be used on U-bolt male threads. The old value \"Rp\" was kept—please choose G, R, or NPT."];
+    }
+    return [];
   },
 
   /* Find which Required fields are still empty */
@@ -877,10 +916,19 @@ window.QS_MODULES.push({
         dimSvg;
 
       infoStartY = legBottom + 32;
+      const normThdSvg = (function (raw) {
+        const u = upper(raw);
+        if (!u) return "";
+        if (u === "BSPP" || u === "G") return "G";
+        if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "R";
+        if (u === "RP") return "Rp";
+        if (u === "NPT") return "NPT";
+        return u;
+      })(threadType);
       const specs = [
         "Kind: " + (kind || "?"),
         "Type: " + (boltType || "?"),
-        "Thread: " + (threadSize || "?") + " " + (threadType || "?")
+        "Thread: " + (threadSize || "?") + " " + (normThdSvg || "?")
       ];
       if (finish) specs.push("Finish: " + finish);
       specLines = wrapLines(specs.join("  |  "), 46);
@@ -1071,6 +1119,7 @@ window.QS_MODULES.push({
               makeOptionsHtml(mod.lists.threadType, "Select thread type", true) +
             '</select>' +
             '<input id="ubolt-thread-type-other" type="text" class="field-control" style="display: none;" placeholder="Type thread type" />' +
+            '<div id="ubolt-rp-warning" role="alert" style="display: none; margin-top: 0.35rem; padding: 0.45rem 0.6rem; border-radius: 6px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 0.78rem; line-height: 1.35;"></div>' +
           '</div>' +
 
           '<div class="field-group" data-ubolt-group="1">' +
@@ -1195,6 +1244,7 @@ window.QS_MODULES.push({
     const uClampGroups = Array.from(container.querySelectorAll('[data-uclamp-group="1"]'));
     const uClampInchGroups = Array.from(container.querySelectorAll('[data-uclamp-inch-group="1"]'));
     const uClampMmGroups = Array.from(container.querySelectorAll('[data-uclamp-mm-group="1"]'));
+    const rpWarning = document.getElementById("ubolt-rp-warning");
 
     function syncConditionalControls() {
       const isClamp = inputs.kind.value === "U-CLAMP";
@@ -1217,6 +1267,21 @@ window.QS_MODULES.push({
       inputs.clampInchSizeOther.style.display = (isClamp && !isClampMm && inputs.clampInchSize.value === "__OTHER__") ? "" : "none";
       inputs.clampMmSizeOther.style.display = (isClamp && isClampMm && inputs.clampMmSize.value === "__OTHER__") ? "" : "none";
       inputs.clampThreadOrHoleOther.style.display = (isClamp && inputs.clampThreadOrHole.value === "__OTHER__") ? "" : "none";
+
+      if (rpWarning) {
+        const warns = typeof mod.getWarnings === "function" ? mod.getWarnings({
+          kind: inputs.kind.value,
+          threadType: inputs.threadType.value,
+          threadTypeOther: inputs.threadTypeOther.value
+        }) : [];
+        if (warns.length > 0) {
+          rpWarning.textContent = warns.join(" ");
+          rpWarning.style.display = "";
+        } else {
+          rpWarning.textContent = "";
+          rpWarning.style.display = "none";
+        }
+      }
     }
 
     function readFieldValues() {

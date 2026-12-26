@@ -41,7 +41,14 @@ window.QS_MODULES.push({
       { code: "mm", label: "mm" }
     ],
     inchSize: ["1/4", "3/8", "1/2", "3/4", "1", "1.1/4", "1.1/2", "1.3/4", "2", "2.1/4", "2.1/2", "2.3/4", "3"],
-    threadType: ["BSPP", "BSPT", "NPT"]
+    threadType: [
+      { code: "G", label: "G (parallel, male or female, seals with washer or O-ring)" },
+      { code: "R", label: "R (taper male, BSPT)" },
+      { code: "Rc", label: "Rc (taper female, BSPT)" },
+      { code: "Rp", label: "Rp (parallel female, takes an R male, seals on the thread)" },
+      { code: "RXRc", label: "RXRc (BSPT male + female)" },
+      { code: "NPT", label: "NPT thread (taper)" }
+    ]
   },
 
   /* Easy-to-edit material colors for the drawing */
@@ -71,6 +78,14 @@ window.QS_MODULES.push({
       "Straight": "straight",
       "Elbow 90": "90 degree elbow",
       "Tee": "tee with the third end as branch"
+    },
+    threadType: {
+      "G": "G thread (BSPP parallel, seals with washer or O-ring)",
+      "R": "R thread (BSPT taper male)",
+      "Rc": "Rc thread (BSPT taper female)",
+      "Rp": "Rp thread (BSPT system parallel female, takes an R male)",
+      "RXRc": "R male and Rc female threads (BSPT taper)",
+      "NPT": "NPT thread (taper)"
     }
   },
 
@@ -193,6 +208,28 @@ window.QS_MODULES.push({
     const end3Letter = upper(values.end3Letter);
     const end3SizeWords = formatSizeWords(values.end3Unit, values.end3SizeInch, values.end3SizeOther, values.end3SizeMm);
 
+    const normalizeThread = function (rawVal) {
+      const raw = clean(rawVal);
+      if (!raw) return "";
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        const letters = [end1Letter, end2Letter, shape === "Tee" ? end3Letter : ""];
+        const hasM = letters.indexOf("M") !== -1;
+        const hasF = letters.indexOf("F") !== -1 || letters.indexOf("S") !== -1;
+        if (hasM && hasF) return "RXRc";
+        if (hasF) return "Rc";
+        if (hasM) return "R";
+        if (u === "RC") return "Rc";
+        if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+        return "R";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    };
+    const threadCode = normalizeThread(threadType);
+
     const hasAnyField = Boolean(
       matCode ||
       gradeCode ||
@@ -234,8 +271,14 @@ window.QS_MODULES.push({
       if (!letter && !sizeWords) return;
       let letterWord = letter ? (mod.meanings.endLetter[letter] || letter) : "";
       const isThreaded = letter === "M" || letter === "F" || letter === "S";
-      if (isThreaded && threadType) {
-        letterWord = letterWord + " (" + threadType + ")";
+      if (isThreaded && threadCode) {
+        const threadMeaning = mod.meanings.threadType ? (mod.meanings.threadType[threadCode] || "") : "";
+        const isKnownThread = threadCode === "G" || threadCode === "R" || threadCode === "Rc" || threadCode === "Rp" || threadCode === "RXRc" || threadCode === "NPT";
+        if (isKnownThread && threadMeaning) {
+          letterWord = letterWord + ", " + threadMeaning + ",";
+        } else {
+          letterWord = letterWord + " (" + threadCode + (threadMeaning ? (" - " + threadMeaning) : "") + ")";
+        }
       }
       const sizeClause = sizeWords ? ("with size " + sizeWords) : "";
       const phrase = [label, letterWord, sizeClause].filter(Boolean).join(" ");
@@ -251,6 +294,25 @@ window.QS_MODULES.push({
     const joined = parts.join(", ");
     if (!joined) return "";
     return joined.charAt(0).toUpperCase() + joined.slice(1) + ".";
+  },
+
+  /* Check for invalid combinations that must be preserved with a warning (e.g. Rp on a male end) */
+  getWarnings: function (values) {
+    const clean = function (v) { return String(v || "").trim().replace(/\s+/g, " "); };
+    const upper = function (v) { return clean(v).toUpperCase(); };
+    const isTee = String((values && values.shape) || "") === "Tee";
+    const letters = [
+      upper(values && values.end1Letter),
+      upper(values && values.end2Letter),
+      isTee ? upper(values && values.end3Letter) : ""
+    ];
+    const hasM = letters.indexOf("M") !== -1;
+    const rawThread = (values && values.threadType === "__OTHER__") ? clean(values.threadTypeOther) : clean(values && values.threadType);
+    const isRp = upper(rawThread) === "RP";
+    if (hasM && isRp) {
+      return ["Warning: Rp is female only and cannot be used on a male end. The old value \"Rp\" was kept—please choose G, R, RXRc, or NPT."];
+    }
+    return [];
   },
 
   /* Find which Required fields are still empty */
@@ -719,7 +781,27 @@ window.QS_MODULES.push({
       "Shape: " + shape,
       "Type: " + family
     ];
-    if (threadType) specsParts.push("Thread: " + threadType);
+    const normThdSvg = (function (rawVal) {
+      const raw = clean(rawVal);
+      if (!raw) return "";
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        const letters = [end1Letter, end2Letter, shape === "Tee" ? end3Letter : ""];
+        const hasM = letters.indexOf("M") !== -1;
+        const hasF = letters.indexOf("F") !== -1 || letters.indexOf("S") !== -1;
+        if (hasM && hasF) return "RXRc";
+        if (hasF) return "Rc";
+        if (hasM) return "R";
+        if (u === "RC") return "Rc";
+        if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+        return "R";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    })(threadType);
+    if (normThdSvg) specsParts.push("Thread: " + normThdSvg);
     const specsLines = wrapLines(specsParts.join("  |  "), 46);
 
     const infoSvg =
@@ -915,6 +997,7 @@ window.QS_MODULES.push({
               makeOptionsHtml(mod.lists.threadType, "Select thread type", true) +
             '</select>' +
             '<input id="hj-thread-type-other" type="text" class="field-control" style="display: none;" placeholder="Type thread type" />' +
+            '<div id="hj-rp-warning" role="alert" style="display: none; margin-top: 0.35rem; padding: 0.45rem 0.6rem; border-radius: 6px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 0.78rem; line-height: 1.35;"></div>' +
           '</div>' +
 
           buildEndControlsHtml(1, "END 1", false) +
@@ -962,8 +1045,46 @@ window.QS_MODULES.push({
     };
 
     const end3Nodes = Array.from(container.querySelectorAll('[data-end-group="3"]'));
+    const rpWarning = document.getElementById("hj-rp-warning");
+
+    let currentThreadMode = "ALL";
+
+    function syncThreadOptionsForEnds() {
+      const isTee = inputs.shape.value === "Tee";
+      const letters = [inputs.end1Letter.value, inputs.end2Letter.value, isTee ? inputs.end3Letter.value : ""];
+      const hasM = letters.indexOf("M") !== -1;
+      const hasF = letters.indexOf("F") !== -1 || letters.indexOf("S") !== -1;
+      const taperCode = (hasM && hasF) ? "RXRc" : (hasF ? "Rc" : (hasM ? "R" : ""));
+      const prev = inputs.threadType.value;
+      const keepOldRp = hasM && prev === "Rp";
+      const targetMode = (taperCode || "ALL") + (hasM ? "_NO_RP" : "_RP") + (keepOldRp ? "_KEEP" : "");
+      if (targetMode !== currentThreadMode) {
+        currentThreadMode = targetMode;
+        const optsList = mod.lists.threadType.filter(function (o) {
+          if (hasM && o.code === "Rp" && !keepOldRp) return false;
+          if (!taperCode) return true;
+          if (o.code === "R" || o.code === "Rc" || o.code === "RXRc") return o.code === taperCode;
+          return true;
+        });
+        const mappedOpts = optsList.map(function (o) {
+          if (keepOldRp && o.code === "Rp") {
+            return { code: "Rp", label: "Rp (warning: female only, not valid on male end)" };
+          }
+          return o;
+        });
+        inputs.threadType.innerHTML = makeOptionsHtml(mappedOpts, "Select thread type", true);
+        if (prev === "R" || prev === "Rc" || prev === "RXRc") {
+          inputs.threadType.value = taperCode || prev;
+        } else if (prev === "__OTHER__" || mappedOpts.some(function (o) { return o.code === prev; })) {
+          inputs.threadType.value = prev;
+        } else {
+          inputs.threadType.value = "";
+        }
+      }
+    }
 
     function syncConditionalControls() {
+      syncThreadOptionsForEnds();
       inputs.materialOther.style.display = inputs.material.value === "__OTHER__" ? "" : "none";
       inputs.gradeOther.style.display = inputs.grade.value === "__OTHER__" ? "" : "none";
       inputs.threadTypeOther.style.display = inputs.threadType.value === "__OTHER__" ? "" : "none";
@@ -983,6 +1104,24 @@ window.QS_MODULES.push({
       end3Nodes.forEach(function (el) {
         el.style.display = isTee ? "" : "none";
       });
+
+      if (rpWarning) {
+        const warns = typeof mod.getWarnings === "function" ? mod.getWarnings({
+          shape: inputs.shape.value,
+          end1Letter: inputs.end1Letter.value,
+          end2Letter: inputs.end2Letter.value,
+          end3Letter: inputs.end3Letter.value,
+          threadType: inputs.threadType.value,
+          threadTypeOther: inputs.threadTypeOther.value
+        }) : [];
+        if (warns.length > 0) {
+          rpWarning.textContent = warns.join(" ");
+          rpWarning.style.display = "";
+        } else {
+          rpWarning.textContent = "";
+          rpWarning.style.display = "none";
+        }
+      }
     }
 
     function readFieldValues() {

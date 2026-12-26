@@ -14,8 +14,9 @@
     "test:export": "node scripts/test-export.mjs",
     "test:items": "node scripts/test-all-items.mjs",
     "test:shapes": "npx tsx scripts/test-bolt-shapes.mjs",
+    "test:bores": "npx tsx scripts/test-bores.mjs",
     "check:items": "node scripts/check-items.mjs",
-    "test:all": "npm run lint && npm run test:kit && npm run test:3d-text && npm run test:export && npm run test:items && npm run test:shapes && npm run check:items"
+    "test:all": "npm run lint && npm run test:kit && npm run test:3d-text && npm run test:export && npm run test:items && npm run test:shapes && npm run test:bores && npm run check:items"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",

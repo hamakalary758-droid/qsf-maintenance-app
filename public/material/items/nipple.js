@@ -1,7 +1,7 @@
 /* ----- PIPE NIPPLE MODULE ----- */
 window.QS_MODULES.push({
   id: "nipple",
-  name: "Pipe nipple / socket",
+  name: "Pipe nipple / pipe socket",
   searchWords: [
     "NIPPLE",
     "HEX NIPPLE",
@@ -90,17 +90,31 @@ window.QS_MODULES.push({
 
   /* Easy-to-edit Pipe nipple dropdown lists */
   lists: {
-    kind: ["NIPPLE", "SOCKET"],
+    kind: ["NIPPLE", { code: "SOCKET", label: "PIPE SOCKET" }],
     material: ["MS", "CS", "SS", "GI", "BRASS", "PVC", "CI"],
     type: ["HEX", "BARREL", "EXTENSION", "REDUCING"],
     socketType: ["REDUCING"],
     endType: [
-      { code: "THD", label: "THD (threaded)" },
+      { code: "THD", label: "Threaded (no M/F/THD in name)" },
+      { code: "W", label: "W (weldable)" }
+    ],
+    endTypeExt: [
+      { code: "M", label: "M (male threaded)" },
+      { code: "F", label: "F (female threaded)" },
       { code: "W", label: "W (weldable)" }
     ],
     inchSize: ["1/8", "1/4", "3/8", "1/2", "3/4", "1", "1.1/4", "1.1/2", "2", "2.1/2", "3", "4", "5", "6", "8", "10", "12"],
-    thread: ["BSPT", "NPT", "BSPP"],
-    classOrSch: ["SCH10S", "SCH20", "SCH40", "SCH80", "SCH160", "150#", "300#", "600#", "2000#", "3000#", "6000#"]
+    thread: [
+      { code: "G", label: "G (parallel, male or female, seals with washer or O-ring)" },
+      { code: "R", label: "R (taper male, BSPT)" },
+      { code: "Rc", label: "Rc (taper female, BSPT)" },
+      { code: "Rp", label: "Rp (parallel female, takes an R male, seals on the thread)" },
+      { code: "RXRc", label: "RXRc (BSPT male + female)" },
+      { code: "NPT", label: "NPT thread (taper)" }
+    ],
+    classOrSch: ["SCH10S", "SCH20", "SCH40", "SCH80", "SCH160", "150#", "300#", "600#", "2000#", "3000#", "6000#"],
+    scheduleOnly: ["SCH10S", "SCH20", "SCH40", "SCH80", "SCH160"],
+    classOnly: ["150#", "300#", "600#", "2000#", "3000#", "6000#"]
   },
 
   /* Easy-to-edit material colors for the drawing */
@@ -132,11 +146,21 @@ window.QS_MODULES.push({
       "REDUCING": "reducing nipple"
     },
     socketType: {
-      "REDUCING": "reducing socket"
+      "REDUCING": "reducing pipe socket"
     },
     endType: {
       "THD": "threaded",
+      "M": "male",
+      "F": "female",
       "W": "weldable"
+    },
+    thread: {
+      "G": "G thread (BSPP parallel, seals with washer or O-ring)",
+      "R": "R thread (BSPT taper male)",
+      "Rc": "Rc thread (BSPT taper female)",
+      "Rp": "Rp thread (BSPT system parallel female, takes an R male)",
+      "RXRc": "R male and Rc female threads (BSPT taper)",
+      "NPT": "NPT thread (taper)"
     }
   },
 
@@ -163,11 +187,33 @@ window.QS_MODULES.push({
       if (!raw || raw === "NONE" || raw === "PLAIN") return "";
       return raw;
     };
-    const normalizeThread = function (choice, otherVal) {
-      const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
+    const isThd = function (e) {
+      return e === "M" || e === "F" || e === "THD";
+    };
+    const normalizeThread = function (choice, otherVal, isSocketFlag, isExtFlag, e1, e2) {
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
       if (!raw) return "";
-      if (raw === "CONICAL" || raw.indexOf("CONICAL") !== -1) return "BSPT";
-      return raw;
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        if (isExtFlag) {
+          const hasM = e1 === "M" || e2 === "M";
+          const hasF = e1 === "F" || e2 === "F";
+          if (hasM && hasF) return "RXRc";
+          if (hasF) return "Rc";
+          if (hasM) return "R";
+          if (u === "RC") return "Rc";
+          if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+          return "R";
+        }
+        return isSocketFlag ? "Rc" : "R";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    };
+    const stripLeadingG = function (s) {
+      return String(s || "").replace(/^G(?=\d|\.|")/i, "");
     };
     const formatInchSize = function (choice, otherVal) {
       if (choice === "__OTHER__") {
@@ -205,18 +251,19 @@ window.QS_MODULES.push({
       return isNaN(num) ? NaN : num;
     };
 
-    const isSocket = upper(values.kind) === "SOCKET";
+    const isSocket = upper(values.kind) === "SOCKET" || upper(values.kind) === "PIPE SOCKET";
     const material = normalizeMaterial(values.material, values.materialOther);
     const nippleType = normalizeType(values.type, values.typeOther);
     const isHex = !isSocket && nippleType === "HEX";
-    const isBarrelOrExt = !isSocket && (nippleType === "BARREL" || nippleType === "EXTENSION");
+    const isExtension = !isSocket && nippleType === "EXTENSION";
+    const isBarrelOrExt = !isSocket && (nippleType === "BARREL" || isExtension);
 
     const end1 = upper(values.end1);
     const size1 = formatInchSize(values.size1, values.size1Other);
     const end2 = upper(values.end2);
     const size2 = formatInchSize(values.size2, values.size2Other);
     const lengthRaw = upper(values.length).replace(/^L\s*=?\s*/, "").replace(/\s*MM$/, "").trim();
-    const thread = normalizeThread(values.thread, values.threadOther);
+    const thread = normalizeThread(values.thread, values.threadOther, isSocket, isExtension, end1, end2);
     const classOrSch = formatClassOrSch(values.classOrSch, values.classOrSchOther);
 
     const hasAnyField = Boolean(
@@ -233,7 +280,7 @@ window.QS_MODULES.push({
       return "";
     }
 
-    const isBspp = thread === "BSPP";
+    const isG = thread === "G";
     const bothWeldable = !isHex && end1 === "W" && end2 === "W";
 
     let first = { end: end1, size: size1 };
@@ -245,32 +292,77 @@ window.QS_MODULES.push({
       second = { end: end1, size: size1 };
     }
 
-    const formatEndPart = function (endCode, sizeStr) {
-      if (isHex) {
-        if (!sizeStr) return "?";
-        return isBspp ? ("G" + sizeStr) : sizeStr;
-      }
+    const formatExtEndPart = function (endCode, sizeStr) {
       if (!endCode && !sizeStr) return "?";
-      const endToken = endCode === "THD" ? (isBspp ? "G" : "THD") : (endCode || "?");
-      return endToken + (sizeStr || "?");
+      return (endCode || "?") + (sizeStr || "?");
     };
+    const formatPlainEndPart = function (endCode, sizeStr) {
+      if (!sizeStr && endCode !== "W") return "?";
+      if (endCode === "W") return "W" + (sizeStr || "?");
+      if (isG) return "G" + stripLeadingG(sizeStr || "?");
+      return sizeStr || "?";
+    };
+
+    const sizesEqual = function (a, b) {
+      if (!a || !b) return false;
+      const va = parseInchValue(a);
+      const vb = parseInchValue(b);
+      if (!isNaN(va) && !isNaN(vb)) return va === vb;
+      return a === b;
+    };
+    const bothSizesEqual = sizesEqual(first.size, second.size);
 
     const matPart = material || "?";
     let sidesPart = "";
-    if (isHex && isBspp) {
-      sidesPart = "G" + (first.size || "?") + "X" + (second.size || "?");
-    } else if (!isHex && ((first.end === "W" && second.end === "W") || (first.end === "THD" && second.end === "THD"))) {
-      const endPrefix = first.end === "THD" && isBspp ? "G" : first.end;
-      sidesPart = endPrefix + (first.size || "?") + "X" + (second.size || "?");
+    let gPlacedInSides = false;
+    if (isHex) {
+      if (isG) {
+        sidesPart = bothSizesEqual
+          ? ("G" + stripLeadingG(first.size))
+          : ("G" + stripLeadingG(first.size || "?") + "X" + stripLeadingG(second.size || "?"));
+        gPlacedInSides = true;
+      } else {
+        sidesPart = bothSizesEqual
+          ? first.size
+          : ((first.size || "?") + "X" + (second.size || "?"));
+      }
+    } else if (isExtension) {
+      const sameEndType = (first.end === "W" || isThd(first.end)) && first.end === second.end;
+      if (sameEndType && bothSizesEqual) {
+        sidesPart = first.end + first.size;
+      } else if (sameEndType) {
+        sidesPart = first.end + (first.size || "?") + "X" + (second.size || "?");
+      } else {
+        sidesPart = formatExtEndPart(first.end, first.size) + "X" + formatExtEndPart(second.end, second.size);
+      }
     } else {
-      sidesPart = formatEndPart(first.end, first.size) + "X" + formatEndPart(second.end, second.size);
+      /* Nipple (non-extension) and Socket: no M, F, or THD in the name; keep W or G prefix */
+      const fIsW = first.end === "W";
+      const sIsW = second.end === "W";
+      if (fIsW && sIsW) {
+        sidesPart = bothSizesEqual
+          ? ("W" + first.size)
+          : ("W" + (first.size || "?") + "X" + (second.size || "?"));
+      } else if (!fIsW && !sIsW && isG) {
+        sidesPart = bothSizesEqual
+          ? ("G" + stripLeadingG(first.size))
+          : ("G" + stripLeadingG(first.size || "?") + "X" + stripLeadingG(second.size || "?"));
+        gPlacedInSides = true;
+      } else if (!fIsW && !sIsW) {
+        sidesPart = bothSizesEqual
+          ? first.size
+          : ((first.size || "?") + "X" + (second.size || "?"));
+      } else {
+        sidesPart = formatPlainEndPart(first.end, first.size) + "X" + formatPlainEndPart(second.end, second.size);
+        if (isG) gPlacedInSides = true;
+      }
     }
     const lengthPart = isBarrelOrExt ? (lengthRaw ? ("L" + lengthRaw) : "L?") : "";
 
-    const hasThreadedEnd = isHex || end1 === "THD" || end2 === "THD";
+    const hasThreadedEnd = isHex || isThd(end1) || isThd(end2);
     let threadPart = "";
     if (!bothWeldable) {
-      if (isBspp && hasThreadedEnd) {
+      if (gPlacedInSides) {
         threadPart = "";
       } else if (thread) {
         threadPart = thread;
@@ -279,10 +371,19 @@ window.QS_MODULES.push({
       }
     }
 
-    const classSchPart = classOrSch || "?";
+    const isSchVal = function (val) {
+      const r = upper(val);
+      return /^SCH/.test(r) || /^(?:5|10|20|30|40|60|80|100|120|140|160)S?$/.test(r) || /^(?:STD|XS|XXS)$/.test(r);
+    };
+    const isBarrel = !isSocket && nippleType === "BARREL";
+    const hasWeldEnd = !isHex && (end1 === "W" || end2 === "W");
+    const useSch = isBarrel || (!isHex && hasWeldEnd);
+    const classSchPart = useSch
+      ? ((classOrSch && isSchVal(classOrSch)) ? classOrSch : "?")
+      : ((classOrSch && !isSchVal(classOrSch)) ? classOrSch : "");
 
     if (isSocket) {
-      return [matPart, "SOCKET", nippleType, sidesPart, threadPart, classSchPart]
+      return [matPart, "PIPE SOCKET", nippleType, sidesPart, threadPart, classSchPart]
         .filter(Boolean)
         .join(" ");
     }
@@ -318,11 +419,30 @@ window.QS_MODULES.push({
       if (!u || u === "NONE" || u === "PLAIN") return "";
       return raw;
     };
-    const normalizeThread = function (choice, otherVal) {
+    const isThd = function (e) {
+      return e === "M" || e === "F" || e === "THD";
+    };
+    const normalizeThread = function (choice, otherVal, isSocketFlag, isExtFlag, e1, e2) {
       const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
       if (!raw) return "";
-      if (raw.toUpperCase().indexOf("CONICAL") !== -1) return "BSPT";
-      return raw;
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        if (isExtFlag) {
+          const hasM = e1 === "M" || e2 === "M";
+          const hasF = e1 === "F" || e2 === "F";
+          if (hasM && hasF) return "RXRc";
+          if (hasF) return "Rc";
+          if (hasM) return "R";
+          if (u === "RC") return "Rc";
+          if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+          return "R";
+        }
+        return isSocketFlag ? "Rc" : "R";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
     };
     const formatSizeValue = function (choice, otherVal) {
       const raw = choice === "__OTHER__" ? String(otherVal || "").trim() : clean(choice);
@@ -350,22 +470,31 @@ window.QS_MODULES.push({
       return "class " + raw;
     };
 
-    const isSocket = upper(values.kind) === "SOCKET";
+    const isSocket = upper(values.kind) === "SOCKET" || upper(values.kind) === "PIPE SOCKET";
     const matRaw = normalizeMaterial(values.material, values.materialOther);
     const matCode = upper(matRaw);
     const typeRaw = normalizeType(values.type, values.typeOther);
     const typeCode = upper(typeRaw);
     const isHex = !isSocket && typeCode === "HEX";
-    const isBarrelOrExt = !isSocket && (typeCode === "BARREL" || typeCode === "EXTENSION");
+    const isExtension = !isSocket && typeCode === "EXTENSION";
+    const isBarrelOrExt = !isSocket && (typeCode === "BARREL" || isExtension);
 
     const end1 = isHex ? "THD" : upper(values.end1);
     const size1 = formatSizeValue(values.size1, values.size1Other);
     const end2 = isHex ? "THD" : upper(values.end2);
     const size2 = formatSizeValue(values.size2, values.size2Other);
     const lengthRaw = clean(values.length).replace(/^L\s*=?\s*/i, "").replace(/\s*mm$/i, "").trim();
-    const threadRaw = normalizeThread(values.thread, values.threadOther);
-    const threadCode = upper(threadRaw);
-    const classSchPhrase = formatClassOrSch(values.classOrSch, values.classOrSchOther);
+    const threadRaw = normalizeThread(values.thread, values.threadOther, isSocket, isExtension, end1, end2);
+    const threadCode = threadRaw;
+    const isBarrel = !isSocket && typeCode === "BARREL";
+    const hasWeldEnd = !isHex && (end1 === "W" || end2 === "W");
+    const useSch = isBarrel || (!isHex && hasWeldEnd);
+    const rawClassOrSch = values.classOrSch === "__OTHER__" ? upper(values.classOrSchOther) : upper(values.classOrSch);
+    const formattedCS = formatClassOrSch(values.classOrSch, values.classOrSchOther);
+    const isSchPhrase = /^schedule\s/i.test(formattedCS);
+    const classSchPhrase = useSch
+      ? (isSchPhrase ? formattedCS : "")
+      : (rawClassOrSch && !isSchPhrase ? formattedCS : "");
 
     const hasAnyField = Boolean(
       matRaw ||
@@ -385,8 +514,8 @@ window.QS_MODULES.push({
     const matLead = matWord + " material";
     const typePhrase = isSocket
       ? (typeCode
-          ? ((mod.meanings.socketType && mod.meanings.socketType[typeCode]) || (typeRaw.toLowerCase() + " socket"))
-          : "socket")
+          ? ((mod.meanings.socketType && mod.meanings.socketType[typeCode]) || (typeRaw.toLowerCase() + " pipe socket"))
+          : "pipe socket")
       : (typeCode
           ? (mod.meanings.type[typeCode] || (typeRaw.toLowerCase() + " nipple"))
           : "plain nipple");
@@ -402,22 +531,39 @@ window.QS_MODULES.push({
     }
 
     const specParts = [];
-    const sameSize = Boolean(first.size && second.size && first.size === second.size);
+    const sameSize = Boolean(first.size && second.size) && (
+      (!isNaN(v1) && !isNaN(v2)) ? (v1 === v2) : (first.size === second.size)
+    );
     const sameEnd = first.end === second.end;
+    const endWordForLong = function (endCode) {
+      if (endCode === "W") return "weldable";
+      if (isExtension) {
+        if (endCode === "M") return "male";
+        if (endCode === "F") return "female";
+        if (endCode === "THD") return "threaded";
+        return endCode ? endCode.toLowerCase() : "";
+      }
+      if (isSocket) return "female";
+      return "male";
+    };
 
     if (sameSize && sameEnd) {
-      if (isHex || !first.end || first.end === "THD") {
-        specParts.push("nominal size = " + first.size + " inch");
+      if (isHex || !first.end || isThd(first.end)) {
+        const genderWord = isExtension ? (first.end ? endWordForLong(first.end) : "") : (isSocket ? "female" : "male");
+        specParts.push("nominal size = " + first.size + " inch" + (genderWord ? (" (" + genderWord + ")") : ""));
       } else {
-        const endWord = mod.meanings.endType[first.end] || first.end.toLowerCase();
+        const endWord = endWordForLong(first.end);
         specParts.push("nominal size = " + first.size + " inch (" + endWord + ")");
       }
     } else if (first.size || second.size || (!isHex && (first.end || second.end))) {
       const describeEnd = function (side) {
         const sz = side.size ? (side.size + " inch") : "not specified";
-        if (isHex || !side.end) return sz;
-        const ew = mod.meanings.endType[side.end] || side.end.toLowerCase();
-        return sz + " (" + ew + ")";
+        if (isHex) return sz + " (male)";
+        if (!side.end) {
+          return isExtension ? sz : (sz + " (" + (isSocket ? "female" : "male") + ")");
+        }
+        const ew = endWordForLong(side.end);
+        return ew ? (sz + " (" + ew + ")") : sz;
       };
       specParts.push("nominal size end 1 = " + describeEnd(first));
       specParts.push("end 2 = " + describeEnd(second));
@@ -429,7 +575,9 @@ window.QS_MODULES.push({
 
     const bothWeldable = !isHex && end1 === "W" && end2 === "W";
     if (!bothWeldable && threadCode) {
-      specParts.push("thread type = " + threadCode);
+      const threadMeaning = mod.meanings.thread ? (mod.meanings.thread[threadCode] || "") : "";
+      const isKnownThread = threadCode === "G" || threadCode === "R" || threadCode === "Rc" || threadCode === "Rp" || threadCode === "RXRc" || threadCode === "NPT";
+      specParts.push("thread type = " + ((isKnownThread && threadMeaning) ? threadMeaning : (threadCode + (threadMeaning ? (" (" + threadMeaning + ")") : ""))));
     }
 
     if (classSchPhrase) {
@@ -440,6 +588,31 @@ window.QS_MODULES.push({
       return leadPhrase;
     }
     return leadPhrase + " with " + specParts.join(", ");
+  },
+
+  /* Check for invalid combinations that must be preserved with a warning (e.g. Rp on a nipple / male end) */
+  getWarnings: function (values) {
+    const clean = function (v) { return String(v || "").trim().replace(/\s+/g, " "); };
+    const upper = function (v) { return clean(v).toUpperCase(); };
+    const k = upper(values && values.kind);
+    const isSocket = k === "SOCKET" || k === "PIPE SOCKET";
+    if (isSocket) return [];
+    const typeVal = (values && values.type === "__OTHER__") ? clean(values.typeOther) : clean(values && values.type);
+    const isExtension = upper(typeVal) === "EXTENSION";
+    const e1 = upper(values && values.end1);
+    const e2 = upper(values && values.end2);
+    if (!isExtension && e1 === "W" && e2 === "W") return [];
+    if (isExtension && e1 === "W" && e2 === "W") return [];
+    const rawThread = (values && values.thread === "__OTHER__") ? clean(values.threadOther) : clean(values && values.thread);
+    const isRp = upper(rawThread) === "RP";
+    if (!isRp) return [];
+    if (!isExtension) {
+      return ["Warning: Rp is female only and cannot be used on a male nipple. The old value \"Rp\" was kept—please choose G, R, or NPT."];
+    }
+    if (e1 === "M" || e2 === "M") {
+      return ["Warning: Rp is female only and cannot be used on an extension nipple with a male end. The old value \"Rp\" was kept—please choose G, R, RXRc, or NPT."];
+    }
+    return [];
   },
 
   /* Find which Required fields are still empty */
@@ -516,11 +689,33 @@ window.QS_MODULES.push({
       if (!raw || raw === "NONE" || raw === "PLAIN") return "";
       return raw;
     };
-    const normalizeThread = function (choice, otherVal) {
-      const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
+    const isThd = function (e) {
+      return e === "M" || e === "F" || e === "THD";
+    };
+    const normalizeThread = function (choice, otherVal, isSocketFlag, isExtFlag, e1, e2) {
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
       if (!raw) return "";
-      if (raw.indexOf("CONICAL") !== -1) return "BSPT";
-      return raw;
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1 || u === "R" || u === "RC" || u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") {
+        if (isExtFlag) {
+          const hasM = e1 === "M" || e2 === "M";
+          const hasF = e1 === "F" || e2 === "F";
+          if (hasM && hasF) return "RXRc";
+          if (hasF) return "Rc";
+          if (hasM) return "R";
+          if (u === "RC") return "Rc";
+          if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+          return "R";
+        }
+        return isSocketFlag ? "Rc" : "R";
+      }
+      if (u === "RP") return "Rp";
+      if (u === "NPT") return "NPT";
+      return u;
+    };
+    const stripLeadingG = function (s) {
+      return String(s || "").replace(/^G(?=\d|\.|")/i, "");
     };
     const formatInchSize = function (choice, otherVal) {
       if (choice === "__OTHER__") {
@@ -553,11 +748,12 @@ window.QS_MODULES.push({
       return isNaN(num) ? NaN : num;
     };
 
-    const isSocket = upper(values.kind) === "SOCKET";
+    const isSocket = upper(values.kind) === "SOCKET" || upper(values.kind) === "PIPE SOCKET";
     const material = normalizeMaterial(values.material, values.materialOther);
     const nippleType = normalizeType(values.type, values.typeOther);
     const isHex = !isSocket && nippleType === "HEX";
-    const isBarrelOrExt = !isSocket && (nippleType === "BARREL" || nippleType === "EXTENSION");
+    const isExtension = !isSocket && nippleType === "EXTENSION";
+    const isBarrelOrExt = !isSocket && (nippleType === "BARREL" || isExtension);
     const isReducing = nippleType === "REDUCING";
 
     const end1 = isHex ? "THD" : upper(values.end1);
@@ -565,7 +761,7 @@ window.QS_MODULES.push({
     const end2 = isHex ? "THD" : upper(values.end2);
     const size2 = formatInchSize(values.size2, values.size2Other);
     const lengthRaw = upper(values.length).replace(/^L\s*=?\s*/, "").replace(/\s*MM$/, "").trim();
-    const thread = normalizeThread(values.thread, values.threadOther);
+    const thread = normalizeThread(values.thread, values.threadOther, isSocket, isExtension, end1, end2);
     const classOrSch = formatClassOrSch(values.classOrSch, values.classOrSchOther);
 
     let leftSide = { end: end1, size: size1 };
@@ -623,12 +819,12 @@ window.QS_MODULES.push({
           '<line x1="' + xMouth + '" y1="' + (cy + halfH) + '" x2="' + bx + '" y2="' + (cy + halfH - 4) + '" stroke="' + strokeColor + '" stroke-width="1" />'
         );
       }
-      if (effectiveEnd === "THD") {
+      if (isThd(effectiveEnd)) {
         const lines = [];
         for (let t = 5; t <= 25; t += 5) {
           const rx = xMouth + dirInward * t;
           lines.push(
-            '<line x1="' + rx + '" y1="' + (cy - halfH) + '" x2="' + rx + '" y2="' + (cy + halfH) + '" stroke="' + strokeColor + '" stroke-width="1.2" />'
+            '<line x1="' + rx + '" y1="' + (cy - halfH) + '" x2="' + rx + '" y2="' + (cy + halfH) + '" stroke="' + strokeColor + '" stroke-width="1.2"' + (effectiveEnd === "F" ? ' stroke-dasharray="3 2"' : '') + ' />'
           );
         }
         return lines.join("");
@@ -764,9 +960,16 @@ window.QS_MODULES.push({
       '<line x1="' + (xLeft - 8) + '" y1="' + cy + '" x2="' + (xRight + 8) + '" y2="' + cy + '" stroke="' + detailColor + '" stroke-width="1" stroke-dasharray="5 3" />';
 
     const formatEndLabel = function (side) {
-      if (isHex) return side.size ? ((thread === "BSPP" ? "G" : "") + side.size) : "?";
-      const eTxt = side.end === "THD" ? (thread === "BSPP" ? "G" : "THD") : (side.end || "?");
-      return eTxt + (side.size ? (" " + side.size) : "");
+      if (isHex) return side.size ? ((thread === "G" ? "G" : "") + (thread === "G" ? stripLeadingG(side.size) : side.size)) : "?";
+      if (isExtension) {
+        const eTxt = side.end || "?";
+        return eTxt + (side.size ? (" " + side.size) : "");
+      }
+      if (side.end === "W") return "W" + (side.size ? (" " + side.size) : "");
+      if (thread === "G") {
+        return side.size ? ("G" + stripLeadingG(side.size)) : "G";
+      }
+      return side.size || "?";
     };
 
     const leftLabel = formatEndLabel(leftSide);
@@ -808,9 +1011,19 @@ window.QS_MODULES.push({
     const typeDisplay = nippleType || "PLAIN";
     const bothWeldable = !isHex && end1 === "W" && end2 === "W";
 
+    const isSchValDraw = function (val) {
+      const r = upper(val);
+      return /^SCH/.test(r) || /^(?:5|10|20|30|40|60|80|100|120|140|160)S?$/.test(r) || /^(?:STD|XS|XXS)$/.test(r);
+    };
+    const hasWeldDraw = !isHex && (end1 === "W" || end2 === "W");
+    const useSchDraw = (!isSocket && nippleType === "BARREL") || (!isHex && hasWeldDraw);
     const specs = ["Type: " + typeDisplay];
     if (!bothWeldable) specs.push("Thread: " + (thread || "?"));
-    specs.push("Class/Sch: " + (classOrSch || "?"));
+    if (useSchDraw) {
+      specs.push("Schedule: " + ((classOrSch && isSchValDraw(classOrSch)) ? classOrSch : "?"));
+    } else if (classOrSch && !isSchValDraw(classOrSch)) {
+      specs.push("Class: " + classOrSch);
+    }
     const specLines = wrapLines(specs.join("  |  "), 46);
 
     const infoSvg =
@@ -842,7 +1055,7 @@ window.QS_MODULES.push({
             '<line x1="' + xMouth + '" y1="' + (cy - rOuter + 1.5) + '" x2="' + xMouth + '" y2="' + (cy + rOuter - 1.5) + '" stroke="' + detailColor + '" stroke-width="1" opacity="0.55" />'
           );
         }
-        if (endCode === "THD") {
+        if (isThd(endCode)) {
           const thdTop = boreTop - 3.5;
           const thdBot = boreBot + 3.5;
           const lines = [
@@ -975,9 +1188,14 @@ window.QS_MODULES.push({
       const sMatLabel = material ? ("Material: " + material) : "Material: ?";
       const sMatCol = material ? reqColor : missingColor;
       const sBothWeld = end1 === "W" && end2 === "W";
+      const sHasWeld = end1 === "W" || end2 === "W";
       const sSpecs = ["Type: " + (nippleType || "PLAIN")];
       if (!sBothWeld) sSpecs.push("Thread: " + (thread || "?"));
-      sSpecs.push("Class/Sch: " + (classOrSch || "?"));
+      if (sHasWeld) {
+        sSpecs.push("Schedule: " + ((classOrSch && isSchValDraw(classOrSch)) ? classOrSch : "?"));
+      } else if (classOrSch && !isSchValDraw(classOrSch)) {
+        sSpecs.push("Class: " + classOrSch);
+      }
       const sSpecLines = wrapLines(sSpecs.join("  |  "), 46);
 
       const sInfoSvg =
@@ -1200,18 +1418,19 @@ window.QS_MODULES.push({
             '<select id="nipple-thread" class="field-control">' +
               makeOptionsHtml(mod.lists.thread, "Select thread", true) +
             '</select>' +
-            '<input id="nipple-thread-other" type="text" class="field-control" style="display: none;" placeholder="Type thread, e.g. UNF" />' +
+            '<input id="nipple-thread-other" type="text" class="field-control" style="display: none;" placeholder="Type thread, e.g. G, R, Rc, Rp, NPT" />' +
+            '<div id="nipple-rp-warning" role="alert" style="display: none; margin-top: 0.35rem; padding: 0.45rem 0.6rem; border-radius: 6px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 0.78rem; line-height: 1.35;"></div>' +
           '</div>' +
 
-          '<div class="field-group">' +
+          '<div class="field-group" id="nipple-class-sch-group">' +
             '<div class="field-label-row">' +
-              '<label class="field-label" for="nipple-class-sch">Class or Schedule</label>' +
+              '<label class="field-label" id="nipple-class-sch-label" for="nipple-class-sch">Class (optional)</label>' +
               '<span class="field-tag is-optional">Optional</span>' +
             '</div>' +
             '<select id="nipple-class-sch" class="field-control">' +
-              makeOptionsHtml(mod.lists.classOrSch, "Select class or schedule", true) +
+              makeOptionsHtml(mod.lists.classOnly, "None (optional)", true) +
             '</select>' +
-            '<input id="nipple-class-sch-other" type="text" class="field-control" style="display: none;" placeholder="e.g. SCH40 or 3000#" />' +
+            '<input id="nipple-class-sch-other" type="text" class="field-control" style="display: none;" placeholder="e.g. 3000#" />' +
           '</div>' +
         '</div>' +
       '</section>';
@@ -1233,6 +1452,7 @@ window.QS_MODULES.push({
     const end2Group = document.getElementById("nipple-end2-group");
     const lengthGroup = document.getElementById("nipple-length-group");
     const threadGroup = document.getElementById("nipple-thread-group");
+    const rpWarning = document.getElementById("nipple-rp-warning");
 
     const screenTitle = document.getElementById("nipple-screen-title");
     const canvasBox = document.getElementById("nipple-3d-canvas-container");
@@ -1257,9 +1477,13 @@ window.QS_MODULES.push({
     };
 
     let currentTypeMode = "NIPPLE";
+    let currentEndMode = "PLAIN";
+    let currentClassMode = "CLASS";
+    const classSchLabel = document.getElementById("nipple-class-sch-label");
 
     function isSocketMode() {
-      return String(inputs.kind.value || "").trim().toUpperCase() === "SOCKET";
+      const k = String(inputs.kind.value || "").trim().toUpperCase();
+      return k === "SOCKET" || k === "PIPE SOCKET";
     }
 
     function syncTypeOptionsForKind() {
@@ -1268,9 +1492,48 @@ window.QS_MODULES.push({
       if (targetMode !== currentTypeMode) {
         currentTypeMode = targetMode;
         inputs.type.innerHTML = socket
-          ? makeOptionsHtml(mod.lists.socketType, "None (plain socket)", true)
+          ? makeOptionsHtml(mod.lists.socketType, "None (plain pipe socket)", true)
           : makeOptionsHtml(mod.lists.type, "None (plain nipple)", true);
-        inputs.typeOther.placeholder = socket ? "Type socket type" : "Type nipple type";
+        inputs.typeOther.placeholder = socket ? "Type pipe socket type" : "Type nipple type";
+      }
+    }
+
+    function syncEndOptionsForType(isExt) {
+      const targetEndMode = isExt ? "EXT" : "PLAIN";
+      if (targetEndMode !== currentEndMode) {
+        currentEndMode = targetEndMode;
+        const prev1 = inputs.end1.value;
+        const prev2 = inputs.end2.value;
+        const optsList = isExt ? mod.lists.endTypeExt : mod.lists.endType;
+        const optsHtml = makeOptionsHtml(optsList, "Select end type", false);
+        inputs.end1.innerHTML = optsHtml;
+        inputs.end2.innerHTML = optsHtml;
+        const validCodes = optsList.map(function (o) { return o.code; });
+        inputs.end1.value = validCodes.indexOf(prev1) !== -1 ? prev1 : "";
+        inputs.end2.value = validCodes.indexOf(prev2) !== -1 ? prev2 : "";
+      }
+    }
+
+    function syncClassSchOptions(useSch) {
+      const targetClassMode = useSch ? "SCH" : "CLASS";
+      if (targetClassMode !== currentClassMode) {
+        currentClassMode = targetClassMode;
+        const prev = inputs.classOrSch.value;
+        const optsList = useSch ? mod.lists.scheduleOnly : mod.lists.classOnly;
+        inputs.classOrSch.innerHTML = makeOptionsHtml(
+          optsList,
+          useSch ? "Select schedule" : "None (optional)",
+          true
+        );
+        if (classSchLabel) {
+          classSchLabel.textContent = useSch ? "Schedule" : "Class (optional)";
+        }
+        inputs.classOrSchOther.placeholder = useSch ? "e.g. SCH40" : "e.g. 3000#";
+        if (prev === "__OTHER__" || optsList.indexOf(prev) !== -1) {
+          inputs.classOrSch.value = prev;
+        } else {
+          inputs.classOrSch.value = "";
+        }
       }
     }
 
@@ -1279,14 +1542,64 @@ window.QS_MODULES.push({
       return String(raw || "").trim().toUpperCase();
     }
 
+    let currentThreadMode = "";
+
+    function syncThreadOptionsForKindAndEnds(socket, isExtension) {
+      let taperCode = "";
+      let disallowRp = false;
+      if (socket) {
+        taperCode = "Rc";
+      } else if (isExtension) {
+        const hasM = inputs.end1.value === "M" || inputs.end2.value === "M";
+        const hasF = inputs.end1.value === "F" || inputs.end2.value === "F";
+        taperCode = (hasM && hasF) ? "RXRc" : (hasF ? "Rc" : (hasM ? "R" : ""));
+        disallowRp = hasM;
+      } else {
+        taperCode = "R";
+        disallowRp = true;
+      }
+      const prev = inputs.thread.value;
+      const keepOldRp = disallowRp && prev === "Rp";
+      const targetMode = (taperCode || "ALL") + (disallowRp ? "_NO_RP" : "_RP") + (keepOldRp ? "_KEEP" : "");
+      if (targetMode !== currentThreadMode) {
+        currentThreadMode = targetMode;
+        const optsList = mod.lists.thread.filter(function (o) {
+          if (disallowRp && o.code === "Rp" && !keepOldRp) return false;
+          if (!taperCode) return true;
+          if (o.code === "R" || o.code === "Rc" || o.code === "RXRc") return o.code === taperCode;
+          return true;
+        });
+        const mappedOpts = optsList.map(function (o) {
+          if (keepOldRp && o.code === "Rp") {
+            return { code: "Rp", label: "Rp (warning: female only, not valid on male end/nipple)" };
+          }
+          return o;
+        });
+        inputs.thread.innerHTML = makeOptionsHtml(mappedOpts, "Select thread type", true);
+        if (prev === "R" || prev === "Rc" || prev === "RXRc") {
+          inputs.thread.value = taperCode || prev;
+        } else if (prev === "__OTHER__" || mappedOpts.some(function (o) { return o.code === prev; })) {
+          inputs.thread.value = prev;
+        } else {
+          inputs.thread.value = "";
+        }
+      }
+    }
+
     function syncConditionalControls() {
       const socket = isSocketMode();
       syncTypeOptionsForKind();
 
       const typeUpper = getResolvedTypeUpper();
       const isHex = !socket && typeUpper === "HEX";
-      const isBarrelOrExt = !socket && (typeUpper === "BARREL" || typeUpper === "EXTENSION");
+      const isBarrel = !socket && typeUpper === "BARREL";
+      const isExtension = !socket && typeUpper === "EXTENSION";
+      const isBarrelOrExt = !socket && (isBarrel || isExtension);
+      syncEndOptionsForType(isExtension);
+      syncThreadOptionsForKindAndEnds(socket, isExtension);
       const bothWeldable = !isHex && inputs.end1.value === "W" && inputs.end2.value === "W";
+      const hasWeldEnd = !isHex && (inputs.end1.value === "W" || inputs.end2.value === "W");
+      syncClassSchOptions(isBarrel || (!isHex && hasWeldEnd));
 
       if (screenTitle) {
         screenTitle.textContent = socket ? "Pipe socket" : mod.name;
@@ -1315,6 +1628,24 @@ window.QS_MODULES.push({
       if (lengthGroup) lengthGroup.style.display = isBarrelOrExt ? "" : "none";
       if (threadGroup) threadGroup.style.display = bothWeldable ? "none" : "";
       inputs.threadOther.style.display = (!bothWeldable && inputs.thread.value === "__OTHER__") ? "" : "none";
+      if (rpWarning) {
+        const warns = !bothWeldable && typeof mod.getWarnings === "function" ? mod.getWarnings({
+          kind: inputs.kind.value,
+          type: inputs.type.value,
+          typeOther: inputs.typeOther.value,
+          end1: inputs.end1.value,
+          end2: inputs.end2.value,
+          thread: inputs.thread.value,
+          threadOther: inputs.threadOther.value
+        }) : [];
+        if (warns.length > 0) {
+          rpWarning.textContent = warns.join(" ");
+          rpWarning.style.display = "";
+        } else {
+          rpWarning.textContent = "";
+          rpWarning.style.display = "none";
+        }
+      }
     }
 
     function readFieldValues() {
@@ -1434,7 +1765,10 @@ window.QS_MODULES.push({
     nameBox.addEventListener("input", function () {
       const start = nameBox.selectionStart;
       const end = nameBox.selectionEnd;
-      const upper = nameBox.value.toUpperCase();
+      const upper = nameBox.value.toUpperCase()
+        .replace(/\bRXRC\b/g, "RXRc")
+        .replace(/\bRC\b/g, "Rc")
+        .replace(/\bRP\b/g, "Rp");
       if (nameBox.value !== upper) {
         nameBox.value = upper;
         if (typeof start === "number" && typeof end === "number") {

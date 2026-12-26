@@ -260,6 +260,12 @@
     if (meaningMap[upper]) return String(meaningMap[upper]).trim();
     var lower = String(val).toLowerCase();
     if (meaningMap[lower]) return String(meaningMap[lower]).trim();
+    var keys = Object.keys(meaningMap);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toLowerCase() === lower) {
+        return String(meaningMap[keys[i]]).trim();
+      }
+    }
     return "";
   }
 

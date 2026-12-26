@@ -4197,11 +4197,53 @@
             }
           }
 
-          /* Safe Pipe socket kind pre-fill */
+          /* Safe Pipe socket / extension kind & type pre-fill */
           if (mod.id === "nipple") {
             if (/(^|[^A-Z0-9])SOCKETS?($|[^A-Z0-9])/.test(text) && !/(^|[^A-Z0-9])(NIPPLES?|NIPPLER|NIPEL)($|[^A-Z0-9])/.test(text)) {
               values.kind = "SOCKET";
+            } else if (hasUpperWord(text, "EXTENSION")) {
+              values.type = "EXTENSION";
             }
+          }
+
+          /* Safe Pipe fitting unambiguous male/female pre-fill */
+          if (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer") {
+            const hasMaleWord = hasUpperWord(text, "MALE") || /(^|[^A-Z0-9])M\s*\d+(?:[.\s]+\d+\/\d+|\/\d+)?\s*"/.test(text);
+            const hasFemaleWord = hasUpperWord(text, "FEMALE") || /(^|[^A-Z0-9])F\s*\d+(?:[.\s]+\d+\/\d+|\/\d+)?\s*"/.test(text);
+            const hasWeldWord = hasUpperWord(text, "WELD") || hasUpperWord(text, "BW") || hasUpperWord(text, "BUTTWELD");
+            if (!values.end1 && !hasWeldWord) {
+              if (hasMaleWord && !hasFemaleWord) values.end1 = "M";
+              else if (hasFemaleWord && !hasMaleWord) values.end1 = "F";
+            }
+          }
+
+          /* Safe Pipe / Fitting thread code pre-fill (supports new G/R/Rc/Rp/RXRc/NPT and old BSPP/BSPT) */
+          if (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer" || mod.id === "nipple" || mod.id === "union" || mod.id === "ubolt" || mod.id === "hosejoint") {
+            const targetKey = (mod.id === "ubolt" || mod.id === "hosejoint") ? "threadType" : "thread";
+            const endsArr = mod.id === "hosejoint"
+              ? [values.end1Letter, values.end2Letter, values.shape === "Tee" ? values.end3Letter : ""].map(function (x) { return String(x || "").trim().toUpperCase(); })
+              : [values.end1, values.end2, values.end3].map(function (x) { return String(x || "").trim().toUpperCase(); });
+            const endsHaveM = endsArr.indexOf("M") !== -1;
+            const endsHaveF = mod.id === "hosejoint"
+              ? (endsArr.indexOf("F") !== -1 || endsArr.indexOf("S") !== -1)
+              : endsArr.indexOf("F") !== -1;
+            const isSocketPre = mod.id === "nipple" && (values.kind === "SOCKET" || values.kind === "PIPE SOCKET");
+            const isExtPre = mod.id === "nipple" && !isSocketPre && String(values.type || "").trim().toUpperCase() === "EXTENSION";
+            const isMaleDefault = (mod.id === "ubolt") || (mod.id === "nipple" && !isSocketPre) || (endsHaveM && !endsHaveF);
+            const taperFromEnds = isSocketPre
+              ? "Rc"
+              : ((mod.id === "nipple" && !isExtPre) || mod.id === "ubolt")
+                ? "R"
+                : ((endsHaveM && endsHaveF) ? "RXRc" : (endsHaveM ? "R" : (endsHaveF ? "Rc" : "")));
+            let detectedThread = "";
+            if (/\bR\s*X\s*RC\b/.test(text) || /\bRXRC\b/.test(text)) detectedThread = taperFromEnds || "RXRc";
+            else if (/\bRC(?:\b|[\d."\/])/.test(text)) detectedThread = taperFromEnds || "Rc";
+            else if (/\bRP(?:\b|[\d."\/])/.test(text)) detectedThread = "Rp";
+            else if (hasUpperWord(text, "BSPP") || /\bG\s*THREAD\b/.test(text) || /(?:^|[^A-Z0-9])G\s*\d+(?:[.\s]+\d+\/\d+|\/\d+)?\s*(?:"|INCH|IN)?(?:$|[^A-Z0-9])/.test(text)) detectedThread = "G";
+            else if (hasUpperWord(text, "BSPT") || hasUpperWord(text, "CONICAL")) detectedThread = taperFromEnds || (isMaleDefault ? "R" : "Rc");
+            else if (/\bR\s*THREAD\b/.test(text) || /(?:^|[^A-Z0-9])R\s*\d+(?:[.\s]+\d+\/\d+|\/\d+)?\s*"/.test(text)) detectedThread = taperFromEnds || "R";
+            else if (hasUpperWord(text, "NPT")) detectedThread = "NPT";
+            if (detectedThread) values[targetKey] = detectedThread;
           }
 
           return values;
@@ -4583,6 +4625,8 @@
           const autoSpec = [];
           if (mod.lists && typeof mod.lists === "object") {
             Object.keys(mod.lists).forEach(function (k) {
+              if (mod.id === "nipple" && (k === "endTypeExt" || k === "scheduleOnly" || k === "classOnly")) return;
+              if (mod.id === "union" && k === "schedule") return;
               const arr = mod.lists[k];
               if (Array.isArray(arr)) {
                 autoSpec.push({
@@ -4976,11 +5020,15 @@
           const searchInput = document.getElementById("rules-search-input");
           const tilesGrid = document.getElementById("rules-tiles-grid");
 
+          const THREAD_SEARCH_MODS = ["elbow", "tee", "reducer", "nipple", "union", "ubolt", "hosejoint"];
+          const THREAD_SEARCH_TERMS = ["bspp", "bspt", "npt", "rxrc", "rc", "rp", "g thread", "r thread"];
+
           function drawTiles(queryText) {
             const q = String(queryText || "").trim().toLowerCase();
             const filtered = MODULES.filter(function (mod) {
               if (!q) return true;
               if (mod.name.toLowerCase().indexOf(q) !== -1) return true;
+              if (THREAD_SEARCH_MODS.indexOf(mod.id) !== -1 && THREAD_SEARCH_TERMS.indexOf(q) !== -1) return true;
               if (Array.isArray(mod.searchWords)) {
                 return mod.searchWords.some(function (w) {
                   return String(w).toLowerCase().indexOf(q) !== -1;
@@ -5597,6 +5645,42 @@
             /* Standard Module Review Screen */
             const fieldsSpec = QSExisting.getFieldsSpec(mod);
             const initialValues = item.fields ? Object.assign({}, item.fields) : QSExisting.prefillFields(mod, item.oldDescription);
+            const THREAD_MODS = ["elbow", "tee", "reducer", "nipple", "union", "ubolt", "hosejoint"];
+            if (THREAD_MODS.indexOf(mod.id) !== -1) {
+              const tKey = (mod.id === "ubolt" || mod.id === "hosejoint") ? "threadType" : "thread";
+              const rawT = String(initialValues[tKey] || "").trim();
+              if (rawT) {
+                const uT = rawT.toUpperCase();
+                const isSocket = mod.id === "nipple" && /^(?:PIPE )?SOCKET$/.test(String(initialValues.kind || "").trim().toUpperCase());
+                const isExt = mod.id === "nipple" && !isSocket && String(initialValues.type || "").trim().toUpperCase() === "EXTENSION";
+                const eList = [initialValues.end1, initialValues.end2, initialValues.end3].map(function (x) { return String(x || "").trim().toUpperCase(); });
+                const hasM = eList.indexOf("M") !== -1;
+                const hasF = eList.indexOf("F") !== -1;
+                const isMaleDef = mod.id === "ubolt" || (mod.id === "nipple" && !isSocket && !isExt) || (hasM && !hasF);
+                const isTaperU = uT === "BSPT" || uT.indexOf("CONICAL") !== -1 || uT === "R" || uT === "RC" || uT === "RXRC" || uT.replace(/\s+/g, "") === "RXRC";
+                if (uT === "BSPP" || uT === "G") initialValues[tKey] = "G";
+                else if (isTaperU) {
+                  if (mod.id === "hosejoint") {
+                    const letters = [initialValues.end1Letter, initialValues.end2Letter, initialValues.shape === "Tee" ? initialValues.end3Letter : ""]
+                      .map(function (x) { return String(x || "").trim().toUpperCase(); });
+                    const hjM = letters.indexOf("M") !== -1;
+                    const hjF = letters.indexOf("F") !== -1 || letters.indexOf("S") !== -1;
+                    initialValues[tKey] = (hjM && hjF) ? "RXRc" : (hjF ? "Rc" : (hjM ? "R" : (uT === "RC" ? "Rc" : (uT.replace(/\s+/g, "") === "RXRC" ? "RXRc" : "R"))));
+                  } else if (mod.id === "ubolt") {
+                    initialValues[tKey] = "R";
+                  } else if (mod.id === "nipple") {
+                    if (isSocket) initialValues[tKey] = "Rc";
+                    else if (isExt) initialValues[tKey] = (hasM && hasF) ? "RXRc" : (hasF ? "Rc" : (hasM ? "R" : (uT === "RC" ? "Rc" : (uT.replace(/\s+/g, "") === "RXRC" ? "RXRc" : "R"))));
+                    else initialValues[tKey] = "R";
+                  } else if (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer") {
+                    initialValues[tKey] = (hasM && hasF) ? "RXRc" : (hasM ? "R" : (hasF ? "Rc" : (uT === "R" ? "R" : (uT.replace(/\s+/g, "") === "RXRC" ? "RXRc" : "Rc"))));
+                  } else {
+                    initialValues[tKey] = isMaleDef ? "R" : (uT === "R" ? "R" : (uT.replace(/\s+/g, "") === "RXRC" ? "RXRc" : "Rc"));
+                  }
+                } else if (uT === "RP") initialValues[tKey] = "Rp";
+                else if (uT === "NPT") initialValues[tKey] = "NPT";
+              }
+            }
 
             function escAttrVal(s) {
               return String(s == null ? "" : s)
@@ -5620,18 +5704,49 @@
               let controlHtml = "";
               if (f.type === "select") {
                 const opts = f.noBlankOption ? [] : ['<option value="">' + escHtml(f.placeholder || "Select") + '</option>'];
-                (f.options || []).forEach(function (opt) {
+                let optList = f.options || [];
+                if (mod.id === "nipple" && (f.key === "end1" || f.key === "end2")) {
+                  const isExtRev = !/^(?:PIPE )?SOCKET$/.test(String(initialValues.kind || "").trim().toUpperCase()) &&
+                    String(initialValues.type || "").trim().toUpperCase() === "EXTENSION";
+                  if (isExtRev && Array.isArray(mod.lists.endTypeExt)) {
+                    optList = mod.lists.endTypeExt;
+                  }
+                }
+                if (mod.id === "nipple" && f.key === "classOrSch") {
+                  const kU = String(initialValues.kind || "").trim().toUpperCase();
+                  const tU = String(initialValues.type || "").trim().toUpperCase();
+                  const e1U = String(initialValues.end1 || "").trim().toUpperCase();
+                  const e2U = String(initialValues.end2 || "").trim().toUpperCase();
+                  const isSockRev = /^(?:PIPE )?SOCKET$/.test(kU);
+                  const useSchRev = (!isSockRev && tU === "BARREL") || (tU !== "HEX" && (e1U === "W" || e2U === "W"));
+                  if (useSchRev && Array.isArray(mod.lists.scheduleOnly)) optList = mod.lists.scheduleOnly;
+                  else if (!useSchRev && Array.isArray(mod.lists.classOnly)) optList = mod.lists.classOnly;
+                }
+                let matchedVal = false;
+                optList.forEach(function (opt) {
                   const oVal = (typeof opt === "object") ? opt.code : opt;
                   const oLbl = (typeof opt === "object") ? opt.label : opt;
-                  const sel = (String(oVal) === val) ? " selected" : "";
-                  opts.push('<option value="' + escAttrVal(oVal) + '"' + sel + '>' + escHtml(oLbl) + '</option>');
+                  const isSel = String(oVal) === val;
+                  if (isSel) matchedVal = true;
+                  opts.push('<option value="' + escAttrVal(oVal) + '"' + (isSel ? " selected" : "") + '>' + escHtml(oLbl) + '</option>');
                 });
+                if (!matchedVal && val === "THD" && (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer" || mod.id === "nipple")) {
+                  opts.push('<option value="THD" selected>THD (legacy threaded)</option>');
+                }
+                if (!matchedVal && val === "Rp" && (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer" || mod.id === "nipple" || mod.id === "hosejoint" || mod.id === "ubolt")) {
+                  opts.push('<option value="Rp" selected>Rp (warning: female only)</option>');
+                }
                 controlHtml = '<select id="rev-field-' + escAttrVal(f.key) + '" class="field-control">' + opts.join("") + '</select>';
               } else if (f.type === "number") {
                 controlHtml = '<input id="rev-field-' + escAttrVal(f.key) + '" type="number" inputmode="decimal" step="any" class="field-control" value="' + escAttrVal(val) + '" placeholder="' + escAttrVal(f.placeholder || "") + '" />';
               } else {
                 controlHtml = '<input id="rev-field-' + escAttrVal(f.key) + '" type="text" class="field-control" value="' + escAttrVal(val) + '" placeholder="' + escAttrVal(f.placeholder || "") + '" />';
               }
+
+              const isThreadField = (f.key === "thread" || f.key === "threadType");
+              const warnHtml = isThreadField
+                ? '<div id="rev-rp-warning" role="alert" style="display: none; margin-top: 0.35rem; padding: 0.45rem 0.6rem; border-radius: 6px; border: 1px solid #f59e0b; background: #fffbeb; color: #92400e; font-size: 0.78rem; line-height: 1.35;"></div>'
+                : '';
 
               return (
                 '<div class="field-group">' +
@@ -5640,6 +5755,7 @@
                     tagHtml +
                   '</div>' +
                   controlHtml +
+                  warnHtml +
                 '</div>'
               );
             }).join("");
@@ -5831,7 +5947,177 @@
               }
             }
 
+            function syncNippleRevEndOptions() {
+              if (mod.id !== "nipple" || !fieldInputs.end1 || !fieldInputs.end2) return;
+              const isExtNow = !/^(?:PIPE )?SOCKET$/.test(String((fieldInputs.kind && fieldInputs.kind.value) || "").trim().toUpperCase()) &&
+                String((fieldInputs.type && fieldInputs.type.value) || "").trim().toUpperCase() === "EXTENSION";
+              const targetList = (isExtNow && Array.isArray(mod.lists.endTypeExt)) ? mod.lists.endTypeExt : (mod.lists.endType || []);
+              const targetKey = isExtNow ? "EXT" : "PLAIN";
+              if (fieldInputs.end1.getAttribute("data-end-mode") === targetKey) return;
+              [fieldInputs.end1, fieldInputs.end2].forEach(function (sel) {
+                const prev = sel.value;
+                const opts = ['<option value="">Select end type</option>'];
+                const valid = targetList.map(function (o) { return o.code; });
+                targetList.forEach(function (o) {
+                  opts.push('<option value="' + escAttrVal(o.code) + '">' + escHtml(o.label) + '</option>');
+                });
+                sel.innerHTML = opts.join("");
+                sel.setAttribute("data-end-mode", targetKey);
+                sel.value = valid.indexOf(prev) !== -1 ? prev : "";
+              });
+            }
+
+            function syncNippleRevClassOptions() {
+              if (mod.id !== "nipple" || !fieldInputs.classOrSch) return;
+              const kU = String((fieldInputs.kind && fieldInputs.kind.value) || "").trim().toUpperCase();
+              const tU = String((fieldInputs.type && fieldInputs.type.value) || "").trim().toUpperCase();
+              const e1U = String((fieldInputs.end1 && fieldInputs.end1.value) || "").trim().toUpperCase();
+              const e2U = String((fieldInputs.end2 && fieldInputs.end2.value) || "").trim().toUpperCase();
+              const isSockNow = /^(?:PIPE )?SOCKET$/.test(kU);
+              const useSchNow = (!isSockNow && tU === "BARREL") || (tU !== "HEX" && (e1U === "W" || e2U === "W"));
+              const targetKey = useSchNow ? "SCH" : "CLASS";
+              const sel = fieldInputs.classOrSch;
+              if (sel.getAttribute("data-class-mode") === targetKey) return;
+              const prev = sel.value;
+              const targetList = useSchNow ? (mod.lists.scheduleOnly || []) : (mod.lists.classOnly || []);
+              const opts = ['<option value="">' + (useSchNow ? "Select schedule" : "None (optional)") + '</option>'];
+              targetList.forEach(function (o) {
+                opts.push('<option value="' + escAttrVal(o) + '">' + escHtml(o) + '</option>');
+              });
+              sel.innerHTML = opts.join("");
+              sel.setAttribute("data-class-mode", targetKey);
+              sel.value = targetList.indexOf(prev) !== -1 ? prev : "";
+            }
+
+            function syncFittingRevRatingFields() {
+              if (mod.id !== "elbow" && mod.id !== "tee" && mod.id !== "reducer") return;
+              const isT = function (el) {
+                const v = el ? String(el.value || "").trim().toUpperCase() : "";
+                return v === "M" || v === "F" || v === "THD";
+              };
+              const isW = function (el) {
+                const v = el ? String(el.value || "").trim().toUpperCase() : "";
+                return v === "W";
+              };
+              const hasThd = isT(fieldInputs.end1) || isT(fieldInputs.end2) || isT(fieldInputs.end3);
+              const hasWeld = isW(fieldInputs.end1) || isW(fieldInputs.end2) || isW(fieldInputs.end3);
+              const showSchedule = hasWeld || !hasThd;
+              const showPressure = hasThd && !hasWeld;
+              if (fieldInputs.thread && fieldInputs.thread.parentNode) {
+                fieldInputs.thread.parentNode.style.display = hasThd ? "" : "none";
+              }
+              if (fieldInputs.schedule && fieldInputs.schedule.parentNode) {
+                fieldInputs.schedule.parentNode.style.display = showSchedule ? "" : "none";
+              }
+              if (fieldInputs.pressureClass && fieldInputs.pressureClass.parentNode) {
+                fieldInputs.pressureClass.parentNode.style.display = showPressure ? "" : "none";
+              }
+            }
+
+            function syncReviewThreadOptions() {
+              const tKey = (mod.id === "ubolt" || mod.id === "hosejoint") ? "threadType" : "thread";
+              const sel = fieldInputs[tKey];
+              if (!sel || sel.tagName !== "SELECT") return;
+              if (mod.id !== "elbow" && mod.id !== "tee" && mod.id !== "reducer" && mod.id !== "nipple" && mod.id !== "hosejoint" && mod.id !== "ubolt") return;
+              const srcList = (mod.id === "nipple") ? (mod.lists.thread || []) : (mod.lists.threadType || []);
+              if (!srcList.length) return;
+              let taperCode = "";
+              let disallowRp = false;
+              if (mod.id === "ubolt") {
+                taperCode = "R";
+                disallowRp = true;
+              } else if (mod.id === "nipple") {
+                const kU = String((fieldInputs.kind && fieldInputs.kind.value) || "").trim().toUpperCase();
+                const tU = String((fieldInputs.type && fieldInputs.type.value) || "").trim().toUpperCase();
+                if (/^(?:PIPE )?SOCKET$/.test(kU)) {
+                  taperCode = "Rc";
+                } else if (tU === "EXTENSION") {
+                  const e1U = String((fieldInputs.end1 && fieldInputs.end1.value) || "").trim().toUpperCase();
+                  const e2U = String((fieldInputs.end2 && fieldInputs.end2.value) || "").trim().toUpperCase();
+                  const hM = e1U === "M" || e2U === "M";
+                  const hF = e1U === "F" || e2U === "F";
+                  taperCode = (hM && hF) ? "RXRc" : (hF ? "Rc" : (hM ? "R" : ""));
+                  disallowRp = hM;
+                } else {
+                  taperCode = "R";
+                  disallowRp = true;
+                }
+              } else if (mod.id === "hosejoint") {
+                const isTeeHj = String((fieldInputs.shape && fieldInputs.shape.value) || "") === "Tee";
+                const ltrs = [
+                  String((fieldInputs.end1Letter && fieldInputs.end1Letter.value) || "").trim().toUpperCase(),
+                  String((fieldInputs.end2Letter && fieldInputs.end2Letter.value) || "").trim().toUpperCase(),
+                  isTeeHj ? String((fieldInputs.end3Letter && fieldInputs.end3Letter.value) || "").trim().toUpperCase() : ""
+                ];
+                const hM = ltrs.indexOf("M") !== -1;
+                const hF = ltrs.indexOf("F") !== -1 || ltrs.indexOf("S") !== -1;
+                taperCode = (hM && hF) ? "RXRc" : (hF ? "Rc" : (hM ? "R" : ""));
+                disallowRp = hM;
+              } else {
+                const e1U = String((fieldInputs.end1 && fieldInputs.end1.value) || "").trim().toUpperCase();
+                const e2U = String((fieldInputs.end2 && fieldInputs.end2.value) || (mod.id === "tee" ? e1U : "")).trim().toUpperCase();
+                const e3U = mod.id === "tee" ? String((fieldInputs.end3 && fieldInputs.end3.value) || e1U).trim().toUpperCase() : "";
+                const hM = e1U === "M" || e2U === "M" || e3U === "M";
+                const hF = e1U === "F" || e2U === "F" || e3U === "F";
+                taperCode = (hM && hF) ? "RXRc" : (hM ? "R" : (hF ? "Rc" : ""));
+                disallowRp = hM;
+              }
+              const prev = sel.value;
+              const keepOldRp = disallowRp && prev === "Rp";
+              const targetMode = (taperCode || "ALL") + (disallowRp ? "_NO_RP" : "_RP") + (keepOldRp ? "_KEEP" : "");
+              if (sel.getAttribute("data-taper-mode") !== targetMode) {
+                const optsList = srcList.filter(function (o) {
+                  const code = (typeof o === "object") ? o.code : o;
+                  if (disallowRp && code === "Rp" && !keepOldRp) return false;
+                  if (!taperCode) return true;
+                  if (code === "R" || code === "Rc" || code === "RXRc") return code === taperCode;
+                  return true;
+                });
+                const opts = ['<option value="">Select thread type</option>'];
+                let hasRpInOpts = false;
+                optsList.forEach(function (o) {
+                  const code = (typeof o === "object") ? o.code : o;
+                  const lbl = (typeof o === "object") ? o.label : o;
+                  if (code === "Rp") hasRpInOpts = true;
+                  const finalLbl = (keepOldRp && code === "Rp")
+                    ? "Rp (warning: female only, not valid on male end)"
+                    : lbl;
+                  opts.push('<option value="' + escAttrVal(code) + '">' + escHtml(finalLbl) + '</option>');
+                });
+                if (keepOldRp && !hasRpInOpts) {
+                  opts.push('<option value="Rp">Rp (warning: female only, not valid on male end)</option>');
+                }
+                opts.push('<option value="__OTHER__">Other (type it)</option>');
+                sel.innerHTML = opts.join("");
+                sel.setAttribute("data-taper-mode", targetMode);
+                if (prev === "R" || prev === "Rc" || prev === "RXRc") {
+                  sel.value = taperCode || prev;
+                } else if (keepOldRp) {
+                  sel.value = "Rp";
+                } else if (prev === "__OTHER__" || optsList.some(function (o) { return ((typeof o === "object") ? o.code : o) === prev; })) {
+                  sel.value = prev;
+                } else {
+                  sel.value = "";
+                }
+              }
+              const revWarnEl = document.getElementById("rev-rp-warning");
+              if (revWarnEl) {
+                const warns = typeof mod.getWarnings === "function" ? mod.getWarnings(readReviewValues()) : [];
+                if (warns.length > 0) {
+                  revWarnEl.textContent = warns.join(" ");
+                  revWarnEl.style.display = "";
+                } else {
+                  revWarnEl.textContent = "";
+                  revWarnEl.style.display = "none";
+                }
+              }
+            }
+
             function rebuildReviewShort() {
+              syncNippleRevEndOptions();
+              syncNippleRevClassOptions();
+              syncFittingRevRatingFields();
+              syncReviewThreadOptions();
               shortBox.value = mod.buildShortText(readReviewValues());
               updateShortMeta();
               updateReviewDrawing();
@@ -5877,7 +6163,13 @@
               if (mod.id !== "hose") {
                 const start = shortBox.selectionStart;
                 const end = shortBox.selectionEnd;
-                const upper = shortBox.value.toUpperCase();
+                let upper = shortBox.value.toUpperCase();
+                if (THREAD_MODS.indexOf(mod.id) !== -1) {
+                  upper = upper
+                    .replace(/\bRXRC\b/g, "RXRc")
+                    .replace(/\bRC\b/g, "Rc")
+                    .replace(/\bRP\b/g, "Rp");
+                }
                 if (shortBox.value !== upper) {
                   shortBox.value = upper;
                   if (typeof start === "number" && typeof end === "number") {
@@ -5996,10 +6288,20 @@
             const filtered = kindItems.filter(function (it) {
               if (filterVal !== "all" && it.status !== filterVal) return false;
               if (searchVal) {
-                return (
-                  it.materialNumber.toLowerCase().indexOf(searchVal) !== -1 ||
-                  it.oldDescription.toLowerCase().indexOf(searchVal) !== -1
-                );
+                const sn = String(it.shortName || "").toLowerCase();
+                const lt = String(it.longText || "").toLowerCase();
+                const fThread = String((it.fields && (it.fields.thread || it.fields.threadType)) || "").toLowerCase();
+                const fEnds = it.fields
+                  ? [it.fields.end1, it.fields.end2, it.fields.end3].map(function (x) { return String(x || "").toLowerCase(); }).join(" ")
+                  : "";
+                const hay = (it.materialNumber + " " + it.oldDescription + " " + sn + " " + lt + " " + fThread + " " + fEnds).toLowerCase();
+                if (hay.indexOf(searchVal) !== -1) return true;
+                if (searchVal === "bspp" && (fThread === "g" || /\bg\d/.test(sn) || /\bg thread \(bspp/.test(lt) || /\bg \(parallel thread/.test(lt))) return true;
+                if (searchVal === "bspt" && (fThread === "r" || fThread === "rc" || fThread === "rxrc" || /\brxrc\b/.test(hay) || /\brc\b/.test(fThread) || /\br\b/.test(fThread))) return true;
+                if (searchVal === "thd" && (/\b[mf]\b/.test(fEnds) || /\b[mf]\d/.test(sn) || /\b(male|female|threaded)\b/.test(lt))) return true;
+                if (searchVal === "male" && (/\bm\b/.test(fEnds) || /\bm\d/.test(sn))) return true;
+                if (searchVal === "female" && (/\bf\b/.test(fEnds) || /\bf\d/.test(sn))) return true;
+                return false;
               }
               return true;
             });

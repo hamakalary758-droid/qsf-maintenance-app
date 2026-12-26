@@ -46,9 +46,16 @@ window.QS_MODULES.push({
       { code: "MM", label: "MM" }
     ],
     inchSize: ["1/8", "1/4", "3/8", "1/2", "3/4", "1", "1.1/4", "1.1/2", "2", "2.1/2", "3", "4", "5", "6", "8", "10", "12"],
-    thread: ["BSPT", "NPT", "BSPP"],
-    schedule: ["SCH10S", "SCH20", "SCH40", "SCH80", "SCH160", "150#", "300#", "600#", "2000#", "3000#", "6000#"],
-    pressureRating: ["150#", "3000#", "6000#", "PN16", "PN25", "PN40"]
+    thread: [
+      { code: "G", label: "G (parallel, male or female, seals with washer or O-ring)" },
+      { code: "R", label: "R (taper male, BSPT)" },
+      { code: "Rc", label: "Rc (taper female, BSPT)" },
+      { code: "Rp", label: "Rp (parallel female, takes an R male, seals on the thread)" },
+      { code: "RXRc", label: "RXRc (BSPT male + female)" },
+      { code: "NPT", label: "NPT thread (taper)" }
+    ],
+    schedule: ["150#", "300#", "600#", "2000#", "3000#", "6000#"],
+    pressureRating: ["150#", "300#", "600#", "2000#", "3000#", "6000#", "PN16", "PN25", "PN40"]
   },
 
   /* Easy-to-edit material colors for the drawing */
@@ -82,6 +89,14 @@ window.QS_MODULES.push({
     sizeUnit: {
       "INCH": "inch",
       "MM": "mm"
+    },
+    thread: {
+      "G": "G thread (BSPP parallel, seals with washer or O-ring)",
+      "R": "R thread (BSPT taper male)",
+      "Rc": "Rc thread (BSPT taper female)",
+      "Rp": "Rp thread (BSPT system parallel female, takes an R male)",
+      "RXRc": "R male and Rc female threads (BSPT taper)",
+      "NPT": "NPT thread (taper)"
     }
   },
 
@@ -119,10 +134,17 @@ window.QS_MODULES.push({
       return "";
     };
     const normalizeThread = function (choice, otherVal) {
-      const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
       if (!raw) return "";
-      if (raw === "CONICAL" || raw.indexOf("CONICAL") !== -1) return "BSPT";
-      return raw;
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1) return "Rc";
+      if (u === "R") return "R";
+      if (u === "RC") return "Rc";
+      if (u === "RP") return "Rp";
+      if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+      if (u === "NPT") return "NPT";
+      return u;
     };
     const formatSchedule = function (choice, otherVal) {
       const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
@@ -165,15 +187,16 @@ window.QS_MODULES.push({
     const s1 = cleanRawSize(values.size1, values.size1Other, unit);
     const s2 = cleanRawSize(values.size2, values.size2Other, unit);
     const thread = isNormal ? normalizeThread(values.thread, values.threadOther) : "";
-    const schedule = isNormal ? formatSchedule(values.schedule, values.scheduleOther) : "";
-    const pressureRating = formatRating(values.pressureRating, values.pressureRatingOther);
+    const legacySchedRaw = isNormal ? formatSchedule(values.schedule, values.scheduleOther) : "";
+    const isLegacySch = /^SCH/i.test(legacySchedRaw);
+    const pressureRating = formatRating(values.pressureRating, values.pressureRatingOther) || (isLegacySch ? "" : legacySchedRaw);
 
-    const hasAnyField = Boolean(material || unionType || sizeUnitRaw || s1 || s2 || thread || schedule || pressureRating);
+    const hasAnyField = Boolean(material || unionType || sizeUnitRaw || s1 || s2 || thread || pressureRating);
     if (!hasAnyField) {
       return "";
     }
 
-    const isBspp = isNormal && thread === "BSPP";
+    const isG = isNormal && thread === "G";
 
     let first = s1;
     let second = s2;
@@ -201,8 +224,8 @@ window.QS_MODULES.push({
       sizePart = unit === "MM" ? (single + "MM") : (single + '"');
     }
 
-    if (isBspp && sizePart) {
-      sizePart = "G" + sizePart;
+    if (isG && sizePart) {
+      sizePart = "G" + sizePart.replace(/^G(?=\d|\.|")/i, "");
     }
 
     const matPart = material || "?";
@@ -215,9 +238,9 @@ window.QS_MODULES.push({
       typeWords = "PIPE UNION FERRULE W 5PC";
     }
 
-    const threadPart = (isNormal && thread && !isBspp) ? thread : "";
+    const threadPart = (isNormal && thread && !isG) ? thread : "";
 
-    return [matPart, typeWords, sizePart, threadPart, schedule, pressureRating]
+    return [matPart, typeWords, sizePart, threadPart, pressureRating]
       .filter(Boolean)
       .join(" ");
   },
@@ -258,10 +281,17 @@ window.QS_MODULES.push({
       return "";
     };
     const normalizeThread = function (choice, otherVal) {
-      const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
       if (!raw) return "";
-      if (raw.indexOf("CONICAL") !== -1) return "BSPT";
-      return raw;
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1) return "Rc";
+      if (u === "R") return "R";
+      if (u === "RC") return "Rc";
+      if (u === "RP") return "Rp";
+      if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+      if (u === "NPT") return "NPT";
+      return u;
     };
     const formatSchedule = function (choice, otherVal) {
       const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
@@ -304,10 +334,11 @@ window.QS_MODULES.push({
     const s1 = cleanRawSize(values.size1, values.size1Other, unit);
     const s2 = cleanRawSize(values.size2, values.size2Other, unit);
     const thread = isNormal ? normalizeThread(values.thread, values.threadOther) : "";
-    const schedule = isNormal ? formatSchedule(values.schedule, values.scheduleOther) : "";
-    const pressureRating = formatRating(values.pressureRating, values.pressureRatingOther);
+    const legacySchedRaw = isNormal ? formatSchedule(values.schedule, values.scheduleOther) : "";
+    const isLegacySch = /^SCH/i.test(legacySchedRaw);
+    const pressureRating = formatRating(values.pressureRating, values.pressureRatingOther) || (isLegacySch ? "" : legacySchedRaw);
 
-    const hasAnyField = Boolean(matRaw || unionType || sizeUnitRaw || s1 || s2 || thread || schedule || pressureRating);
+    const hasAnyField = Boolean(matRaw || unionType || sizeUnitRaw || s1 || s2 || thread || pressureRating);
     if (!hasAnyField) {
       return "";
     }
@@ -353,10 +384,9 @@ window.QS_MODULES.push({
     }
 
     if (isNormal && thread) {
-      details.push("Thread type: " + thread + ".");
-    }
-    if (isNormal && schedule) {
-      details.push("Schedule: " + schedule + ".");
+      const threadMeaning = mod.meanings.thread ? (mod.meanings.thread[thread] || "") : "";
+      const isKnownThread = thread === "G" || thread === "R" || thread === "Rc" || thread === "Rp" || thread === "RXRc" || thread === "NPT";
+      details.push("Thread type: " + ((isKnownThread && threadMeaning) ? threadMeaning : (thread + (threadMeaning ? (" (" + threadMeaning + ")") : ""))) + ".");
     }
     if (pressureRating) {
       details.push("Pressure rating: " + pressureRating + ".");
@@ -444,10 +474,17 @@ window.QS_MODULES.push({
       return raw;
     };
     const normalizeThread = function (choice, otherVal) {
-      const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
+      const raw = choice === "__OTHER__" ? clean(otherVal) : clean(choice);
       if (!raw) return "";
-      if (raw.indexOf("CONICAL") !== -1) return "BSPT";
-      return raw;
+      const u = raw.toUpperCase();
+      if (u === "BSPP" || u === "G") return "G";
+      if (u === "BSPT" || u.indexOf("CONICAL") !== -1) return "Rc";
+      if (u === "R") return "R";
+      if (u === "RC") return "Rc";
+      if (u === "RP") return "Rp";
+      if (u === "RXRC" || u.replace(/\s+/g, "") === "RXRC") return "RXRc";
+      if (u === "NPT") return "NPT";
+      return u;
     };
     const formatSchedule = function (choice, otherVal) {
       const raw = choice === "__OTHER__" ? upper(otherVal) : upper(choice);
@@ -488,10 +525,11 @@ window.QS_MODULES.push({
     const s1 = cleanRawSize(values.size1, values.size1Other, unit);
     const s2 = cleanRawSize(values.size2, values.size2Other, unit);
     const thread = isNormal ? normalizeThread(values.thread, values.threadOther) : "";
-    const schedule = isNormal ? formatSchedule(values.schedule, values.scheduleOther) : "";
-    const pressureRating = values.pressureRating === "__OTHER__"
+    const legacySchedRaw = isNormal ? formatSchedule(values.schedule, values.scheduleOther) : "";
+    const isLegacySch = /^SCH/i.test(legacySchedRaw);
+    const pressureRating = (values.pressureRating === "__OTHER__"
       ? upper(values.pressureRatingOther)
-      : upper(values.pressureRating);
+      : upper(values.pressureRating)) || (isLegacySch ? "" : legacySchedRaw);
 
     let leftRaw = s1;
     let rightRaw = s2;
@@ -538,7 +576,7 @@ window.QS_MODULES.push({
     const formatSideLabel = function (raw) {
       if (!raw) return "?";
       const base = unit === "MM" ? (raw + "MM") : (raw + '"');
-      return (isNormal && thread === "BSPP") ? ("G" + base) : base;
+      return (isNormal && thread === "G") ? ("G" + base.replace(/^G(?=\d|\.|")/i, "")) : base;
     };
 
     const hasMat = Boolean(material);
@@ -981,7 +1019,6 @@ window.QS_MODULES.push({
     const typeLabel = isNormal ? "Normal" : unionType;
     const specs = ["Type: " + typeLabel];
     if (isNormal && thread) specs.push("Thread: " + thread);
-    if (isNormal && schedule) specs.push("Schedule: " + schedule);
     if (pressureRating) specs.push("Rating: " + pressureRating);
     const partLines = wrapLines(partSummary, 48);
     const partExtraY = Math.max(0, partLines.length - 1) * 15;
@@ -1182,15 +1219,9 @@ window.QS_MODULES.push({
             '<input id="union-thread-other" type="text" class="field-control" style="display: none;" placeholder="Type thread, e.g. UNF" />' +
           '</div>' +
 
-          '<div class="field-group" id="union-schedule-group">' +
-            '<div class="field-label-row">' +
-              '<label class="field-label" for="union-schedule">Schedule</label>' +
-              '<span class="field-tag is-optional">Optional</span>' +
-            '</div>' +
-            '<select id="union-schedule" class="field-control">' +
-              makeOptionsHtml(mod.lists.schedule, "Select schedule", true) +
-            '</select>' +
-            '<input id="union-schedule-other" type="text" class="field-control" style="display: none;" placeholder="e.g. SCH40 or 3000#" />' +
+          '<div class="field-group" id="union-schedule-group" style="display: none;">' +
+            '<input id="union-schedule" type="hidden" value="" />' +
+            '<input id="union-schedule-other" type="hidden" value="" />' +
           '</div>' +
 
           '<div class="field-group">' +
@@ -1271,9 +1302,9 @@ window.QS_MODULES.push({
       inputs.size2Other.style.display = (!mm && inputs.size2.value === "__OTHER__") ? "" : "none";
 
       if (threadGroup) threadGroup.style.display = normal ? "" : "none";
-      if (scheduleGroup) scheduleGroup.style.display = normal ? "" : "none";
+      if (scheduleGroup) scheduleGroup.style.display = "none";
       inputs.threadOther.style.display = (normal && inputs.thread.value === "__OTHER__") ? "" : "none";
-      inputs.scheduleOther.style.display = (normal && inputs.schedule.value === "__OTHER__") ? "" : "none";
+      inputs.scheduleOther.style.display = "none";
     }
 
     function readFieldValues() {
@@ -1386,7 +1417,10 @@ window.QS_MODULES.push({
     nameBox.addEventListener("input", function () {
       const start = nameBox.selectionStart;
       const end = nameBox.selectionEnd;
-      const upper = nameBox.value.toUpperCase();
+      const upper = nameBox.value.toUpperCase()
+        .replace(/\bRXRC\b/g, "RXRc")
+        .replace(/\bRC\b/g, "Rc")
+        .replace(/\bRP\b/g, "Rp");
       if (nameBox.value !== upper) {
         nameBox.value = upper;
         if (typeof start === "number" && typeof end === "number") {

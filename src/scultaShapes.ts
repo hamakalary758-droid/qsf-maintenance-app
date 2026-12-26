@@ -312,6 +312,17 @@ export function fittingMaterial(choice: any, otherVal?: any): string {
   return steelMaterial(code);
 }
 
+export function femThreadMaterial(choice: any, otherVal?: any): string {
+  const code = normalizeFittingMaterialCode(choice, otherVal);
+  if (code === "BRASS") {
+    return `mat("fem_thread", color=(0.98,0.89,0.58), metallic=0.45, roughness=0.28)`;
+  }
+  if (code === "SS" || code === "GI" || code === "PVC") {
+    return `mat("fem_thread", color=(0.96,0.98,1.0), metallic=0.22, roughness=0.24)`;
+  }
+  return `mat("fem_thread", color=(0.90,0.93,0.96), metallic=0.28, roughness=0.26)`;
+}
+
 function normalizeInchKey(choice: any, otherVal?: any): string {
   const raw = resolveChoiceRaw(choice, otherVal).replace(/"/g, "").trim().toUpperCase();
   return raw;
@@ -379,8 +390,9 @@ function f(n: number): string {
 
 function isThreadedEnd(endCode: string, threadVal?: string): boolean {
   const e = cleanStr(endCode).toUpperCase();
-  if (e === "THD" || e === "BSPP" || e === "BSPT" || e === "NPT") return true;
-  if (!e && cleanStr(threadVal).toUpperCase() === "BSPP") return true;
+  if (e === "M" || e === "F" || e === "T" || e === "THD" || e === "BSPP" || e === "BSPT" || e === "NPT" || e === "G" || e === "R" || e === "RC" || e === "RP" || e === "RXRC") return true;
+  const tv = cleanStr(threadVal).toUpperCase();
+  if (!e && (tv === "BSPP" || tv === "BSPT" || tv === "NPT" || tv === "G" || tv === "R" || tv === "RC" || tv === "RP" || tv === "RXRC")) return true;
   return false;
 }
 
@@ -397,33 +409,74 @@ function buildFemaleEndModifiers(
   threadVal: string,
   mouthPos: [number, number, number],
   rotArgs: [number, number, number],
-  segs = 32
-): { defs: string[]; adds: string[]; cuts: string[] } {
+  segs = 32,
+  maxThreadLen?: number,
+  femMat?: string
+): { defs: string[]; preCuts: string[]; adds: string[]; cuts: string[]; lights: string[] } {
   const defs: string[] = [];
+  const preCuts: string[] = [];
   const adds: string[] = [];
   const cuts: string[] = [];
+  const lights: string[] = [];
   const rotMove = `rot(${f(rotArgs[0])},${f(rotArgs[1])},${f(rotArgs[2])}) | move(${f(mouthPos[0])},${f(mouthPos[1])},${f(mouthPos[2])})`;
 
   if (isThreadedEnd(endCode, threadVal)) {
-    const collarR = rOut + Math.max(2.0, wall * 0.55);
-    const collarLen = Math.min(26, Math.max(8, rOut * 0.48));
-    const shoulder = Math.min(4, collarLen * 0.25);
-    defs.push(
-      `_col_${tag} = revolve([(0,0), (${f(collarR)},0), (${f(collarR)},${f(-collarLen + shoulder)}), (${f(rOut)},${f(-collarLen)}), (0,${f(-collarLen)})], segs=${segs}) | ${rotMove}`
-    );
-    adds.push(`_col_${tag}`);
+    const eUp = cleanStr(endCode).toUpperCase();
+    if (eUp === "M") {
+      // Bold external male threads starting right at the pipe end.
+      // _mcut_* goes in preCuts so it machines the sleeve BEFORE _mthd_* is added!
+      const rawDepth = Math.max(1.25, Math.min(2.8, Math.max(wall * 0.68, rOut * 0.088)));
+      const rMinor = Math.max(rIn + 0.45, rOut - rawDepth);
+      const tDepth = Math.max(0.65, rOut - rMinor);
+      const pitch = Math.max(1.8, Math.min(4.2, tDepth * 1.65));
+      const baseMaxLen = Math.min(30, Math.max(14, rOut * 0.68));
+      const tMaxLen = maxThreadLen ? Math.min(baseMaxLen, maxThreadLen) : baseMaxLen;
+      const turns = Math.max(4, Math.min(10, Math.floor(tMaxLen / pitch)));
+      const actualLen = turns * pitch;
+      defs.push(
+        `_mcut_${tag} = revolve([(${f(rMinor)},0.35), (${f(rOut + 0.6)},0.35), (${f(rOut + 0.6)},${f(-actualLen)}), (${f(rMinor)},${f(-actualLen)})], segs=${segs}) | ${rotMove}`
+      );
+      preCuts.push(`_mcut_${tag}`);
+      defs.push(
+        `_mthd_${tag} = thread(${f(rMinor)}, ${f(rOut + 0.1)}, ${f(pitch)}, ${turns}, segs=${Math.min(28, segs)}) | align_z0(${f(-actualLen)}) | ${rotMove}`
+      );
+      adds.push(`_mthd_${tag}`);
+    } else {
+      // Hollow female collar with bold internal threads starting right at the opening
+      const collarR = rOut + Math.max(3.2, wall * 0.85, rOut * 0.12);
+      const baseCollarLen = Math.min(30, Math.max(12, rOut * 0.62));
+      const collarLen = maxThreadLen ? Math.max(10, Math.min(baseCollarLen, maxThreadLen)) : baseCollarLen;
+      const shoulder = Math.min(4.5, collarLen * 0.22);
+      const rimCh = Math.min(1.0, (collarR - rOut) * 0.3);
+      defs.push(
+        `_col_${tag} = revolve([(${f(rIn)},0), (${f(collarR - rimCh)},0), (${f(collarR)},${f(-rimCh)}), (${f(collarR)},${f(-collarLen + shoulder)}), (${f(rOut)},${f(-collarLen)}), (${f(rIn)},${f(-collarLen)})], segs=${segs}) | ${rotMove}`
+      );
+      adds.push(`_col_${tag}`);
 
-    const tDepth = Math.max(0.65, Math.min(1.8, wall * 0.42, rOut * 0.05));
-    const pitch = Math.max(1.2, Math.min(2.8, tDepth * 1.55));
-    const tMaxLen = collarLen * 0.82;
-    const turns = Math.max(3, Math.min(7, Math.floor(tMaxLen / pitch)));
-    const actualLen = turns * pitch;
-    const rMinor = Math.max(0.4, rIn - 0.15);
-    const rMajor = rIn + tDepth;
-    defs.push(
-      `_thd_${tag} = thread(${f(rMinor)}, ${f(rMajor)}, ${f(pitch)}, ${turns}, segs=${Math.min(24, segs)}) | align_z0(${f(-actualLen - 0.4)}) | ${rotMove}`
-    );
-    cuts.push(`_thd_${tag}`);
+      const maxSafeDepth = Math.max(0.8, collarR - rIn - 1.2);
+      const tDepth = Math.max(1.0, Math.min(2.6, Math.max(wall * 0.6, rOut * 0.075), maxSafeDepth));
+      const pitch = Math.max(1.8, Math.min(4.0, tDepth * 1.65));
+      const tMaxLen = collarLen * 0.88;
+      const turns = Math.max(4, Math.min(8, Math.floor(tMaxLen / pitch)));
+      const actualLen = turns * pitch;
+      const rMinor = Math.max(0.4, rIn - 0.25);
+      const rMajor = rIn + tDepth;
+      defs.push(
+        `_thd_${tag} = thread(${f(rMinor)}, ${f(rMajor)}, ${f(pitch)}, ${turns}, segs=${Math.min(28, segs)}) | align_z0(${f(-actualLen + 0.35)}) | ${rotMove}`
+      );
+      cuts.push(`_thd_${tag}`);
+      if (femMat) {
+        const lMajor = Math.min(rMajor, rIn + tDepth * 0.72);
+        const lTurns = Math.max(3, turns - 1);
+        const lLen = lTurns * pitch;
+        const lSegs = Math.min(28, segs);
+        const lMinor = Math.max(0.4, rIn - 0.08);
+        const lBoreCut = rIn + 0.06;
+        lights.push(
+          `fthd_${tag} = thread(${f(lMinor)}, ${f(lMajor)}, ${f(pitch)}, ${lTurns}, segs=${lSegs}) | align_z0(0) | cut(cyl(${f(lBoreCut)}, ${f(lLen + 4)}, segs=${lSegs}, z0=-2)) | align_z0(${f(-actualLen + 0.35 + pitch * 0.5)}) | ${rotMove} | ${femMat}`
+        );
+      }
+    }
   } else if (isWeldEnd(endCode)) {
     const bLen = Math.max(1.5, Math.min(7, wall * 0.85));
     const bDrop = Math.max(1.0, Math.min(wall * 0.58, rOut - rIn - 0.6));
@@ -434,7 +487,7 @@ function buildFemaleEndModifiers(
       cuts.push(`_bev_${tag}`);
     }
   }
-  return { defs, adds, cuts };
+  return { defs, preCuts, adds, cuts, lights };
 }
 
 export function translatePipe(values: any): { code?: string; error?: string } {
@@ -523,8 +576,8 @@ export function translateElbow(values: any): { code?: string; error?: string } {
 
   const maxR = Math.max(p1.rOut, p2.rOut);
   const R = Math.max(maxR * 2.5, 42);
-  const ext1 = Math.max(p1.rOut * 0.45, 10);
-  const ext2 = Math.max(p2.rOut * 0.45, 10);
+  const ext1 = Math.max(p1.rOut * 0.68, 18);
+  const ext2 = Math.max(p2.rOut * 0.68, 18);
 
   const lines: string[] = [`units("mm")`];
   const adds: string[] = [];
@@ -589,13 +642,17 @@ export function translateElbow(values: any): { code?: string; error?: string } {
     cuts.push("_i_e");
   }
 
-  const mod1 = buildFemaleEndModifiers("e1", p1.rOut, p1.rIn, p1.wall, e1, "", [0, 0, -ext1], [0, 180, 0], equalEnds ? 36 : 28);
-  const mod2 = buildFemaleEndModifiers("e2", p2.rOut, p2.rIn, p2.wall, e2, "", [m2x, 0, m2z], [0, angDeg, 0], equalEnds ? 36 : 28);
+  const threadStr = resolveChoiceRaw(values?.thread, values?.threadOther);
+  const femMat = femThreadMaterial(values?.material, values?.materialOther);
+  const mod1 = buildFemaleEndModifiers("e1", p1.rOut, p1.rIn, p1.wall, e1, threadStr, [0, 0, -ext1], [0, 180, 0], equalEnds ? 36 : 28, ext1 * 0.9, femMat);
+  const mod2 = buildFemaleEndModifiers("e2", p2.rOut, p2.rIn, p2.wall, e2, threadStr, [m2x, 0, m2z], [0, angDeg, 0], equalEnds ? 36 : 28, ext2 * 0.9, femMat);
 
   lines.push(...mod1.defs, ...mod2.defs);
 
   let expr = equalEnds ? "_body" : "_o_s";
   for (const a of adds) expr += ` | add(${a})`;
+  for (const pc of mod1.preCuts) expr += ` | cut(${pc})`;
+  for (const pc of mod2.preCuts) expr += ` | cut(${pc})`;
   for (const a of mod1.adds) expr += ` | add(${a})`;
   for (const a of mod2.adds) expr += ` | add(${a})`;
   for (const c of cuts) expr += ` | cut(${c})`;
@@ -603,6 +660,7 @@ export function translateElbow(values: any): { code?: string; error?: string } {
   for (const c of mod2.cuts) expr += ` | cut(${c})`;
 
   lines.push(`elbow = ${expr} | ${mat}`);
+  lines.push(...mod1.lights, ...mod2.lights);
   return { code: lines.join("\n") };
 }
 
@@ -633,6 +691,7 @@ export function translateTee(values: any): { code?: string; error?: string } {
   const p2 = calcPipeRadii(od2, scheduleWallMm(od2, sch));
   const p3 = calcPipeRadii(od3, scheduleWallMm(od3, sch));
   const mat = fittingMaterial(values?.material, values?.materialOther);
+  const femMat = femThreadMaterial(values?.material, values?.materialOther);
 
   const maxR = Math.max(p1.rOut, p2.rOut, p3.rOut);
   const segs = 40;
@@ -656,17 +715,21 @@ export function translateTee(values: any): { code?: string; error?: string } {
     adds.push("_o1", "_o2", "_o3");
     cuts.push("_ci", "_i1", "_i2", "_i3");
 
-    const m1 = buildFemaleEndModifiers("t1", p1.rOut, p1.rIn, p1.wall, e1, threadStr, [armLen, 0, 0], [0, 90, 0], 32);
-    const m2 = buildFemaleEndModifiers("t2", p2.rOut, p2.rIn, p2.wall, e2, threadStr, [0, armLen, 0], [-90, 0, 0], 32);
-    const m3 = buildFemaleEndModifiers("t3", p3.rOut, p3.rIn, p3.wall, e3, threadStr, [0, 0, armLen], [0, 0, 0], 32);
+    const m1 = buildFemaleEndModifiers("t1", p1.rOut, p1.rIn, p1.wall, e1, threadStr, [armLen, 0, 0], [0, 90, 0], 32, undefined, femMat);
+    const m2 = buildFemaleEndModifiers("t2", p2.rOut, p2.rIn, p2.wall, e2, threadStr, [0, armLen, 0], [-90, 0, 0], 32, undefined, femMat);
+    const m3 = buildFemaleEndModifiers("t3", p3.rOut, p3.rIn, p3.wall, e3, threadStr, [0, 0, armLen], [0, 0, 0], 32, undefined, femMat);
     lines.push(...m1.defs, ...m2.defs, ...m3.defs);
-    adds.push(...m1.adds, ...m2.adds, ...m3.adds);
+    const preCuts = [...m1.preCuts, ...m2.preCuts, ...m3.preCuts];
+    const modAdds = [...m1.adds, ...m2.adds, ...m3.adds];
     cuts.push(...m1.cuts, ...m2.cuts, ...m3.cuts);
 
     let expr = "_c";
     for (const a of adds) expr += ` | add(${a})`;
+    for (const pc of preCuts) expr += ` | cut(${pc})`;
+    for (const a of modAdds) expr += ` | add(${a})`;
     for (const c of cuts) expr += ` | cut(${c})`;
     lines.push(`tee = ${expr} | ${mat}`);
+    lines.push(...m1.lights, ...m2.lights, ...m3.lights);
     return { code: lines.join("\n") };
   }
 
@@ -710,8 +773,8 @@ export function translateTee(values: any): { code?: string; error?: string } {
     cuts.push("_swp_i");
   }
 
-  const m1 = buildFemaleEndModifiers("t1", p1.rOut, p1.rIn, p1.wall, e1, threadStr, [-halfRun, 0, 0], [0, -90, 0], 32);
-  const m2 = buildFemaleEndModifiers("t2", p2.rOut, p2.rIn, p2.wall, e2, threadStr, [halfRun, 0, 0], [0, 90, 0], 32);
+  const m1 = buildFemaleEndModifiers("t1", p1.rOut, p1.rIn, p1.wall, e1, threadStr, [-halfRun, 0, 0], [0, -90, 0], 32, undefined, femMat);
+  const m2 = buildFemaleEndModifiers("t2", p2.rOut, p2.rIn, p2.wall, e2, threadStr, [halfRun, 0, 0], [0, 90, 0], 32, undefined, femMat);
   const m3 = buildFemaleEndModifiers(
     "t3",
     p3.rOut,
@@ -721,17 +784,23 @@ export function translateTee(values: any): { code?: string; error?: string } {
     threadStr,
     [branchLen * Math.sin(branchRad), 0, branchLen * Math.cos(branchRad)],
     [0, branchTiltDeg, 0],
-    32
+    32,
+    undefined,
+    femMat
   );
 
   lines.push(...m1.defs, ...m2.defs, ...m3.defs);
-  adds.push(...m1.adds, ...m2.adds, ...m3.adds);
+  const preCuts = [...m1.preCuts, ...m2.preCuts, ...m3.preCuts];
+  const modAdds = [...m1.adds, ...m2.adds, ...m3.adds];
   cuts.push(...m1.cuts, ...m2.cuts, ...m3.cuts);
 
   let expr = "_o1";
   for (const a of adds) expr += ` | add(${a})`;
+  for (const pc of preCuts) expr += ` | cut(${pc})`;
+  for (const a of modAdds) expr += ` | add(${a})`;
   for (const c of cuts) expr += ` | cut(${c})`;
   lines.push(`tee = ${expr} | ${mat}`);
+  lines.push(...m1.lights, ...m2.lights, ...m3.lights);
   return { code: lines.join("\n") };
 }
 
@@ -776,7 +845,7 @@ export function translateReducer(values: any): { code?: string; error?: string }
   const pSmall = calcPipeRadii(odSmall, scheduleWallMm(odSmall, sch));
   const mat = fittingMaterial(values?.material, values?.materialOther);
 
-  const stub = Math.max(pBig.rOut * 0.48, 16);
+  const stub = Math.max(pBig.rOut * 0.62, 24);
   const taperLen = Math.max(Math.abs(pBig.rOut - pSmall.rOut) * 2.5, pBig.rOut * 1.15, 32);
   const halfLen = stub + taperLen / 2;
   const xTaper0 = -taperLen / 2;
@@ -792,6 +861,11 @@ export function translateReducer(values: any): { code?: string; error?: string }
     lines.push(
       `_body = revolve([(${f(pBig.rIn)},${f(-halfLen)}), (${f(pBig.rOut)},${f(-halfLen)}), (${f(pBig.rOut)},${f(xTaper0)}), (${f(pSmall.rOut)},${f(xTaper1)}), (${f(pSmall.rOut)},${f(halfLen)}), (${f(pSmall.rIn)},${f(halfLen)}), (${f(pSmall.rIn)},${f(xTaper1)}), (${f(pBig.rIn)},${f(xTaper0)})], segs=${segs}) | rot(0,90,0)`
     );
+    // Explicit open bore cut so added hollow female collars never leave an internal wall
+    lines.push(
+      `_bore_r = revolve([(0,${f(-halfLen - 2)}), (${f(pBig.rIn)},${f(-halfLen - 2)}), (${f(pBig.rIn)},${f(xTaper0)}), (${f(pSmall.rIn)},${f(xTaper1)}), (${f(pSmall.rIn)},${f(halfLen + 2)}), (0,${f(halfLen + 2)})], segs=${segs}) | rot(0,90,0)`
+    );
+    cuts.push("_bore_r");
   } else {
     smallZOff = -(pBig.rOut - pSmall.rOut);
     // loft expects Z-ordered cross sections; in Sculta rot(0,90,0) maps +Z -> +X and -X -> +Z, so offsetting Y in 2D profile or X before rot:
@@ -808,16 +882,21 @@ export function translateReducer(values: any): { code?: string; error?: string }
     cuts.push("_i1", "_i2", "_i3");
   }
 
-  const m1 = buildFemaleEndModifiers("r1", pBig.rOut, pBig.rIn, pBig.wall, big.end, threadStr, [-halfLen, 0, 0], [0, -90, 0], 36);
-  const m2 = buildFemaleEndModifiers("r2", pSmall.rOut, pSmall.rIn, pSmall.wall, small.end, threadStr, [halfLen, 0, smallZOff], [0, 90, 0], 36);
+  const femMat = femThreadMaterial(values?.material, values?.materialOther);
+  const m1 = buildFemaleEndModifiers("r1", pBig.rOut, pBig.rIn, pBig.wall, big.end, threadStr, [-halfLen, 0, 0], [0, -90, 0], 36, stub * 0.9, femMat);
+  const m2 = buildFemaleEndModifiers("r2", pSmall.rOut, pSmall.rIn, pSmall.wall, small.end, threadStr, [halfLen, 0, smallZOff], [0, 90, 0], 36, stub * 0.9, femMat);
   lines.push(...m1.defs, ...m2.defs);
-  adds.push(...m1.adds, ...m2.adds);
+  const preCuts = [...m1.preCuts, ...m2.preCuts];
+  const modAdds = [...m1.adds, ...m2.adds];
   cuts.push(...m1.cuts, ...m2.cuts);
 
   let expr = isEcc ? "_o1" : "_body";
   for (const a of adds) expr += ` | add(${a})`;
+  for (const pc of preCuts) expr += ` | cut(${pc})`;
+  for (const a of modAdds) expr += ` | add(${a})`;
   for (const c of cuts) expr += ` | cut(${c})`;
   lines.push(`reducer = ${expr} | ${mat}`);
+  lines.push(...m1.lights, ...m2.lights);
   return { code: lines.join("\n") };
 }
 
@@ -826,7 +905,7 @@ export function translateNipple(values: any): { code?: string; error?: string } 
   if (!matCode) return { error: "size missing: material" };
 
   const kind = cleanStr(values?.kind).toUpperCase();
-  if (kind === "SOCKET") {
+  if (kind === "SOCKET" || kind === "PIPE SOCKET") {
     let socketType = resolveChoiceRaw(values?.type, values?.typeOther).toUpperCase();
     if (socketType === "NONE" || socketType === "PLAIN") socketType = "";
 
@@ -835,7 +914,8 @@ export function translateNipple(values: any): { code?: string; error?: string } 
     const e1Raw = cleanStr(values?.end1).toUpperCase();
     const e2Raw = cleanStr(values?.end2).toUpperCase();
     let threadStr = resolveChoiceRaw(values?.thread, values?.threadOther).toUpperCase();
-    if (threadStr.includes("CONICAL")) threadStr = "BSPT";
+    if (threadStr === "BSPP") threadStr = "G";
+    else if (threadStr === "BSPT" || threadStr.includes("CONICAL") || threadStr === "R" || threadStr === "RC" || threadStr.replace(/\s+/g, "") === "RXRC") threadStr = "RC";
     const classSch = normalizeScheduleKey(values?.classOrSch, values?.classOrSchOther) || "SCH40";
 
     let left = { end: e1Raw, size: s1Raw };
@@ -866,22 +946,22 @@ export function translateNipple(values: any): { code?: string; error?: string } 
     const mat = fittingMaterial(values?.material, values?.materialOther);
 
     const isReducing = socketType === "REDUCING" || Math.abs(pLeft.rOut - pRight.rOut) > 0.2;
-    const leftThreaded = isThreadedEnd(left.end, threadStr);
-    const rightThreaded = isThreadedEnd(right.end, threadStr);
     const leftWeld = isWeldEnd(left.end);
     const rightWeld = isWeldEnd(right.end);
+    const leftThreaded = !leftWeld && isThreadedEnd(left.end, threadStr);
+    const rightThreaded = !rightWeld && isThreadedEnd(right.end, threadStr);
 
     const makeSocketEnd = (p: { rOut: number; rIn: number; wall: number }, threaded: boolean, weld: boolean) => {
       const rBore = Math.max(2.0, p.rIn);
-      const tDepth = Math.max(0.75, Math.min(2.0, p.wall * 0.45, p.rOut * 0.06));
-      const pitch = Math.max(1.3, Math.min(3.0, tDepth * 1.55));
-      const rThdIn = Math.max(2.2, Math.min(rBore + 0.25, p.rOut - tDepth * 0.85));
-      const rThdMajor = rThdIn + tDepth;
+      const tDepth = Math.max(1.0, Math.min(2.6, Math.max(p.wall * 0.6, p.rOut * 0.075)));
+      const pitch = Math.max(1.8, Math.min(4.0, tDepth * 1.65));
+      const rThdIn = Math.max(1.6, rBore - 0.25);
+      const rThdMajor = rBore + tDepth;
       const rWeldPocket = Math.max(rBore + 1.2, p.rOut);
       const maxInner = threaded ? rThdMajor : (weld ? rWeldPocket : rBore);
-      const extraWall = Math.max(3.6, p.wall * 1.35, p.rOut * 0.2);
-      const rOut = Math.max(p.rOut + extraWall, maxInner + Math.max(3.0, p.wall * 0.95));
-      const targetPocket = Math.max(10, Math.min(30, p.rOut * 0.72));
+      const extraWall = Math.max(4.0, p.wall * 1.4, p.rOut * 0.22);
+      const rOut = Math.max(p.rOut + extraWall, maxInner + Math.max(2.8, p.wall * 0.9));
+      const targetPocket = Math.max(12, Math.min(32, p.rOut * 0.78));
       const turns = threaded ? Math.max(4, Math.min(10, Math.floor(targetPocket / pitch))) : 0;
       const thdLen = turns * pitch;
       const pocketLen = threaded ? thdLen + 1.2 : (weld ? targetPocket : 0);
@@ -942,45 +1022,75 @@ export function translateNipple(values: any): { code?: string; error?: string } 
       cuts.push("_bore_l", "_bore_m", "_bore_r");
     }
 
+    const femMat = femThreadMaterial(values?.material, values?.materialOther);
+    const sockLights: string[] = [];
     if (eL.weld) {
       lines.push(`_wl = cyl(${f(eL.rWeldPocket)}, ${f(eL.pocketLen + 1.5)}, segs=${segs}, z0=-1.5) | rot(0,90,0) | move(${f(-hL)},0,0)`);
       cuts.push("_wl");
     } else if (eL.threaded) {
-      const rCutL = Math.max(0.5, eL.rBore - 0.8);
+      const rCutL = Math.max(0.5, eL.rThdIn);
       lines.push(
-        `_tl = thread(${f(rCutL)}, ${f(eL.rThdMajor)}, ${f(eL.pitch)}, ${eL.turns}, segs=24) | align_z0(0) | rot(0,90,0) | move(${f(-hL - 0.4)},0,0)`
+        `_tl = thread(${f(rCutL)}, ${f(eL.rThdMajor)}, ${f(eL.pitch)}, ${eL.turns}, segs=28) | align_z0(0) | rot(0,90,0) | move(${f(-hL - 0.35)},0,0)`
       );
       cuts.push("_tl");
+      const lMajor = Math.min(eL.rThdMajor, eL.rBore + eL.tDepth * 0.72);
+      const lTurnsL = Math.max(3, eL.turns - 1);
+      const lLenL = lTurnsL * eL.pitch;
+      const lMinorL = Math.max(0.4, eL.rBore - 0.08);
+      sockLights.push(
+        `fthd_l = thread(${f(lMinorL)}, ${f(lMajor)}, ${f(eL.pitch)}, ${lTurnsL}, segs=28) | align_z0(0) | cut(cyl(${f(eL.rBore + 0.06)}, ${f(lLenL + 4)}, segs=28, z0=-2)) | align_z0(${f(eL.pitch * 0.5)}) | rot(0,90,0) | move(${f(-hL - 0.35)},0,0) | ${femMat}`
+      );
     }
 
     if (eR.weld) {
       lines.push(`_wr = cyl(${f(eR.rWeldPocket)}, ${f(eR.pocketLen + 1.5)}, segs=${segs}, z0=-1.5) | rot(0,-90,0) | move(${f(hL)},0,0)`);
       cuts.push("_wr");
     } else if (eR.threaded) {
-      const rCutR = Math.max(0.5, eR.rBore - 0.8);
+      const rCutR = Math.max(0.5, eR.rThdIn);
       lines.push(
-        `_tr = thread(${f(rCutR)}, ${f(eR.rThdMajor)}, ${f(eR.pitch)}, ${eR.turns}, segs=24) | align_z0(0) | rot(0,-90,0) | move(${f(hL + 0.4)},0,0)`
+        `_tr = thread(${f(rCutR)}, ${f(eR.rThdMajor)}, ${f(eR.pitch)}, ${eR.turns}, segs=28) | align_z0(0) | rot(0,-90,0) | move(${f(hL + 0.35)},0,0)`
       );
       cuts.push("_tr");
+      const rMajor = Math.min(eR.rThdMajor, eR.rBore + eR.tDepth * 0.72);
+      const lTurnsR = Math.max(3, eR.turns - 1);
+      const lLenR = lTurnsR * eR.pitch;
+      const lMinorR = Math.max(0.4, eR.rBore - 0.08);
+      sockLights.push(
+        `fthd_r = thread(${f(lMinorR)}, ${f(rMajor)}, ${f(eR.pitch)}, ${lTurnsR}, segs=28) | align_z0(0) | cut(cyl(${f(eR.rBore + 0.06)}, ${f(lLenR + 4)}, segs=28, z0=-2)) | align_z0(${f(eR.pitch * 0.5)}) | rot(0,-90,0) | move(${f(hL + 0.35)},0,0) | ${femMat}`
+      );
     }
 
     let expr = "_core";
     for (const c of cuts) expr += ` | cut(${c})`;
     lines.push(`socket = ${expr} | ${mat}`);
+    lines.push(...sockLights);
     return { code: lines.join("\n") };
   }
 
   let nippleType = resolveChoiceRaw(values?.type, values?.typeOther).toUpperCase();
   if (nippleType === "NONE" || nippleType === "PLAIN") nippleType = "";
   const isHex = nippleType === "HEX";
-  const isBarrelOrExt = nippleType === "BARREL" || nippleType === "EXTENSION";
+  const isExtension = nippleType === "EXTENSION";
+  const isBarrelOrExt = nippleType === "BARREL" || isExtension;
 
   const s1Raw = normalizeInchKey(values?.size1, values?.size1Other);
   const s2Raw = normalizeInchKey(values?.size2, values?.size2Other);
   const e1Raw = isHex ? "THD" : cleanStr(values?.end1).toUpperCase();
   const e2Raw = isHex ? "THD" : cleanStr(values?.end2).toUpperCase();
   let threadStr = resolveChoiceRaw(values?.thread, values?.threadOther).toUpperCase();
-  if (threadStr.includes("CONICAL")) threadStr = "BSPT";
+  if (threadStr === "BSPP") threadStr = "G";
+  else if (threadStr === "BSPT" || threadStr.includes("CONICAL") || threadStr === "R" || threadStr === "RC" || threadStr.replace(/\s+/g, "") === "RXRC") {
+    if (isExtension) {
+      const hasM = e1Raw === "M" || e2Raw === "M";
+      const hasF = e1Raw === "F" || e2Raw === "F";
+      if (hasM && hasF) threadStr = "RXRC";
+      else if (hasF) threadStr = "RC";
+      else if (hasM) threadStr = "R";
+      else if (threadStr === "BSPT" || threadStr.includes("CONICAL")) threadStr = "R";
+    } else {
+      threadStr = "R";
+    }
+  }
   const classSch = normalizeScheduleKey(values?.classOrSch, values?.classOrSchOther) || "SCH40";
 
   let left = { end: e1Raw, size: s1Raw };
@@ -1021,24 +1131,33 @@ export function translateNipple(values: any): { code?: string; error?: string } 
         : Math.max(55, Math.max(odLeft, odRight) * 1.45);
 
   const halfL = totalLen / 2;
-  const leftThreaded = isHex || isThreadedEnd(left.end, threadStr);
-  const rightThreaded = isHex || isThreadedEnd(right.end, threadStr);
+  const leftFemale = isExtension && left.end === "F";
+  const rightFemale = isExtension && right.end === "F";
   const leftBevel = !isHex && isWeldEnd(left.end);
   const rightBevel = !isHex && isWeldEnd(right.end);
+  const leftThreaded = !leftFemale && !leftBevel && (isHex || isThreadedEnd(left.end, threadStr));
+  const rightThreaded = !rightFemale && !rightBevel && (isHex || isThreadedEnd(right.end, threadStr));
 
   const makeMaleSpecs = (p: { rOut: number; rIn: number; wall: number }, threaded: boolean) => {
-    const tDepth = Math.max(0.65, Math.min(2.0, p.wall * 0.42, p.rOut * 0.055));
-    const pitch = Math.max(1.2, Math.min(3.0, tDepth * 1.45));
-    const targetLen = Math.min(totalLen * 0.34, Math.max(10, p.rOut * 0.55));
-    const turns = threaded ? Math.max(3, Math.min(16, Math.floor(targetLen / pitch))) : 0;
+    const rawDepth = Math.max(1.15, Math.min(2.8, Math.max(p.wall * 0.65, p.rOut * 0.085)));
+    const rMinor = Math.max(p.rIn + 0.45, p.rOut - rawDepth);
+    const tDepth = Math.max(0.6, p.rOut - rMinor);
+    const pitch = Math.max(1.8, Math.min(4.2, tDepth * 1.65));
+    const targetLen = Math.min(totalLen * 0.36, Math.max(14, p.rOut * 0.7));
+    const turns = threaded ? Math.max(4, Math.min(12, Math.floor(targetLen / pitch))) : 0;
     const thdLen = turns * pitch;
-    const rMinor = Math.max(p.rIn + 0.5, p.rOut - tDepth);
     return { tDepth, pitch, turns, thdLen, rMinor };
   };
 
   const tL = makeMaleSpecs(pLeft, leftThreaded);
   const tR = makeMaleSpecs(pRight, rightThreaded);
-  const minPipeLen = (leftThreaded ? tL.thdLen : 0) + (rightThreaded ? tR.thdLen : 0) + (isHex ? Math.max(12, totalLen * 0.25) : 12);
+  const minBaseHexW = isHex ? Math.max(10, Math.min(28, totalLen * 0.24)) : 0;
+  const minPipeLen = isHex
+    ? Math.max(
+        (leftThreaded ? tL.thdLen : 0) + (rightThreaded ? tR.thdLen : 0) + minBaseHexW + 6,
+        (Math.max(leftThreaded ? tL.thdLen : 0, rightThreaded ? tR.thdLen : 0) + minBaseHexW / 2 + 3) * 2
+      )
+    : (leftThreaded ? tL.thdLen : 0) + (rightThreaded ? tR.thdLen : 0) + 12;
   if (totalLen < minPipeLen) {
     totalLen = minPipeLen;
   }
@@ -1093,8 +1212,13 @@ export function translateNipple(values: any): { code?: string; error?: string } 
     lines.push(`_bore = cyl(${f(rI)}, ${f(totalLen + 4)}, segs=${segs}, axis=x, at=(0,0,0))`);
     cuts.push("_bore");
   } else {
-    const segLenL = Math.max(tL.thdLen + 6, totalLen * 0.36);
-    const segLenR = Math.max(tR.thdLen + 6, totalLen * 0.36);
+    const hexW = isHex ? Math.max(10, Math.min(28, totalLen * 0.24)) : 0;
+    const segLenL = isHex
+      ? hL - hexW * 0.25
+      : Math.max(tL.thdLen + 6, totalLen * 0.36);
+    const segLenR = isHex
+      ? hL - hexW * 0.25
+      : Math.max(tR.thdLen + 6, totalLen * 0.36);
     const xT0 = -hL + segLenL;
     const xT1 = hL - segLenR;
     const xLPlain = leftThreaded ? -hL + tL.thdLen : -hL;
@@ -1128,28 +1252,55 @@ export function translateNipple(values: any): { code?: string; error?: string } 
 
     pts.push(`(${f(pRight.rIn)},${f(hL)})`, `(${f(pRight.rIn)},${f(xT1)})`, `(${f(pLeft.rIn)},${f(xT0)})`, `(${f(pLeft.rIn)},${f(-hL)})`);
     lines.push(`_core = revolve([${pts.join(", ")}], segs=${segs}) | rot(0,90,0)`);
-    lines.push(`_bore_l = cyl(${f(pLeft.rIn)}, ${f(segLenL + 2)}, segs=${segs}, z0=${f(-hL - 2)}) | rot(0,90,0)`);
-    lines.push(`_bore_r = cyl(${f(pRight.rIn)}, ${f(segLenR + 2)}, segs=${segs}, z0=${f(xT1)}) | rot(0,90,0)`);
-    cuts.push("_bore_l", "_bore_r");
+    if (isHex) {
+      const rMax = Math.max(pLeft.rOut, pRight.rOut);
+      const acrossFlats = rMax * 2 + Math.max(6, rMax * 0.42);
+      const Rhex = acrossFlats / Math.sqrt(3);
+      lines.push(
+        `_h_round = revolve([(0,${f(-hexW / 2)}), (${f(acrossFlats * 0.48)},${f(-hexW / 2)}), (${f(Rhex + 0.1)},${f(-hexW * 0.36)}), (${f(Rhex + 0.1)},${f(hexW * 0.36)}), (${f(acrossFlats * 0.48)},${f(hexW / 2)}), (0,${f(hexW / 2)})], segs=48)`
+      );
+      lines.push(`_hex = cyl(${f(Rhex)}, ${f(hexW)}, segs=6, at=(0,0,0)) | intersect(_h_round) | rot(0,90,0)`);
+      adds.push("_hex");
+    }
+    const taperLen = Math.max(0.5, xT1 - xT0);
+    lines.push(`_bore_l = cyl(${f(pLeft.rIn)}, ${f(segLenL + 3)}, segs=${segs}, z0=${f(-hL - 2)}) | rot(0,90,0)`);
+    lines.push(`_bore_m = cone(${f(pLeft.rIn)}, ${f(pRight.rIn)}, ${f(taperLen + 2)}, segs=${segs}, z0=${f(xT0 - 1)}) | rot(0,90,0)`);
+    lines.push(`_bore_r = cyl(${f(pRight.rIn)}, ${f(segLenR + 3)}, segs=${segs}, z0=${f(xT1 - 1)}) | rot(0,90,0)`);
+    cuts.push("_bore_l", "_bore_m", "_bore_r");
   }
 
+  const femMatNip = femThreadMaterial(values?.material, values?.materialOther);
+  const nipLights: string[] = [];
   if (leftThreaded) {
     lines.push(
       `_tl = thread(${f(tL.rMinor)}, ${f(pLeft.rOut)}, ${f(tL.pitch)}, ${tL.turns}, segs=24) | align_z0(0) | rot(0,90,0) | move(${f(-hL)},0,0)`
     );
     adds.push("_tl");
+  } else if (leftFemale) {
+    const ml = buildFemaleEndModifiers("nf_l", pLeft.rOut, pLeft.rIn, pLeft.wall, "F", threadStr, [-hL, 0, 0], [0, -90, 0], 32, undefined, femMatNip);
+    lines.push(...ml.defs);
+    adds.push(...ml.adds);
+    cuts.push(...ml.cuts);
+    nipLights.push(...ml.lights);
   }
   if (rightThreaded) {
     lines.push(
       `_tr = thread(${f(tR.rMinor)}, ${f(pRight.rOut)}, ${f(tR.pitch)}, ${tR.turns}, segs=24) | align_z0(0) | rot(0,-90,0) | move(${f(hL)},0,0)`
     );
     adds.push("_tr");
+  } else if (rightFemale) {
+    const mr = buildFemaleEndModifiers("nf_r", pRight.rOut, pRight.rIn, pRight.wall, "F", threadStr, [hL, 0, 0], [0, 90, 0], 32, undefined, femMatNip);
+    lines.push(...mr.defs);
+    adds.push(...mr.adds);
+    cuts.push(...mr.cuts);
+    nipLights.push(...mr.lights);
   }
 
   let expr = "_core";
   for (const a of adds) expr += ` | add(${a})`;
   for (const c of cuts) expr += ` | cut(${c})`;
   lines.push(`nipple = ${expr} | ${mat}`);
+  lines.push(...nipLights);
   return { code: lines.join("\n") };
 }
 
@@ -1277,16 +1428,17 @@ export function translateUnion(values: any, extraArgs?: any) {
       const bRad = Math.max(rBore + 0.4, rO - p.wall * 0.55);
       const zBev = zMouth + dir * bLen;
       pts.push(
-        `(${f(rBore)},${f(zMouth)})`,
+        `(0,${f(zMouth)})`,
         `(${f(bRad)},${f(zMouth)})`,
         `(${f(rO)},${f(zBev)})`,
         `(${f(rO)},${f(zSh)})`,
         `(${f(shoulderR)},${f(zSh)})`,
         `(${f(shoulderR)},${f(zInner)})`,
-        `(${f(rBore)},${f(zInner)})`
+        `(0,${f(zInner)})`
       );
       lines.push(`_${name}_body = revolve([${pts.join(", ")}], segs=${segs}) | rot(0,90,0)`);
-      lines.push(`${name} = _${name}_body | move(${f(centerX)},0,0) | ${mat}`);
+      lines.push(`_${name}_bore = cyl(${f(rBore)}, ${f(endLen + 4)}, segs=${segs}, axis=x, at=(0,0,0))`);
+      lines.push(`${name} = _${name}_body | cut(_${name}_bore) | move(${f(centerX)},0,0) | ${mat}`);
     } else {
       const tDepth = Math.max(0.6, Math.min(1.8, p.wall * 0.40, rO * 0.055));
       const pitch = Math.max(1.15, Math.min(2.8, tDepth * 1.45));
@@ -1297,22 +1449,23 @@ export function translateUnion(values: any, extraArgs?: any) {
       const zThdEnd = zMouth + dir * thdLen;
 
       pts.push(
-        `(${f(rBore)},${f(zMouth)})`,
+        `(0,${f(zMouth)})`,
         `(${f(rMinor)},${f(zMouth)})`,
         `(${f(rMinor)},${f(zThdEnd + dir * 0.15)})`,
         `(${f(rO)},${f(zThdEnd)})`,
         `(${f(rO)},${f(zSh)})`,
         `(${f(shoulderR)},${f(zSh)})`,
         `(${f(shoulderR)},${f(zInner)})`,
-        `(${f(rBore)},${f(zInner)})`
+        `(0,${f(zInner)})`
       );
       lines.push(`_${name}_body = revolve([${pts.join(", ")}], segs=${segs}) | rot(0,90,0)`);
+      lines.push(`_${name}_bore = cyl(${f(rBore)}, ${f(endLen + 4)}, segs=${segs}, axis=x, at=(0,0,0))`);
       if (side === "left") {
         lines.push(`_${name}_thd = thread(${f(rMinor)}, ${f(rO)}, ${f(pitch)}, ${turns}, segs=24) | align_z0(0) | rot(0,90,0) | move(${f(-half)},0,0)`);
       } else {
         lines.push(`_${name}_thd = thread(${f(rMinor)}, ${f(rO)}, ${f(pitch)}, ${turns}, segs=24) | align_z0(0) | rot(0,-90,0) | move(${f(half)},0,0)`);
       }
-      lines.push(`${name} = _${name}_body | add(_${name}_thd) | move(${f(centerX)},0,0) | ${mat}`);
+      lines.push(`${name} = _${name}_body | add(_${name}_thd) | cut(_${name}_bore) | move(${f(centerX)},0,0) | ${mat}`);
     }
   };
 
@@ -1330,23 +1483,25 @@ export function translateUnion(values: any, extraArgs?: any) {
     const nutBaseGap = exploded ? gap * 0.75 : 1.0;
     const tubeBaseGap = exploded ? gap * 0.85 : 0.0;
 
-    // Left ferrule ring (tapered cone facing into body)
+    // Left ferrule ring (tapered cone facing into body, real open bore)
     const xRingL = -(midW / 2 + ringBaseGap + ringW / 2);
     const rlO1 = pLeft.rOut + Math.max(2.0, pLeft.rOut * 0.28);
     const rlO2 = pLeft.rOut + Math.max(0.8, pLeft.rOut * 0.12);
     lines.push(
-      `_fl = revolve([(${f(pLeft.rOut + 0.1)},${f(-ringW / 2)}), (${f(rlO1)},${f(-ringW / 2)}), (${f(rlO2)},${f(ringW / 2)}), (${f(pLeft.rOut + 0.1)},${f(ringW / 2)})], segs=${segs}) | rot(0,90,0)`
+      `_fl = revolve([(0,${f(-ringW / 2)}), (${f(rlO1)},${f(-ringW / 2)}), (${f(rlO2)},${f(ringW / 2)}), (0,${f(ringW / 2)})], segs=${segs}) | rot(0,90,0)`
     );
-    lines.push(`ferrule_left = _fl | move(${f(xRingL)},0,0) | ${ferruleMat}`);
+    lines.push(`_fl_bore = cyl(${f(pLeft.rOut + 0.1)}, ${f(ringW + 2)}, segs=${segs}, axis=x, at=(0,0,0))`);
+    lines.push(`ferrule_left = _fl | cut(_fl_bore) | move(${f(xRingL)},0,0) | ${ferruleMat}`);
 
-    // Right ferrule ring (mirrored tapered cone facing into body)
+    // Right ferrule ring (mirrored tapered cone facing into body, real open bore)
     const xRingR = midW / 2 + ringBaseGap + ringW / 2;
     const rrO1 = pRight.rOut + Math.max(0.8, pRight.rOut * 0.12);
     const rrO2 = pRight.rOut + Math.max(2.0, pRight.rOut * 0.28);
     lines.push(
-      `_fr = revolve([(${f(pRight.rOut + 0.1)},${f(-ringW / 2)}), (${f(rrO1)},${f(-ringW / 2)}), (${f(rrO2)},${f(ringW / 2)}), (${f(pRight.rOut + 0.1)},${f(ringW / 2)})], segs=${segs}) | rot(0,90,0)`
+      `_fr = revolve([(0,${f(-ringW / 2)}), (${f(rrO1)},${f(-ringW / 2)}), (${f(rrO2)},${f(ringW / 2)}), (0,${f(ringW / 2)})], segs=${segs}) | rot(0,90,0)`
     );
-    lines.push(`ferrule_right = _fr | move(${f(xRingR)},0,0) | ${ferruleMat}`);
+    lines.push(`_fr_bore = cyl(${f(pRight.rOut + 0.1)}, ${f(ringW + 2)}, segs=${segs}, axis=x, at=(0,0,0))`);
+    lines.push(`ferrule_right = _fr | cut(_fr_bore) | move(${f(xRingR)},0,0) | ${ferruleMat}`);
 
     // Left & right compression nuts
     const xNutL = -(midW / 2 + ringBaseGap + ringW + nutBaseGap + nutW / 2);
@@ -1374,9 +1529,10 @@ export function translateUnion(values: any, extraArgs?: any) {
     const midR = maxR + Math.max(2.5, maxR * 0.16);
     const ch = Math.max(1.0, Math.min(3.5, midW * 0.09));
     lines.push(
-      `_mid_body = revolve([(${f(midHole)},${f(-midW / 2)}), (${f(midR - ch)},${f(-midW / 2)}), (${f(midR)},${f(-midW / 2 + ch)}), (${f(midR)},${f(midW / 2 - ch)}), (${f(midR - ch)},${f(midW / 2)}), (${f(midHole)},${f(midW / 2)})], segs=${segs}) | rot(0,90,0)`
+      `_mid_body = revolve([(0,${f(-midW / 2)}), (${f(midR - ch)},${f(-midW / 2)}), (${f(midR)},${f(-midW / 2 + ch)}), (${f(midR)},${f(midW / 2 - ch)}), (${f(midR - ch)},${f(midW / 2)}), (0,${f(midW / 2)})], segs=${segs}) | rot(0,90,0)`
     );
-    lines.push(`body = _mid_body | move(0,0,0) | ${mat}`);
+    lines.push(`_mid_bore = cyl(${f(midHole)}, ${f(midW + 2)}, segs=${segs}, axis=x, at=(0,0,0))`);
+    lines.push(`body = _mid_body | cut(_mid_bore) | move(0,0,0) | ${mat}`);
 
     const nutGap = exploded ? gap * 0.72 : 1.0;
     const endGap = exploded ? gap * 0.88 : 1.2;
@@ -1505,12 +1661,12 @@ export function translateUnion(values: any, extraArgs?: any) {
     const boreB = Math.max(1.8, Math.min(pRight.rIn, afB * 0.39));
     const makeFemThd = (rBore: number, af: number, lenAvail: number) => {
       const wall = Math.max(1.5, af / 2 - rBore);
-      const depth = Math.max(0.55, Math.min(1.6, wall * 0.24, rBore * 0.14));
-      const pitch = Math.max(1.2, Math.min(2.6, depth * 1.55));
-      const tLen = Math.max(pitch * 3, lenAvail * 0.72);
+      const depth = Math.max(0.95, Math.min(2.4, wall * 0.42, rBore * 0.22));
+      const pitch = Math.max(1.6, Math.min(3.6, depth * 1.65));
+      const tLen = Math.max(pitch * 3.5, lenAvail * 0.8);
       const turns = Math.max(3, Math.min(8, Math.floor(tLen / pitch)));
-      const rMinor = Math.max(0.5, rBore - 0.12);
-      const rMajor = Math.min(af / 2 - 1.2, rBore + depth);
+      const rMinor = Math.max(0.5, rBore - 0.25);
+      const rMajor = Math.min(af / 2 - 1.1, rBore + depth);
       return { pitch, turns, actualLen: turns * pitch, rMinor, rMajor };
     };
     const fThdA = makeFemThd(boreA, afA, bodyLenA);
@@ -1588,15 +1744,23 @@ export function translateUnion(values: any, extraArgs?: any) {
       `_un_a_bore = cyl(${f(boreA)}, ${f(bodyLenA + collarLen + seatLen + 3)}, segs=${segs}, z0=${f(-bodyLenA - 1.5)}) | rot(0,90,0)`
     );
     lines.push(
-      `_un_a_thd = thread(${f(fThdA.rMinor)}, ${f(fThdA.rMajor)}, ${f(fThdA.pitch)}, ${fThdA.turns}, segs=24) | align_z0(${f(-bodyLenA - 0.3)}) | rot(0,90,0)`
+      `_un_a_thd = thread(${f(fThdA.rMinor)}, ${f(fThdA.rMajor)}, ${f(fThdA.pitch)}, ${fThdA.turns}, segs=28) | align_z0(${f(-bodyLenA - 0.35)}) | rot(0,90,0)`
     );
     // Together: body's right shoulder sits at x = -nutHw - 0.2 so collar & seat sit hidden inside the nut
     // Apart: shift left so rounded seat clears nut left face by sepA
     const xEndAShift = exploded
       ? (-nutHw - sepA - (collarLen + seatLen))
       : (-nutHw - 0.2);
+    const femMatUn = femThreadMaterial(values?.material, values?.materialOther);
+    const lMajorA = Math.min(fThdA.rMajor, boreA + (fThdA.rMajor - boreA) * 0.72);
+    const lTurnsA = Math.max(2, fThdA.turns - 1);
+    const lLenA = lTurnsA * fThdA.pitch;
+    const lMinorA = Math.max(0.4, boreA - 0.08);
     lines.push(
       `end_a = _un_a_oct | add(_un_a_seat) | cut(_un_a_bore) | cut(_un_a_thd) | move(${f(xEndAShift)},0,0) | ${mat}`
+    );
+    lines.push(
+      `fthd_a = thread(${f(lMinorA)}, ${f(lMajorA)}, ${f(fThdA.pitch)}, ${lTurnsA}, segs=28) | align_z0(0) | cut(cyl(${f(boreA + 0.06)}, ${f(lLenA + 4)}, segs=28, z0=-2)) | align_z0(${f(-bodyLenA - 0.35 + fThdA.pitch * 0.5)}) | rot(0,90,0) | move(${f(xEndAShift)},0,0) | ${femMatUn}`
     );
 
     // 3. END B (right): short 8-sided body, female inside thread, male thread on joint side
@@ -1627,15 +1791,22 @@ export function translateUnion(values: any, extraArgs?: any) {
       `_un_b_bore = cyl(${f(boreB)}, ${f(bodyLenB + spigotLen + 3)}, segs=${segs}, z0=${f(-spigotLen - 1.5)}) | rot(0,90,0)`
     );
     lines.push(
-      `_un_b_fthd = thread(${f(fThdB.rMinor)}, ${f(fThdB.rMajor)}, ${f(fThdB.pitch)}, ${fThdB.turns}, segs=24) | align_z0(${f(bodyLenB - fThdB.actualLen + 0.3)}) | rot(0,90,0)`
+      `_un_b_fthd = thread(${f(fThdB.rMinor)}, ${f(fThdB.rMajor)}, ${f(fThdB.pitch)}, ${f(fThdB.turns)}, segs=28) | align_z0(${f(bodyLenB - fThdB.actualLen + 0.35)}) | rot(0,90,0)`
     );
     // Together: body's left shoulder sits at x = +nutHw + 0.2 so male joint thread sits hidden inside the nut
     // Apart: shift right so male thread tip clears nut right face by sepB
     const xEndBShift = exploded
       ? (nutHw + sepB + spigotLen)
       : (nutHw + 0.2);
+    const lMajorB = Math.min(fThdB.rMajor, boreB + (fThdB.rMajor - boreB) * 0.72);
+    const lTurnsB = Math.max(2, fThdB.turns - 1);
+    const lLenB = lTurnsB * fThdB.pitch;
+    const lMinorB = Math.max(0.4, boreB - 0.08);
     lines.push(
       `end_b = _un_b_oct | add(_un_b_spig) | add(_un_b_mthd) | cut(_un_b_bore) | cut(_un_b_fthd) | move(${f(xEndBShift)},0,0) | ${mat}`
+    );
+    lines.push(
+      `fthd_b = thread(${f(lMinorB)}, ${f(lMajorB)}, ${f(fThdB.pitch)}, ${lTurnsB}, segs=28) | align_z0(0) | cut(cyl(${f(boreB + 0.06)}, ${f(lLenB + 4)}, segs=28, z0=-2)) | align_z0(${f(bodyLenB - fThdB.actualLen + 0.35 + fThdB.pitch * 0.5)}) | rot(0,90,0) | move(${f(xEndBShift)},0,0) | ${femMatUn}`
     );
   }
 
@@ -2942,7 +3113,7 @@ function buildHoseJointEnd(
   const segs = 36;
   const xform = `rot(${f(rotArgs[0])},${f(rotArgs[1])},${f(rotArgs[2])}) | move(${f(pos[0])},${f(pos[1])},${f(pos[2])})`;
   const tUpper = threadType.toUpperCase();
-  const isTaperedThread = tUpper.includes("BSPT") || tUpper.includes("NPT");
+  const isTaperedThread = /\b(BSPT|NPT|R|RC|RXRC)\b/.test(tUpper);
 
   if (letter === "B") {
     /* Barbed spigot with 3 crisp sawtooth barb rings + chamfered nose */
@@ -5372,6 +5543,136 @@ export function translateTBoltClamp(values: any): { code?: string; error?: strin
   const lines: string[] = [`units("mm")`];
   const gapH = rOut * 1.5;
   const gapZ = rOut * 0.75;
+
+  if (isTwin) {
+    /* Heavy-duty twin T-bolt clamp (two half rings, 180° opposite socket-head bolt assemblies) */
+    const twinBw = Math.max(12, Math.min(110, d * 0.56));
+    const twinHb = twinBw / 2;
+    const trunR = boltR * 1.58;
+    const loopInR = trunR + 0.08;
+    const loopOutR2 = loopInR + Math.max(bt * 1.05, boltR * 0.52);
+    const twinGapHalf = Math.min(rIn * 0.45, Math.max(boltR * 2.15, rIn * 0.19));
+    const twinTx = twinGapHalf + loopOutR2 * 0.58;
+    const twinLoopZ = rOut + loopOutR2 * 0.76;
+
+    /* Central slot separates the two looped side plates holding each round trunnion */
+    const slotHalf = Math.min(twinHb * 0.42, Math.max(boltR * 1.25, twinBw * 0.13));
+    const earW = Math.max(bt * 1.6, twinHb - slotHalf);
+    const earY = slotHalf + earW / 2;
+    const trunOver = Math.max(0.7, bt * 0.6);
+    const trunLen = twinBw + trunOver * 2;
+
+    /* 1. Band made of two semicircular half rings (180° opposite gaps at +Z and -Z) */
+    lines.push(
+      `_twn_band_raw = pipe(${f(rOut)}, ${f(rIn)}, ${f(twinBw)}, segs=72) | rot(90,0,0)`,
+      `_twn_gap_t = box(${f(twinGapHalf * 2)}, ${f(twinBw + 4)}, ${f(gapH)}, at=(0,0,${f(gapZ)}))`,
+      `_twn_gap_b = box(${f(twinGapHalf * 2)}, ${f(twinBw + 4)}, ${f(gapH)}, at=(0,0,${f(-gapZ)}))`,
+      `tbc_band = _twn_band_raw | cut(_twn_gap_t) | cut(_twn_gap_b) | ${bandMat}`
+    );
+
+    /* 2. Bridge plates tucked directly under both opposite gaps (+Z and -Z) */
+    const brT = Math.max(0.65, bt * 0.78);
+    const brSpanHalf = Math.min(rIn * 0.88, twinGapHalf + loopOutR2 * 1.05);
+    const brZMin = Math.sqrt(Math.max(1, rOut * rOut - brSpanHalf * brSpanHalf)) - bt * 1.2;
+    const brCutH = brZMin + rOut + 6;
+    const brCutZ = brZMin - brCutH / 2;
+    lines.push(
+      `_twn_br_raw = pipe(${f(rIn + 0.12)}, ${f(Math.max(0.4, rIn - brT))}, ${f(twinBw * 0.94)}, segs=64) | rot(90,0,0)`,
+      `_twn_br_cut_t = box(${f(rOut * 2.4)}, ${f(twinBw + 6)}, ${f(brCutH)}, at=(0,0,${f(brCutZ)}))`,
+      `_twn_br_cut_b = box(${f(rOut * 2.4)}, ${f(twinBw + 6)}, ${f(brCutH)}, at=(0,0,${f(-brCutZ)}))`,
+      `tbc_bridge_top = _twn_br_raw | cut(_twn_br_cut_t) | ${bandMat}`,
+      `tbc_bridge_bot = _twn_br_raw | cut(_twn_br_cut_b) | ${bandMat}`
+    );
+
+    /* Neck geometry tying each looped side plate smoothly into its half-ring end */
+    const neckBaseZ = Math.sqrt(Math.max(1, rOut * rOut - twinGapHalf * twinGapHalf));
+    const neckLen = Math.max(loopOutR2, Math.hypot(twinTx - twinGapHalf, twinLoopZ - neckBaseZ) + bt * 0.85);
+    const neckTilt = (Math.atan2(twinTx - twinGapHalf, twinLoopZ - neckBaseZ) * 180) / Math.PI;
+    const neckMidX = (twinTx + twinGapHalf) / 2;
+    const neckMidZ = (twinLoopZ + neckBaseZ) / 2 - bt * 0.25;
+
+    /* Socket-head (Allen) bolt dimensions (no Allen key) */
+    const headR = boltR * 1.52;
+    const headLen = boltR * 1.85;
+    const headCh = Math.max(0.25, boltR * 0.22);
+    const tailExt = boltR * 2.4;
+    const thdPitch = Math.max(0.9, Math.min(3.2, boltR * 0.56));
+    const thdDepth = Math.max(0.32, Math.min(1.1, boltR * 0.24));
+    const thdMinor = Math.max(0.5, boltR - thdDepth);
+
+    /* Bolt spans from outer face of head-side trunnion to exposed threaded tail */
+    const headInnerX = -(twinTx + trunR * 0.90);
+    const headOuterX = headInnerX - headLen;
+    const boltEndX = twinTx + trunR + tailExt;
+    const shaftLen = boltEndX - headInnerX;
+    const shaftMidX = (headInnerX + boltEndX) / 2;
+
+    /* Build both opposite clamping assemblies: top (+Z, head at -X) and bottom (-Z, head at +X) */
+    [{ tag: "top", sZ: 1, sX: 1 }, { tag: "bot", sZ: -1, sX: -1 }].forEach(({ tag, sZ, sX }) => {
+      const zC = sZ * twinLoopZ;
+      const nMidZ = sZ * neckMidZ;
+
+      /* Looped side plates with open center slot (2 ears on left end, 2 ears on right end) */
+      for (const side of [{ k: "l", sx: -1 }, { k: "r", sx: 1 }]) {
+        for (const ear of [{ e: "1", sy: -1 }, { e: "2", sy: 1 }]) {
+          const yC = ear.sy * earY;
+          const xC = side.sx * twinTx;
+          const nx = side.sx * neckMidX;
+          const tilt = side.sx * sZ * -neckTilt;
+          lines.push(
+            `tbc_ear_neck_${tag}_${side.k}_${ear.e} = box(${f(bt * 1.25)}, ${f(earW)}, ${f(neckLen)}, at=(0,0,0)) | rot(0,${f(tilt)},0) | move(${f(nx)},${f(yC)},${f(nMidZ)}) | ${bandMat}`,
+            `tbc_ear_loop_${tag}_${side.k}_${ear.e} = pipe(${f(loopOutR2)}, ${f(loopInR)}, ${f(earW)}, segs=32) | rot(90,0,0) | move(${f(xC)},${f(yC)},${f(zC)}) | ${bandMat}`
+          );
+        }
+
+        /* Round trunnion barrel held by the two side plates, with transverse bolt hole */
+        const tName = `tbc_trun_${tag}_${side.k}`;
+        lines.push(
+          `_${tName}_cyl = cyl(${f(trunR)}, ${f(trunLen)}, segs=32) | rot(90,0,0)`,
+          `_${tName}_hole = cyl(${f(boltR * 1.04)}, ${f(trunR * 2 + 2)}, segs=24, axis=x, at=(0,0,0))`,
+          `${tName} = _${tName}_cyl | cut(_${tName}_hole) | move(${f(side.sx * twinTx)},0,${f(zC)}) | ${hardwareMat}`
+        );
+      }
+
+      /* Socket head (Allen) cap screw with recessed 6-sided socket + threaded end */
+      const rotY = sX === 1 ? 90 : -90;
+      const headCoreLen = headLen;
+      const sockDepth = headLen * 0.56;
+      const sockR = headR * 0.54;
+      const headZStart = headOuterX;
+      const headZEnd = headInnerX;
+      const hOuter = sX === 1 ? headZStart : -headZStart;
+      const hInner = sX === 1 ? headZEnd : -headZEnd;
+      const z0 = Math.min(hOuter, hInner);
+      const z1 = Math.max(hOuter, hInner);
+      const ch = Math.min(headCh, headCoreLen * 0.25);
+
+      lines.push(
+        `_tbc_hd_r_${tag} = revolve([(0,${f(z0)}), (${f(headR - ch)},${f(z0)}), (${f(headR)},${f(z0 + ch)}), (${f(headR)},${f(z1 - ch * 0.5)}), (${f(headR - ch * 0.3)},${f(z1)}), (0,${f(z1)})], segs=32)`,
+        `_tbc_hd_s_${tag} = cyl(${f(sockR)}, ${f(sockDepth + 0.6)}, segs=6, z0=${f(sX === 1 ? z0 - 0.6 : z1 - sockDepth)})`,
+        `tbc_head_${tag} = _tbc_hd_r_${tag} | cut(_tbc_hd_s_${tag}) | rot(0,90,0) | move(0,0,${f(zC)}) | ${hardwareMat}`
+      );
+
+      /* Smooth bolt shank (cut back inside threaded zone for crisp helical ridges) */
+      const thdSpan = Math.max(thdPitch * 3, twinTx * 2 + trunR + tailExt - (twinTx - trunR * 0.8));
+      const thdStartLocal = boltEndX - thdSpan;
+      const thdTurns = Math.max(3, Math.floor(thdSpan / thdPitch));
+      const actualThdLen = thdTurns * thdPitch;
+      const actualThdStart = boltEndX - actualThdLen;
+
+      const shankEnd = actualThdStart + 0.25;
+      const shankLenSmooth = Math.max(1, shankEnd - headInnerX);
+      const shankMid = sX * ((headInnerX + shankEnd) / 2);
+      const thdStartWorld = sX * actualThdStart;
+
+      lines.push(
+        `tbc_shank_${tag} = cyl(${f(boltR)}, ${f(shankLenSmooth)}, segs=24) | rot(0,${f(rotY)},0) | move(${f(shankMid)},0,${f(zC)}) | ${hardwareMat}`,
+        `tbc_thd_${tag} = thread(${f(thdMinor)}, ${f(boltR + 0.08)}, ${f(thdPitch)}, ${thdTurns}, segs=20) | align_z0(0) | rot(0,${f(rotY)},0) | move(${f(thdStartWorld)},0,${f(zC)}) | ${hardwareMat}`
+      );
+    });
+
+    return { code: lines.join("\n") };
+  }
 
   /* Band body (axis along Y, gap at +Z) */
   if (isVBand) {
