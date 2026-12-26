@@ -563,6 +563,9 @@ window.QS_MODULES.push({
     };
 
     let sideRightEdge = xR;
+    let diaBoreL = xBoreL;
+    let diaBoreR = xBoreR;
+    let diaLineEndY = nutTopY;
     if (type === "NYLOC") {
       const hexH = 0.8 * dNum * sc;
       const ringH = 0.4 * dNum * sc;
@@ -758,6 +761,9 @@ window.QS_MODULES.push({
       const wBoreW = Math.min(boreW, bodyWTop - 7);
       const wxBoreL = cx - wBoreW / 2;
       const wxBoreR = cx + wBoreW / 2;
+      diaBoreL = wxBoreL;
+      diaBoreR = wxBoreR;
+      diaLineEndY = yBodyTop;
       const bx1 = f2(wxBoreL + 1);
       const bx2 = f2(wxBoreR - 1);
       const dip = Math.max(0.9, Math.min(1.9, wBoreW * 0.06));
@@ -1868,11 +1874,11 @@ window.QS_MODULES.push({
     const diaLabel = diameter ? ("Diameter: " + diameter) : "Diameter: ?";
     const diaColor = diameter ? reqColor : missingColor;
     const diaSvg =
-      '<line data-part="diameter" x1="' + f2(xBoreL) + '" y1="' + f2(yDiaBar - 4) + '" x2="' + f2(xBoreL) + '" y2="' + f2(nutTopY) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2.5 2.5" />' +
-      '<line data-part="diameter" x1="' + f2(xBoreR) + '" y1="' + f2(yDiaBar - 4) + '" x2="' + f2(xBoreR) + '" y2="' + f2(nutTopY) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2.5 2.5" />' +
-      '<line data-part="diameter" x1="' + (xLeftText + 4) + '" y1="' + f2(yDiaBar) + '" x2="' + f2(xBoreR) + '" y2="' + f2(yDiaBar) + '" stroke="' + diaColor + '" stroke-width="1.15" />' +
-      '<polygon data-part="diameter" points="' + f2(xBoreL) + "," + f2(yDiaBar) + " " + f2(xBoreL - 5) + "," + f2(yDiaBar - 3) + " " + f2(xBoreL - 5) + "," + f2(yDiaBar + 3) + '" fill="' + diaColor + '" />' +
-      '<polygon data-part="diameter" points="' + f2(xBoreR) + "," + f2(yDiaBar) + " " + f2(xBoreR + 5) + "," + f2(yDiaBar - 3) + " " + f2(xBoreR + 5) + "," + f2(yDiaBar + 3) + '" fill="' + diaColor + '" />' +
+      '<line data-part="diameter" x1="' + f2(diaBoreL) + '" y1="' + f2(yDiaBar - 4) + '" x2="' + f2(diaBoreL) + '" y2="' + f2(diaLineEndY) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2.5 2.5" />' +
+      '<line data-part="diameter" x1="' + f2(diaBoreR) + '" y1="' + f2(yDiaBar - 4) + '" x2="' + f2(diaBoreR) + '" y2="' + f2(diaLineEndY) + '" stroke="#94A3B8" stroke-width="1" stroke-dasharray="2.5 2.5" />' +
+      '<line data-part="diameter" x1="' + (xLeftText + 4) + '" y1="' + f2(yDiaBar) + '" x2="' + f2(diaBoreR) + '" y2="' + f2(yDiaBar) + '" stroke="' + diaColor + '" stroke-width="1.15" />' +
+      '<polygon data-part="diameter" points="' + f2(diaBoreL) + "," + f2(yDiaBar) + " " + f2(diaBoreL - 5) + "," + f2(yDiaBar - 3) + " " + f2(diaBoreL - 5) + "," + f2(yDiaBar + 3) + '" fill="' + diaColor + '" />' +
+      '<polygon data-part="diameter" points="' + f2(diaBoreR) + "," + f2(yDiaBar) + " " + f2(diaBoreR + 5) + "," + f2(yDiaBar - 3) + " " + f2(diaBoreR + 5) + "," + f2(yDiaBar + 3) + '" fill="' + diaColor + '" />' +
       '<text data-part="diameter" x="' + xLeftText + '" y="' + f2(yDiaBar + 4) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + diaColor + '">' + esc(diaLabel) + "</text>";
 
     /* Left side: Pitch (only if filled) */

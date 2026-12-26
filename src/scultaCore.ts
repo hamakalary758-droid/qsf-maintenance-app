@@ -254,6 +254,16 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.05;
+      controls.enablePan = true;
+      controls.screenSpacePanning = true;
+      controls.zoomToCursor = true;
+      controls.mouseButtons = {
+        LEFT: THREE.MOUSE.ROTATE,
+        MIDDLE: THREE.MOUSE.PAN,
+        RIGHT: THREE.MOUSE.PAN
+      };
+      // Shift + middle drag then rotates (built into OrbitControls).
+      // Keep the default touch controls (two fingers = pan and pinch zoom).
 
       const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
       scene.add(ambientLight);
@@ -572,6 +582,40 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
           };
           controls.addEventListener("start", onControlStart);
 
+          const homeDirection = camera.position.clone().normalize();
+          let lastMiddleDown = 0;
+
+          const resetView = () => {
+            controls.enableDamping = false;
+            controls.update(); // clears leftover movement
+            controls.target.set(0, 0, 0);
+            camera.position
+              .copy(homeDirection)
+              .multiplyScalar(fitDistance(radius, camera.fov, camera.aspect));
+            controls.update();
+            controls.enableDamping = true;
+            userMoved = false;
+          };
+
+          const onMiddleDown = (e: PointerEvent) => {
+            if (e.button !== 1) return;
+            const now = performance.now();
+            if (now - lastMiddleDown < 400) {
+              resetView();
+              lastMiddleDown = 0;
+            } else {
+              lastMiddleDown = now;
+            }
+          };
+
+          // stops the browser's auto-scroll icon on middle click
+          const stopAutoScroll = (e: MouseEvent) => {
+            if (e.button === 1) e.preventDefault();
+          };
+
+          renderer.domElement.addEventListener("pointerdown", onMiddleDown);
+          renderer.domElement.addEventListener("mousedown", stopAutoScroll);
+
           let animId: number;
           function animate() {
             animId = requestAnimationFrame(animate);
@@ -608,6 +652,8 @@ export async function renderSculta3D(modId: string, values: any, containerEl: HT
               cancelAnimationFrame(animId);
               resizeObserver.disconnect();
               controls.removeEventListener("start", onControlStart);
+              renderer.domElement.removeEventListener("pointerdown", onMiddleDown);
+              renderer.domElement.removeEventListener("mousedown", stopAutoScroll);
               shadowGeometry.dispose();
               shadowMaterial.dispose();
               shadowTexture.dispose();
