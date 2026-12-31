@@ -2133,6 +2133,263 @@
           transform: scaleY(1) !important;
         }
       }
+
+      /* Find a code & Reading report */
+      .beta-badge {
+        display: inline-flex;
+        align-items: center;
+        vertical-align: middle;
+        margin-left: 6px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        line-height: 1.2;
+        background-color: var(--warn-orange-bg);
+        color: var(--warn-orange);
+      }
+      .find-beta-note {
+        margin: 8px 0 0 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--warn-orange);
+      }
+      .find-header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .find-meta-line {
+        margin: 10px 0 0 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--text-accent);
+      }
+      .find-sub-meta {
+        margin: 4px 0 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        overflow-wrap: anywhere;
+      }
+      .find-type-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      @media (min-width: 640px) {
+        .find-type-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .find-type-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        border: var(--border-width) solid var(--input-border);
+        background-color: var(--card-bg);
+        color: var(--text-main);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        box-shadow: var(--card-shadow);
+        transition: border-color 0.16s var(--ease-out-smooth), background-color 0.16s var(--ease-out-smooth);
+      }
+      .find-type-btn:hover {
+        background-color: var(--mint-tint);
+        border-color: var(--focus-ring);
+      }
+      .find-type-name {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text-main);
+        line-height: 1.25;
+      }
+      .find-type-meta {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .find-results-section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .find-group-title {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        color: var(--text-main);
+      }
+      .find-result-card {
+        border: var(--border-width) solid var(--card-border);
+        border-radius: 16px;
+        padding: 14px 16px;
+        background-color: var(--card-bg);
+        box-shadow: var(--card-shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .find-result-card.is-exact {
+        border-color: #16A34A;
+      }
+      .find-result-card.is-near {
+        border-color: var(--warn-orange);
+      }
+      .find-result-card.is-check {
+        border-color: #2563EB;
+      }
+      .find-result-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .find-code-num {
+        font-size: 15px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-accent);
+      }
+      .find-badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1.3;
+      }
+      .find-badge.is-exact {
+        background-color: var(--badge-accepted-bg);
+        color: var(--badge-accepted-text);
+      }
+      .find-badge.is-near {
+        background-color: var(--warn-orange-bg);
+        color: var(--warn-orange);
+      }
+      .find-badge.is-check {
+        background-color: rgba(37, 99, 235, 0.14);
+        color: #1D4ED8;
+      }
+      html.dark .find-badge.is-check {
+        background-color: rgba(96, 165, 250, 0.18);
+        color: #93C5FD;
+      }
+      .find-short-text {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-main);
+        word-break: break-word;
+      }
+      .find-long-text {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .find-meta-tags {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      .find-note-box {
+        margin: 4px 0 0 0;
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .find-note-box.is-near {
+        background-color: var(--warn-orange-bg);
+        color: var(--warn-orange);
+      }
+      .find-note-box.is-check {
+        background-color: rgba(37, 99, 235, 0.1);
+        color: #1E40AF;
+      }
+      html.dark .find-note-box.is-check {
+        background-color: rgba(96, 165, 250, 0.14);
+        color: #BFDBFE;
+      }
+      .find-not-found {
+        padding: 16px;
+        border-radius: 14px;
+        background-color: var(--mint-tint);
+        border: var(--border-width) solid var(--input-border);
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text-main);
+      }
+      .find-copy-btn {
+        min-height: 30px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        border: var(--border-width) solid var(--input-border);
+        background-color: var(--secondary-btn-bg);
+        color: var(--secondary-btn-text);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .find-report-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      @media (min-width: 640px) {
+        .find-report-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      .find-table-wrap {
+        width: 100%;
+        overflow-x: auto;
+      }
+      .find-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      .find-table th,
+      .find-table td {
+        padding: 9px 8px;
+        border-bottom: var(--border-width) solid var(--input-border);
+        text-align: right;
+        white-space: nowrap;
+      }
+      .find-table th:first-child,
+      .find-table td:first-child {
+        text-align: left;
+        white-space: normal;
+        min-width: 150px;
+      }
+      .find-table th {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--text-muted);
+      }
+      .find-table tr.is-clickable:hover td {
+        background-color: var(--mint-tint);
+        cursor: pointer;
+      }
+      .find-custom-row {
+        margin-top: 6px;
+      }
     </style>
   </head>
   <body>
@@ -2147,6 +2404,16 @@
             </svg>
           </button>
           <span class="nav-label" role="tooltip">Home</span>
+        </div>
+
+        <div class="nav-item">
+          <button type="button" class="nav-btn" data-page="find" aria-label="Find a code Beta">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-4-4"></path>
+            </svg>
+          </button>
+          <span class="nav-label" role="tooltip">Find a code <span class="beta-badge">Beta</span></span>
         </div>
 
         <div class="nav-item">
@@ -2917,6 +3184,7 @@
     <script src="kit-viewer.js"></script>
     <script src="kit-explain.js"></script>
     <script src="explainer.js"></script>
+    <script src="find-code-reader.js"></script>
     <script>
       const MODULES = window.QS_MODULES;
     </script>
@@ -4312,20 +4580,11 @@
           state.items = out;
         }
 
-        async function loadExcelArrayBuffer(arrayBuffer, fileName, onProgress) {
-          state.loading = true;
-          state.error = "";
-          state.progressPct = 5;
-          state.progressText = "Opening Excel file...";
-          if (onProgress) onProgress(5, state.progressText);
-          await yieldUi();
-
+        async function readXlsxRows(arrayBuffer, onProgress) {
           const bytes = new Uint8Array(arrayBuffer);
           const zip = readZipEntries(bytes);
 
-          state.progressPct = 15;
-          state.progressText = "Reading text table...";
-          if (onProgress) onProgress(15, state.progressText);
+          if (onProgress) onProgress(15, "Reading text table...");
 
           let sharedStrings = [];
           const ssBytes = zip.getEntryBytes("xl/sharedStrings.xml");
@@ -4342,17 +4601,13 @@
             throw new Error("Could not find worksheet inside .xlsx");
           }
 
-          state.progressPct = 30;
-          state.progressText = "Reading rows...";
-          if (onProgress) onProgress(30, state.progressText);
+          if (onProgress) onProgress(30, "Reading rows...");
           await yieldUi();
 
           const sheetXml = utf8Decode(sheetBytes);
           const allRows = await parseWorksheetRows(sheetXml, sharedStrings, function (rowCnt, frac) {
             const pct = Math.min(82, Math.round(30 + frac * 52));
-            state.progressPct = pct;
-            state.progressText = "Reading rows: " + rowCnt.toLocaleString() + "...";
-            if (onProgress) onProgress(pct, state.progressText);
+            if (onProgress) onProgress(pct, "Reading rows: " + rowCnt.toLocaleString() + "...");
           });
 
           if (allRows.length < 2) {
@@ -4362,7 +4617,28 @@
           const headerRow = allRows[0].map(function (h) {
             return String(h == null ? "" : h).trim();
           });
-          const dataRows = allRows.slice(1);
+          return {
+            headers: headerRow,
+            rows: allRows.slice(1)
+          };
+        }
+
+        async function loadExcelArrayBuffer(arrayBuffer, fileName, onProgress) {
+          state.loading = true;
+          state.error = "";
+          state.progressPct = 5;
+          state.progressText = "Opening Excel file...";
+          if (onProgress) onProgress(5, state.progressText);
+          await yieldUi();
+
+          const parsed = await readXlsxRows(arrayBuffer, function (pct, text) {
+            state.progressPct = pct;
+            state.progressText = text;
+            if (onProgress) onProgress(pct, text);
+          });
+
+          const headerRow = parsed.headers;
+          const dataRows = parsed.rows;
           const colInfo = detectColumns(headerRow);
 
           state.fileName = fileName || "SAP_Upload.xlsx";
@@ -4650,6 +4926,7 @@
           getDecision: getDecision,
           getSavedDecisionCounts: getSavedDecisionCounts,
           getUploadedTotal: getUploadedTotal,
+          readXlsxRows: readXlsxRows,
           loadExcelArrayBuffer: loadExcelArrayBuffer,
           remapColumns: remapColumns,
           classifyDescription: classifyDescription,
@@ -4826,6 +5103,7 @@
               '<p class="welcome-subtitle">Consistent 40-character SAP short and long texts from one offline screen.</p>' +
               '<div class="welcome-actions">' +
                 '<button type="button" class="primary-orange-btn" id="open-new-code-btn">Open a new code</button>' +
+                '<button type="button" class="btn-secondary" id="home-find-code-btn">Find a code <span class="beta-badge">Beta</span></button>' +
                 '<button type="button" class="btn-secondary install-app-btn' + installHiddenClass + '" id="install-app-btn">Install app</button>' +
               '</div>' +
             '</section>' +
@@ -4870,6 +5148,13 @@
           if (openRulesBtn) {
             openRulesBtn.addEventListener("click", function () {
               switchPage("rules");
+            });
+          }
+
+          const homeFindBtn = document.getElementById("home-find-code-btn");
+          if (homeFindBtn) {
+            homeFindBtn.addEventListener("click", function () {
+              switchPage("find");
             });
           }
 
@@ -6587,6 +6872,968 @@
           });
         }
 
+        /* ----- FIND A CODE PAGE (IndexedDB + QSExisting reader + reused drawings) ----- */
+        const findState = {
+          loaded: false,
+          loadingDb: false,
+          catalog: null,
+          uploading: false,
+          progressPct: 0,
+          progressText: "",
+          error: "",
+          storageNote: "",
+          view: "picker", /* "picker" | "search" | "report" */
+          selectedType: "",
+          typeFilter: "",
+          values: {},
+          searchText: ""
+        };
+
+        function formatUpdatedDate(isoStr) {
+          if (!isoStr) return "";
+          const d = new Date(isoStr);
+          if (isNaN(d.getTime())) return String(isoStr);
+          const day = String(d.getDate()).padStart(2, "0");
+          const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+          const mon = months[d.getMonth()];
+          const yr = d.getFullYear();
+          const hh = String(d.getHours()).padStart(2, "0");
+          const mm = String(d.getMinutes()).padStart(2, "0");
+          return day + " " + mon + " " + yr + ", " + hh + ":" + mm;
+        }
+
+        function ensureFindCatalogLoaded(onDone) {
+          if (findState.loaded || findState.loadingDb || !window.QSFindCodeReader) {
+            if (onDone) onDone();
+            return;
+          }
+          findState.loadingDb = true;
+          window.QSFindCodeReader.loadCatalog().then(function (cat) {
+            findState.catalog = cat || null;
+            findState.loaded = true;
+            findState.loadingDb = false;
+            if (onDone) onDone();
+          }).catch(function () {
+            findState.loaded = true;
+            findState.loadingDb = false;
+            if (onDone) onDone();
+          });
+        }
+
+        function getModuleForType(typeName) {
+          const reader = window.QSFindCodeReader;
+          if (!reader) return null;
+          const modId = reader.TYPE_TO_MODULE[typeName];
+          if (!modId) return null;
+          return MODULES.find(function (m) { return m.id === modId; }) || null;
+        }
+
+        function normalizeOptionList(arr) {
+          if (!Array.isArray(arr)) return [];
+          return arr.map(function (opt) {
+            if (opt && typeof opt === "object") {
+              return { value: String(opt.code != null ? opt.code : ""), label: String(opt.label != null ? opt.label : (opt.code || "")) };
+            }
+            return { value: String(opt), label: String(opt) };
+          }).filter(function (o) { return o.value !== ""; });
+        }
+
+        function getFindFieldsForType(typeName, mod) {
+          const reader = window.QSFindCodeReader;
+          const need = (reader && reader.NEED[typeName]) ? reader.NEED[typeName] : null;
+          if (!need) return null;
+
+          const lists = (mod && mod.lists) ? mod.lists : {};
+          const fields = [];
+
+          need.forEach(function (k) {
+            if (k === "material") {
+              const matOpts = normalizeOptionList(lists.material);
+              fields.push({
+                key: "material",
+                label: "Material",
+                required: true,
+                kind: matOpts.length > 0 ? "select" : "text",
+                options: matOpts,
+                placeholder: "Select material"
+              });
+            } else if (k === "head") {
+              const headOpts = normalizeOptionList(lists.type);
+              fields.push({
+                key: "head",
+                label: "Head / type",
+                required: true,
+                kind: headOpts.length > 0 ? "select" : "text",
+                options: headOpts,
+                placeholder: "Select head type"
+              });
+            } else if (k === "dia") {
+              const diaOpts = normalizeOptionList(lists.diameter || lists.size);
+              fields.push({
+                key: "dia",
+                label: "Diameter",
+                required: true,
+                kind: diaOpts.length > 0 ? "select" : "text",
+                options: diaOpts,
+                placeholder: "Select diameter"
+              });
+            } else if (k === "len") {
+              fields.push({
+                key: "len",
+                label: "Length (mm)",
+                required: true,
+                kind: "number",
+                placeholder: "e.g. 50"
+              });
+            } else if (k === "grade") {
+              const gradeOpts = normalizeOptionList(lists.grade);
+              fields.push({
+                key: "grade",
+                label: "Grade",
+                required: true,
+                kind: gradeOpts.length > 0 ? "select" : "text",
+                options: gradeOpts,
+                placeholder: "Select grade"
+              });
+            } else if (k === "number") {
+              fields.push({
+                key: "number",
+                label: "Bearing number",
+                required: true,
+                kind: "text",
+                placeholder: "e.g. 6205-2RS"
+              });
+            } else if (k === "size") {
+              if (typeName === "Cable") {
+                fields.push({
+                  key: "cableSize",
+                  label: "Conductor size (mm2)",
+                  required: true,
+                  kind: lists.size ? "select" : "text",
+                  options: normalizeOptionList(lists.size),
+                  placeholder: "Select size"
+                });
+                fields.push({
+                  key: "cableCores",
+                  label: "Cores",
+                  required: true,
+                  kind: lists.cores ? "select" : "text",
+                  options: normalizeOptionList(lists.cores),
+                  placeholder: "Select cores"
+                });
+              } else if (typeName === "T-bolt clamp") {
+                fields.push({
+                  key: "clampMin",
+                  label: "Min size",
+                  required: true,
+                  kind: "text",
+                  placeholder: "e.g. 35"
+                });
+                fields.push({
+                  key: "clampMax",
+                  label: "Max size",
+                  required: true,
+                  kind: "text",
+                  placeholder: "e.g. 40"
+                });
+                fields.push({
+                  key: "clampUnit",
+                  label: "Unit",
+                  required: false,
+                  kind: "select",
+                  options: normalizeOptionList(lists.unit || ["MM", "IN"]),
+                  noBlank: true,
+                  defaultValue: "MM"
+                });
+              } else {
+                let rawOpts = [];
+                if (mod && lists.inchSize) rawOpts = lists.inchSize;
+                else if (mod && lists.size) rawOpts = lists.size;
+                else if (mod && lists.od) rawOpts = lists.od;
+                else if (mod && lists.diameter) rawOpts = lists.diameter;
+
+                const sizeOpts = normalizeOptionList(rawOpts);
+                const allowCustom = sizeOpts.length > 0;
+                fields.push({
+                  key: "size",
+                  label: typeName === "Stauff / pipe clamp" ? "Pipe OD (mm)" : (typeName === "Drill bit" ? "Size / diameter (mm)" : "Size"),
+                  required: true,
+                  kind: allowCustom ? "select-or-custom" : "text",
+                  options: sizeOpts,
+                  placeholder: allowCustom ? "Select size or type custom" : "e.g. 25 MM, 1/2\", 1/2 X 3/4"
+                });
+              }
+            }
+          });
+
+          if (typeName === "Bolt") {
+            fields.push({
+              key: "thread",
+              label: "Thread (if known)",
+              required: false,
+              kind: "select",
+              options: normalizeOptionList(lists.thread || ["FULL THD", "HALF THD", "QTR THD"]),
+              placeholder: "Any / not set"
+            });
+            fields.push({
+              key: "pitch",
+              label: "Pitch (if known)",
+              required: false,
+              kind: "text",
+              placeholder: "e.g. 1.5"
+            });
+          } else if (typeName === "Screw") {
+            fields.push({
+              key: "material",
+              label: "Material (for near check)",
+              required: false,
+              kind: "select",
+              options: normalizeOptionList(lists.material),
+              placeholder: "Any / not set"
+            });
+            fields.push({
+              key: "head",
+              label: "Head / type (for near check)",
+              required: false,
+              kind: "select",
+              options: normalizeOptionList(lists.type),
+              placeholder: "Any / not set"
+            });
+            fields.push({
+              key: "grade",
+              label: "Grade (for near check)",
+              required: false,
+              kind: "select",
+              options: normalizeOptionList(lists.grade),
+              placeholder: "Any / not set"
+            });
+            fields.push({
+              key: "thread",
+              label: "Thread (if known)",
+              required: false,
+              kind: "select",
+              options: normalizeOptionList(lists.thread || ["FULL THD", "HALF THD", "QTR THD"]),
+              placeholder: "Any / not set"
+            });
+            fields.push({
+              key: "pitch",
+              label: "Pitch (if known)",
+              required: false,
+              kind: "text",
+              placeholder: "e.g. 1"
+            });
+          }
+
+          return fields;
+        }
+
+        function buildQueryFromFindValues(typeName, vals) {
+          const q = Object.assign({}, vals);
+          if (typeName === "Cable") {
+            if (vals.cableSize && vals.cableCores) {
+              q.size = String(vals.cableSize).trim() + "MM2 X " + String(vals.cableCores).trim();
+            } else {
+              q.size = "";
+            }
+          } else if (typeName === "T-bolt clamp") {
+            const minV = String(vals.clampMin || "").trim();
+            const maxV = String(vals.clampMax || "").trim();
+            const unitV = String(vals.clampUnit || "MM").trim();
+            if (minV && maxV) q.size = minV + "-" + maxV + " " + unitV;
+            else if (minV) q.size = minV + " " + unitV;
+            else q.size = "";
+          } else if (vals.size === "__CUSTOM__") {
+            q.size = String(vals.sizeCustom || "").trim();
+          }
+          return q;
+        }
+
+        function buildDrawingValuesForFind(typeName, mod, vals, queryObj) {
+          if (!mod) return {};
+          const rawSize = String(queryObj.size || "").trim();
+          const cleanInch = rawSize.replace(/"/g, "");
+          const sizeParts = cleanInch.split(/\s*[X*×]\s*/i).filter(Boolean);
+          const inList = function (arr, val) {
+            return Array.isArray(arr) && arr.indexOf(val) !== -1;
+          };
+          const lists = mod.lists || {};
+
+          if (mod.id === "bolt" || mod.id === "screw") {
+            return {
+              material: vals.material || "",
+              type: vals.head || "",
+              diameter: vals.dia || "",
+              length: vals.len || "",
+              pitch: vals.pitch || "",
+              thread: vals.thread || "",
+              grade: vals.grade || ""
+            };
+          }
+          if (mod.id === "nut") {
+            return { material: vals.material || "", type: "HEX", diameter: vals.dia || "" };
+          }
+          if (mod.id === "washer") {
+            return { material: vals.material || "", type: "PLAIN", size: vals.dia || "" };
+          }
+          if (mod.id === "bearing") {
+            return { bearingNumber: vals.number || "" };
+          }
+          if (mod.id === "cable") {
+            return { size: vals.cableSize || "", cores: vals.cableCores || "", unit: "MM2" };
+          }
+          if (mod.id === "hose") {
+            return { end1Size: rawSize, end2Size: rawSize };
+          }
+          if (mod.id === "elbow" || mod.id === "nipple" || mod.id === "reducer" || mod.id === "tee" || mod.id === "union") {
+            const s1 = sizeParts[0] || "";
+            const s2 = sizeParts[1] || s1;
+            const s3 = sizeParts[2] || s2;
+            const out = { material: vals.material || "" };
+            if (mod.id === "union") out.sizeUnit = "INCH";
+            if (s1) {
+              if (inList(lists.inchSize, s1)) out.size1 = s1;
+              else { out.size1 = "__OTHER__"; out.size1Other = s1; }
+            }
+            if (s2) {
+              if (inList(lists.inchSize, s2)) out.size2 = s2;
+              else { out.size2 = "__OTHER__"; out.size2Other = s2; }
+            }
+            if (mod.id === "tee" && s3) {
+              if (inList(lists.inchSize, s3)) out.size3 = s3;
+              else { out.size3 = "__OTHER__"; out.size3Other = s3; }
+            }
+            return out;
+          }
+          if (mod.id === "pipe") {
+            const out = { material: vals.material || "", sizeSystem: "INCH" };
+            if (cleanInch) {
+              if (inList(lists.inchSize, cleanInch)) out.inchSize = cleanInch;
+              else { out.inchSize = "__OTHER__"; out.inchSizeOther = cleanInch; }
+            }
+            return out;
+          }
+          if (mod.id === "hosejoint") {
+            const s1 = sizeParts[0] || "";
+            const s2 = sizeParts[1] || s1;
+            const out = { end1Unit: "inch", end2Unit: "inch" };
+            if (s1) {
+              if (inList(lists.inchSize, s1)) out.end1SizeInch = s1;
+              else { out.end1SizeInch = "__OTHER__"; out.end1SizeOther = s1; }
+            }
+            if (s2) {
+              if (inList(lists.inchSize, s2)) out.end2SizeInch = s2;
+              else { out.end2SizeInch = "__OTHER__"; out.end2SizeOther = s2; }
+            }
+            return out;
+          }
+          if (mod.id === "tboltclamp") {
+            return { unit: vals.clampUnit || "MM", sizeMin: vals.clampMin || "", sizeMax: vals.clampMax || "" };
+          }
+          if (mod.id === "ubolt") {
+            const out = { kind: "U-BOLT" };
+            if (cleanInch) {
+              if (inList(lists.inchSize, cleanInch)) out.boltPipeSize = cleanInch;
+              else { out.boltPipeSize = "__OTHER__"; out.boltPipeSizeOther = cleanInch; }
+            }
+            return out;
+          }
+          if (mod.id === "stauffclamp") {
+            const odNum = rawSize.replace(/MM$/i, "").trim();
+            const odOpts = normalizeOptionList(lists.od).map(function (o) { return o.value; });
+            if (!odNum) return {};
+            if (odOpts.indexOf(odNum) !== -1) return { od: odNum };
+            return { od: "__OTHER__", odOther: odNum };
+          }
+          if (mod.id === "drillbit") {
+            const parts = rawSize.replace(/MM$/i, "").split(/\s*[X*×]\s*/i).filter(Boolean);
+            return { diameter: parts[0] || "", length: parts[1] || "" };
+          }
+          if (mod.id === "sandpaper") {
+            const gm = String(findState.searchText || "").toUpperCase().match(/\bP?\s*(\d{2,3})\b/);
+            return gm ? { grit: "P" + gm[1] } : {};
+          }
+          return {};
+        }
+
+        function renderFindDrawing(mod, typeName, queryObj, hostEl) {
+          if (!hostEl) return;
+          if (!mod || typeof mod.buildDrawingSvg !== "function") {
+            hostEl.innerHTML = "";
+            hostEl.style.display = "none";
+            return;
+          }
+          hostEl.style.display = "";
+          try {
+            const dVals = buildDrawingValuesForFind(typeName, mod, findState.values, queryObj);
+            const label = typeName.toUpperCase() + (queryObj.size ? (" " + queryObj.size) : (queryObj.dia ? (" " + queryObj.dia) : ""));
+            const svg = mod.buildDrawingSvg(dVals, label);
+            hostEl.innerHTML =
+              '<p class="name-card-title" style="margin-bottom:8px;">Drawing preview (' + escHtml(mod.name) + ')</p>' +
+              '<div class="drawing-frame">' + svg + '</div>';
+          } catch (err) {
+            hostEl.innerHTML = '<p class="placeholder-text">Fill the boxes above to preview the drawing.</p>';
+          }
+        }
+
+        function renderResultCardHtml(rec, badgeKind, badgeLabel, noteText, noteClass) {
+          const cardCls = badgeKind ? (" is-" + badgeKind) : "";
+          const badgeHtml = badgeLabel
+            ? '<span class="find-badge' + (badgeKind ? ' is-' + badgeKind : '') + '">' + escHtml(badgeLabel) + '</span>'
+            : '';
+          const metaParts = [];
+          if (rec.t) metaParts.push("MTyp: " + rec.t);
+          if (rec.g) metaParts.push("Group: " + rec.g);
+          if (rec.o && rec.o.thread) metaParts.push("Thread: " + rec.o.thread);
+          if (rec.o && rec.o.pitch) metaParts.push("Pitch: " + rec.o.pitch);
+          const metaHtml = metaParts.length > 0 ? '<div class="find-meta-tags">' + escHtml(metaParts.join(" · ")) + '</div>' : '';
+          const longHtml = rec.l ? '<p class="find-long-text">' + escHtml(rec.l) + '</p>' : '';
+          const noteHtml = noteText
+            ? '<div class="find-note-box' + (noteClass ? ' is-' + noteClass : '') + '">' + escHtml(noteText) + '</div>'
+            : '';
+          return (
+            '<div class="find-result-card' + cardCls + '">' +
+              '<div class="find-result-top">' +
+                '<span class="find-code-num">' + escHtml(rec.m) + '</span>' +
+                '<div style="display:flex;align-items:center;gap:8px;">' +
+                  badgeHtml +
+                  '<button type="button" class="find-copy-btn" data-copy-code="' + escHtml(rec.m) + '">Copy</button>' +
+                '</div>' +
+              '</div>' +
+              '<p class="find-short-text">' + escHtml(rec.d || "(No description)") + '</p>' +
+              longHtml +
+              metaHtml +
+              noteHtml +
+            '</div>'
+          );
+        }
+
+        function attachCopyHandlers(container) {
+          container.querySelectorAll(".find-copy-btn[data-copy-code]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const code = btn.getAttribute("data-copy-code") || "";
+              if (!code) return;
+              const markCopied = function () {
+                btn.textContent = "Copied";
+                setTimeout(function () { btn.textContent = "Copy"; }, 1200);
+              };
+              if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                navigator.clipboard.writeText(code).then(markCopied).catch(markCopied);
+              } else {
+                const ta = document.createElement("textarea");
+                ta.value = code;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand("copy"); } catch (err) {}
+                document.body.removeChild(ta);
+                markCopied();
+              }
+            });
+          });
+        }
+
+        function updateFindResultsUi() {
+          const reader = window.QSFindCodeReader;
+          const resultsEl = document.getElementById("find-results-mount");
+          const drawingEl = document.getElementById("find-drawing-mount");
+          if (!resultsEl || !reader) return;
+
+          const typeName = findState.selectedType;
+          const mod = getModuleForType(typeName);
+          const fields = getFindFieldsForType(typeName, mod);
+          const queryObj = buildQueryFromFindValues(typeName, findState.values);
+
+          if (drawingEl) {
+            renderFindDrawing(mod, typeName, queryObj, drawingEl);
+          }
+
+          if (!findState.catalog || !Array.isArray(findState.catalog.items)) {
+            resultsEl.innerHTML = '<div class="find-not-found">Upload the SAP Excel (.xlsx) list above to search existing codes.</div>';
+            return;
+          }
+
+          if (!fields) {
+            const qText = String(findState.searchText || "").trim();
+            if (!qText) {
+              resultsEl.innerHTML = '<p class="placeholder-text">Type words or sizes in any order. Small spelling mistakes in words are allowed; numbers and sizes must match exactly.</p>';
+              return;
+            }
+            const hits = reader.searchByText(findState.catalog.items, typeName === "Other" ? "Other" : typeName, qText, 10);
+            if (hits.length === 0) {
+              resultsEl.innerHTML = '<div class="find-not-found">Check once more before opening a new code</div>';
+              return;
+            }
+            resultsEl.innerHTML =
+              '<p class="find-group-title">Matches (' + hits.length + (hits.length === 10 ? ", max 10 shown" : "") + ')</p>' +
+              hits.map(function (h) {
+                return renderResultCardHtml(h.rec, h.exactWords ? "exact" : "", h.exactWords ? "Exact words" : "Text match", "", "");
+              }).join("");
+            attachCopyHandlers(resultsEl);
+            return;
+          }
+
+          const requiredKeys = reader.NEED[typeName] || [];
+          const hasAnyInput = Object.keys(queryObj).some(function (k) {
+            if (k === "clampUnit" || k === "sizeCustom") return false;
+            return String(queryObj[k] || "").trim() !== "";
+          });
+          if (!hasAnyInput) {
+            resultsEl.innerHTML = '<p class="placeholder-text">Fill the boxes above to search ' + escHtml(typeName) + ' codes.</p>';
+            return;
+          }
+
+          const res = reader.matchStructured(findState.catalog.items, typeName, queryObj);
+          const parts = [];
+          const missingReq = requiredKeys.filter(function (k) { return !String(queryObj[k] || "").trim(); });
+          if (missingReq.length > 0) {
+            parts.push('<p class="placeholder-text">Fill all required boxes (' + escHtml(missingReq.join(", ")) + ') for an exact check.</p>');
+          }
+
+          if (res.exact.length > 0) {
+            parts.push(
+              '<p class="find-group-title">Exact match (' + res.exact.length + ')</p>' +
+              res.exact.map(function (entry) {
+                return renderResultCardHtml(entry.rec, "exact", "Exact", entry.note || "", entry.note ? "check" : "");
+              }).join("")
+            );
+          }
+
+          if (res.near.length > 0) {
+            parts.push(
+              '<p class="find-group-title">Near match — Ask an engineer before using it (' + res.near.length + ')</p>' +
+              res.near.map(function (entry) {
+                const msg = entry.diffs.join(" · ") + " — " + entry.warning;
+                return renderResultCardHtml(entry.rec, "near", "Near", msg, "near");
+              }).join("")
+            );
+          }
+
+          if (res.sameNumber && res.sameNumber.length > 0) {
+            parts.push(
+              '<p class="find-group-title">Same number, check the ending (' + res.sameNumber.length + ')</p>' +
+              res.sameNumber.map(function (entry) {
+                return renderResultCardHtml(entry.rec, "near", "Check ending", entry.note || "Same base number — check the ending", "near");
+              }).join("")
+            );
+          }
+
+          if (res.check.length > 0) {
+            parts.push(
+              '<p class="find-group-title">Check this one (' + res.check.length + ')</p>' +
+              res.check.map(function (entry) {
+                return renderResultCardHtml(entry.rec, "check", "Check this one", entry.reason, "check");
+              }).join("")
+            );
+          }
+
+          if (res.notFound) {
+            parts.push('<div class="find-not-found">' + escHtml(res.notFoundMessage) + '</div>');
+          }
+
+          resultsEl.innerHTML = parts.join("");
+          attachCopyHandlers(resultsEl);
+        }
+
+        function handleFindExcelFile(file) {
+          if (!file || !window.QSFindCodeReader) return;
+          findState.uploading = true;
+          findState.error = "";
+          findState.storageNote = "";
+          findState.progressPct = 5;
+          findState.progressText = "Opening Excel file...";
+          renderFindPage();
+
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            QSExisting.readXlsxRows(ev.target.result, function (pct, text) {
+              findState.progressPct = pct;
+              findState.progressText = text;
+              const lbl = document.getElementById("find-progress-label");
+              const pctEl = document.getElementById("find-progress-pct");
+              const fillEl = document.getElementById("find-progress-fill");
+              if (lbl) lbl.textContent = text;
+              if (pctEl) pctEl.textContent = pct + "%";
+              if (fillEl) fillEl.style.width = pct + "%";
+            }).then(function (parsed) {
+              const cat = window.QSFindCodeReader.processRows(parsed.headers, parsed.rows, file.name);
+              return window.QSFindCodeReader.saveCatalog(cat).then(function (saveRes) {
+                findState.catalog = cat;
+                findState.loaded = true;
+                findState.uploading = false;
+                findState.progressPct = 100;
+                findState.progressText = "Done";
+                if (!saveRes.savedToIndexedDB) {
+                  findState.storageNote = "Browser blocked IndexedDB storage; list is kept only until you close this page.";
+                }
+                renderFindPage();
+                attachCardTouchLift(pageRoot);
+              });
+            }).catch(function (err) {
+              findState.uploading = false;
+              findState.error = "Could not read file: " + (err && err.message ? err.message : "Invalid .xlsx file");
+              renderFindPage();
+            });
+          };
+          reader.onerror = function () {
+            findState.uploading = false;
+            findState.error = "Could not read file from device.";
+            renderFindPage();
+          };
+          reader.readAsArrayBuffer(file);
+        }
+
+        function renderFindHeaderCardHtml() {
+          const cat = findState.catalog;
+          const updatedLine = cat
+            ? '<p class="find-meta-line" id="find-updated-line">List updated: ' + escHtml(formatUpdatedDate(cat.updatedAt)) + '</p>' +
+              '<p class="find-sub-meta">File: ' + escHtml(cat.fileName) + ' · ' + cat.uniqueCount.toLocaleString() + ' unique codes (' + cat.rowCount.toLocaleString() + ' rows read' + (cat.duplicateRowsMerged > 0 ? ', ' + cat.duplicateRowsMerged.toLocaleString() + ' duplicate rows merged' : '') + ')</p>'
+            : '<p class="find-meta-line" id="find-updated-line">No SAP list uploaded yet.</p>';
+
+          return (
+            '<section class="card card-stagger" style="--card-index: 0;">' +
+              '<h1 class="placeholder-title">Find a code <span class="beta-badge">Beta</span></h1>' +
+              '<p class="find-beta-note">Beta: check the code in SAP before using it.</p>' +
+              '<p class="placeholder-text">Checks your SAP Excel list offline on this device (IndexedDB). Nothing leaves your phone.</p>' +
+              updatedLine +
+              '<div class="find-header-actions">' +
+                '<button type="button" class="existing-upload-btn" id="find-upload-btn">' + (cat ? 'Replace SAP Excel (.xlsx)' : 'Upload SAP Excel (.xlsx)') + '</button>' +
+                '<input type="file" id="find-file-input" class="existing-file-input" accept=".xlsx" />' +
+                (cat ? '<button type="button" class="btn-secondary" id="find-report-btn">Reading report</button>' : '') +
+              '</div>' +
+              (findState.storageNote ? '<p class="existing-error-note">' + escHtml(findState.storageNote) + '</p>' : '') +
+              (findState.error ? '<p class="existing-error-note" id="find-error-note">' + escHtml(findState.error) + '</p>' : '') +
+            '</section>' +
+            (findState.uploading
+              ? '<section class="card">' +
+                  '<div class="progress-header">' +
+                    '<h2 class="card-label" id="find-progress-label">' + escHtml(findState.progressText) + '</h2>' +
+                    '<span class="progress-percent" id="find-progress-pct">' + findState.progressPct + '%</span>' +
+                  '</div>' +
+                  '<div class="progress-track">' +
+                    '<div class="progress-fill is-grown" id="find-progress-fill" style="width:' + findState.progressPct + '%;"></div>' +
+                  '</div>' +
+                '</section>'
+              : '')
+          );
+        }
+
+        function bindFindUploadAndReport() {
+          const uploadBtn = document.getElementById("find-upload-btn");
+          const fileInput = document.getElementById("find-file-input");
+          if (uploadBtn && fileInput) {
+            uploadBtn.addEventListener("click", function () {
+              fileInput.value = "";
+              fileInput.click();
+            });
+            fileInput.addEventListener("change", function () {
+              const file = fileInput.files && fileInput.files[0];
+              if (file) handleFindExcelFile(file);
+            });
+          }
+          const reportBtn = document.getElementById("find-report-btn");
+          if (reportBtn) {
+            reportBtn.addEventListener("click", function () {
+              findState.view = "report";
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            });
+          }
+        }
+
+        function renderFindPage() {
+          pageRoot.classList.remove("is-item-layout");
+          if (!window.QSFindCodeReader) {
+            pageRoot.innerHTML = '<section class="card"><p class="placeholder-text">Find a code reader file did not load.</p></section>';
+            return;
+          }
+
+          if (!findState.loaded && !findState.loadingDb) {
+            ensureFindCatalogLoaded(function () {
+              if (currentPage === "find") {
+                renderFindPage();
+                attachCardTouchLift(pageRoot);
+              }
+            });
+          }
+
+          const reader = window.QSFindCodeReader;
+          const cat = findState.catalog;
+
+          /* ----- VIEW: READING REPORT ----- */
+          if (findState.view === "report" && cat) {
+            const stCounts = cat.countsByStatus || {};
+            const typeRows = Object.keys(cat.countsByType || {}).map(function (k) {
+              return cat.countsByType[k];
+            }).sort(function (a, b) {
+              return b.total - a.total;
+            });
+
+            const colInfo = cat.columnMap || {};
+            const matchedCols = [
+              "Material: " + (colInfo.mat || "—"),
+              "Description: " + (colInfo.desc || "—"),
+              "MTyp: " + (colInfo.mtyp || "—"),
+              "Matl Group: " + (colInfo.matlGroup || "(not found)"),
+              "Long Text: " + (colInfo.longText || "(not found)")
+            ].join(" · ");
+
+            pageRoot.innerHTML =
+              '<div class="item-header card-stagger" style="--card-index: 0;">' +
+                '<button type="button" class="back-btn" id="find-report-back-btn" aria-label="Back to Find a code">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                    '<path d="M15 18l-6-6 6-6"></path>' +
+                  '</svg>' +
+                '</button>' +
+                '<h1 class="item-screen-title">Reading report</h1>' +
+              '</div>' +
+
+              '<section class="card card-stagger" style="--card-index: 1;">' +
+                '<p class="find-meta-line" style="margin-top:0;">List updated: ' + escHtml(formatUpdatedDate(cat.updatedAt)) + '</p>' +
+                '<p class="find-sub-meta">File: ' + escHtml(cat.fileName) + ' · Out of ' + cat.uniqueCount.toLocaleString() + ' unique codes (' + cat.rowCount.toLocaleString() + ' rows read, ' + (cat.duplicateRowsMerged || 0).toLocaleString() + ' duplicates merged)</p>' +
+                '<p class="find-sub-meta">' + escHtml(matchedCols) + '</p>' +
+              '</section>' +
+
+              '<div class="find-report-grid card-stagger" style="--card-index: 2;">' +
+                reader.STATUS_LIST.map(function (stName) {
+                  return (
+                    '<section class="card stat-card">' +
+                      '<h2 class="card-label">' + escHtml(stName) + '</h2>' +
+                      '<p class="stat-value">' + Number(stCounts[stName] || 0).toLocaleString() + '</p>' +
+                    '</section>'
+                  );
+                }).join("") +
+                '<section class="card stat-card">' +
+                  '<h2 class="card-label">Total codes</h2>' +
+                  '<p class="stat-value">' + cat.uniqueCount.toLocaleString() + '</p>' +
+                '</section>' +
+              '</div>' +
+
+              '<section class="card card-stagger" style="--card-index: 3;">' +
+                '<h2 class="name-card-title" style="margin-bottom:10px;">Counts per type</h2>' +
+                '<div class="find-table-wrap">' +
+                  '<table class="find-table">' +
+                    '<thead><tr>' +
+                      '<th>Type</th><th>Total</th><th>Read</th><th>Missing info</th><th>Long disagrees</th><th>No rule yet</th><th>Excluded</th>' +
+                    '</tr></thead>' +
+                    '<tbody>' +
+                      typeRows.map(function (row) {
+                        const clickable = row.Excluded < row.total;
+                        return (
+                          '<tr' + (clickable ? ' class="is-clickable" data-report-type="' + escHtml(row.type) + '"' : '') + '>' +
+                            '<td><strong>' + escHtml(row.type) + '</strong></td>' +
+                            '<td>' + row.total.toLocaleString() + '</td>' +
+                            '<td>' + row["Read"].toLocaleString() + '</td>' +
+                            '<td>' + row["Missing info"].toLocaleString() + '</td>' +
+                            '<td>' + row["Long text disagrees"].toLocaleString() + '</td>' +
+                            '<td>' + row["No rule yet"].toLocaleString() + '</td>' +
+                            '<td>' + row["Excluded"].toLocaleString() + '</td>' +
+                          '</tr>'
+                        );
+                      }).join("") +
+                    '</tbody>' +
+                  '</table>' +
+                '</div>' +
+              '</section>';
+
+            document.getElementById("find-report-back-btn").addEventListener("click", function () {
+              findState.view = "picker";
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            });
+
+            pageRoot.querySelectorAll("tr[data-report-type]").forEach(function (tr) {
+              tr.addEventListener("click", function () {
+                const tName = tr.getAttribute("data-report-type");
+                if (tName) {
+                  findState.selectedType = tName;
+                  findState.values = {};
+                  findState.searchText = "";
+                  findState.view = "search";
+                  renderFindPage();
+                  attachCardTouchLift(pageRoot);
+                }
+              });
+            });
+            return;
+          }
+
+          /* ----- VIEW: ITEM TYPE SEARCH ----- */
+          if (findState.view === "search" && findState.selectedType) {
+            const typeName = findState.selectedType;
+            const mod = getModuleForType(typeName);
+            const fields = getFindFieldsForType(typeName, mod);
+
+            if (fields) {
+              fields.forEach(function (f) {
+                if (f.defaultValue !== undefined && findState.values[f.key] === undefined) {
+                  findState.values[f.key] = f.defaultValue;
+                }
+              });
+            }
+
+            const formHtml = fields
+              ? '<div class="fields-grid">' +
+                  fields.map(function (f) {
+                    const val = findState.values[f.key] != null ? String(findState.values[f.key]) : "";
+                    const tagHtml = f.required
+                      ? '<span class="field-tag is-required">Required</span>'
+                      : '<span class="field-tag is-optional">Optional</span>';
+                    let ctrlHtml = "";
+                    if (f.kind === "select" || f.kind === "select-or-custom") {
+                      const opts = f.noBlank ? [] : ['<option value="">' + escHtml(f.placeholder || "Select") + '</option>'];
+                      (f.options || []).forEach(function (opt) {
+                        opts.push('<option value="' + escHtml(opt.value) + '"' + (val === opt.value ? " selected" : "") + '>' + escHtml(opt.label) + '</option>');
+                      });
+                      if (f.kind === "select-or-custom") {
+                        opts.push('<option value="__CUSTOM__"' + (val === "__CUSTOM__" ? " selected" : "") + '>Custom size (type it)...</option>');
+                      }
+                      ctrlHtml = '<select class="field-control find-field-input" data-field-key="' + escHtml(f.key) + '">' + opts.join("") + '</select>';
+                      if (f.kind === "select-or-custom") {
+                        const cVal = findState.values.sizeCustom || "";
+                        ctrlHtml += '<div class="find-custom-row" id="find-custom-size-wrap" style="display:' + (val === "__CUSTOM__" ? "block" : "none") + ';">' +
+                          '<input type="text" class="field-control find-field-input" data-field-key="sizeCustom" value="' + escHtml(cVal) + '" placeholder="e.g. 1/2 X 3/4, 25 MM, 35-40" />' +
+                        '</div>';
+                      }
+                    } else {
+                      ctrlHtml = '<input type="' + (f.kind === "number" ? "number" : "text") + '" step="any" class="field-control find-field-input" data-field-key="' + escHtml(f.key) + '" value="' + escHtml(val) + '" placeholder="' + escHtml(f.placeholder || "") + '" />';
+                    }
+                    return (
+                      '<div class="field-group">' +
+                        '<div class="field-label-row">' +
+                          '<label class="field-label">' + escHtml(f.label) + '</label>' +
+                          tagHtml +
+                        '</div>' +
+                        ctrlHtml +
+                      '</div>'
+                    );
+                  }).join("") +
+                '</div>'
+              : '<div class="field-group">' +
+                  '<label class="field-label" for="find-text-search-input">Search ' + escHtml(typeName) + ' (word order does not matter)</label>' +
+                  '<input type="search" id="find-text-search-input" class="field-control" value="' + escHtml(findState.searchText) + '" placeholder="e.g. gate valve 2&quot;, brass bushing 1/2" />' +
+                '</div>';
+
+            const showDrawingBox = mod && typeof mod.buildDrawingSvg === "function";
+
+            pageRoot.innerHTML =
+              '<div class="item-header card-stagger" style="--card-index: 0;">' +
+                '<button type="button" class="back-btn" id="find-search-back-btn" aria-label="Back to item types">' +
+                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                    '<path d="M15 18l-6-6 6-6"></path>' +
+                  '</svg>' +
+                '</button>' +
+                '<h1 class="item-screen-title">' + escHtml(typeName) + '</h1>' +
+              '</div>' +
+
+              '<section class="card card-stagger" style="--card-index: 1;">' +
+                formHtml +
+              '</section>' +
+
+              (showDrawingBox ? '<section class="card card-stagger" id="find-drawing-mount" style="--card-index: 2;"></section>' : '') +
+
+              '<section class="card find-results-section card-stagger" id="find-results-mount" style="--card-index: 3;"></section>';
+
+            document.getElementById("find-search-back-btn").addEventListener("click", function () {
+              findState.view = "picker";
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            });
+
+            if (fields) {
+              pageRoot.querySelectorAll(".find-field-input").forEach(function (el) {
+                const evtName = el.tagName === "SELECT" ? "change" : "input";
+                el.addEventListener(evtName, function () {
+                  const key = el.getAttribute("data-field-key");
+                  findState.values[key] = el.value;
+                  if (key === "size") {
+                    const cw = document.getElementById("find-custom-size-wrap");
+                    if (cw) cw.style.display = el.value === "__CUSTOM__" ? "block" : "none";
+                  }
+                  updateFindResultsUi();
+                });
+              });
+            } else {
+              const tInput = document.getElementById("find-text-search-input");
+              if (tInput) {
+                tInput.addEventListener("input", function () {
+                  findState.searchText = tInput.value;
+                  updateFindResultsUi();
+                });
+              }
+            }
+
+            updateFindResultsUi();
+            return;
+          }
+
+          /* ----- VIEW: PICKER (UPLOAD + TYPE GRID) ----- */
+          const allTypes = reader.getSelectableTypes();
+          const filterQ = String(findState.typeFilter || "").trim().toLowerCase();
+          const filteredTypes = allTypes.filter(function (name) {
+            return !filterQ || name.toLowerCase().indexOf(filterQ) !== -1;
+          });
+
+          pageRoot.innerHTML =
+            renderFindHeaderCardHtml() +
+            '<div class="rules-search-wrap card-stagger" style="--card-index: 1;">' +
+              '<svg class="rules-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<circle cx="11" cy="11" r="7"></circle>' +
+                '<path d="m20 20-4-4"></path>' +
+              '</svg>' +
+              '<input id="find-type-filter-input" type="search" class="rules-search-input" value="' + escHtml(findState.typeFilter) + '" placeholder="Pick an item type: Bolt, Valve, Bearing, Other..." aria-label="Filter item types" />' +
+            '</div>' +
+            '<section class="card card-stagger" style="--card-index: 2;">' +
+              '<h2 class="name-card-title" style="margin-bottom:12px;">Pick an item type</h2>' +
+              '<div class="find-type-grid" id="find-type-grid">' +
+                filteredTypes.map(function (tName) {
+                  const hasRule = Boolean(reader.NEED[tName]);
+                  const tStats = (cat && cat.countsByType && cat.countsByType[tName]) ? cat.countsByType[tName] : null;
+                  const activeCount = tStats ? (tStats.total - (tStats["Excluded"] || 0)) : null;
+                  const meta = activeCount !== null
+                    ? (activeCount.toLocaleString() + " codes · " + (hasRule ? "exact check" : "text search"))
+                    : (hasRule ? "exact check" : "text search");
+                  return (
+                    '<button type="button" class="find-type-btn" data-find-type="' + escHtml(tName) + '">' +
+                      '<span class="find-type-name">' + escHtml(tName) + '</span>' +
+                      '<span class="find-type-meta">' + escHtml(meta) + '</span>' +
+                    '</button>'
+                  );
+                }).join("") +
+              '</div>' +
+            '</section>';
+
+          bindFindUploadAndReport();
+
+          const filterInput = document.getElementById("find-type-filter-input");
+          if (filterInput) {
+            filterInput.addEventListener("input", function () {
+              findState.typeFilter = filterInput.value;
+              const q = filterInput.value.trim().toLowerCase();
+              const grid = document.getElementById("find-type-grid");
+              if (!grid) return;
+              grid.querySelectorAll(".find-type-btn").forEach(function (btn) {
+                const nm = (btn.getAttribute("data-find-type") || "").toLowerCase();
+                btn.style.display = (!q || nm.indexOf(q) !== -1) ? "" : "none";
+              });
+            });
+          }
+
+          pageRoot.querySelectorAll(".find-type-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const tName = btn.getAttribute("data-find-type");
+              if (tName) {
+                findState.selectedType = tName;
+                findState.values = {};
+                findState.searchText = "";
+                findState.view = "search";
+                renderFindPage();
+                attachCardTouchLift(pageRoot);
+              }
+            });
+          });
+        }
+
         function switchPage(pageId) {
           currentPage = pageId;
           cancelCountAnimations();
@@ -6611,6 +7858,9 @@
 
           if (pageId === "home") {
             renderHomePage();
+          } else if (pageId === "find") {
+            findState.view = "picker";
+            renderFindPage();
           } else if (pageId === "rules") {
             renderRulesPage();
           } else if (pageId === "export") {
