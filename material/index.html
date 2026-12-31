@@ -22,6 +22,7 @@
       };
     </script>
     <script type="module" src="/src/scultaViewer.ts"></script>
+    <script type="module" src="/src/material/findCodeAuth.ts"></script>
     <link rel="stylesheet" href="/qsk/qsk-themes.css" />
     <script>
       (function () {
@@ -2155,6 +2156,47 @@
         font-size: 13px;
         font-weight: 700;
         color: var(--warn-orange);
+      }
+      .find-login-card {
+        max-width: 460px;
+        width: 100%;
+        margin: 12px auto 0 auto;
+      }
+      .find-login-form {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 16px;
+      }
+      .find-login-error {
+        margin: 12px 0 0 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 700;
+        background-color: var(--warn-orange-bg);
+        color: var(--warn-orange);
+        overflow-wrap: anywhere;
+      }
+      .find-auth-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .find-auth-email {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-muted);
+        overflow-wrap: anywhere;
+      }
+      .find-sync-line {
+        margin: 6px 0 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
       }
       .find-header-actions {
         display: flex;
@@ -6878,16 +6920,103 @@
           loadingDb: false,
           catalog: null,
           uploading: false,
+          syncing: false,
+          syncNote: "",
+          lastSyncCheckUserId: "",
           progressPct: 0,
           progressText: "",
           error: "",
           storageNote: "",
+          authReady: false,
+          authSubscribed: false,
+          authBusy: false,
+          authError: "",
+          user: null,
           view: "picker", /* "picker" | "search" | "report" */
           selectedType: "",
           typeFilter: "",
           values: {},
           searchText: ""
         };
+
+        function clearFindSessionLocalData() {
+          findState.catalog = null;
+          findState.loaded = false;
+          findState.loadingDb = false;
+          findState.uploading = false;
+          findState.syncing = false;
+          findState.syncNote = "";
+          findState.lastSyncCheckUserId = "";
+          findState.error = "";
+          findState.storageNote = "";
+          findState.progressPct = 0;
+          findState.progressText = "";
+          findState.view = "picker";
+          findState.selectedType = "";
+          findState.values = {};
+          findState.searchText = "";
+          if (window.QSFindCodeReader && typeof window.QSFindCodeReader.clearCatalog === "function") {
+            return window.QSFindCodeReader.clearCatalog();
+          }
+          return Promise.resolve({ clearedFromIndexedDB: false });
+        }
+
+        function bindFindAuth() {
+          if (findState.authSubscribed) return;
+          const auth = window.QSFindCodeAuth;
+          if (!auth) return;
+          findState.authSubscribed = true;
+
+          if (!auth.isConfigured()) {
+            findState.user = null;
+            findState.authReady = true;
+            return;
+          }
+
+          auth.onAuthChange(function (nextUser) {
+            const prevId = findState.user ? findState.user.id : "";
+            const nextId = nextUser ? nextUser.id : "";
+            findState.user = nextUser || null;
+            findState.authReady = true;
+            if (!nextUser && prevId) {
+              clearFindSessionLocalData().then(function () {
+                if (currentPage === "find") {
+                  renderFindPage();
+                  attachCardTouchLift(pageRoot);
+                }
+              });
+              return;
+            }
+            if (prevId !== nextId && currentPage === "find") {
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            }
+          });
+
+          auth.getCurrentUser().then(function (u) {
+            findState.user = u || null;
+            findState.authReady = true;
+            if (currentPage === "find") {
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            }
+          }).catch(function () {
+            findState.user = null;
+            findState.authReady = true;
+            if (currentPage === "find") {
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            }
+          });
+        }
+
+        window.addEventListener("qs-find-auth-ready", function () {
+          bindFindAuth();
+          if (currentPage === "find") {
+            renderFindPage();
+            attachCardTouchLift(pageRoot);
+          }
+        });
 
         function formatUpdatedDate(isoStr) {
           if (!isoStr) return "";
@@ -6909,6 +7038,12 @@
           }
           findState.loadingDb = true;
           window.QSFindCodeReader.loadCatalog().then(function (cat) {
+            if (!findState.user) {
+              findState.catalog = null;
+              findState.loaded = false;
+              findState.loadingDb = false;
+              return;
+            }
             findState.catalog = cat || null;
             findState.loaded = true;
             findState.loadingDb = false;
@@ -6917,6 +7052,117 @@
             findState.loaded = true;
             findState.loadingDb = false;
             if (onDone) onDone();
+          });
+        }
+
+        function isRemoteFileNewer(localCat, remoteMeta) {
+          if (!localCat) return true;
+          if (!remoteMeta || !remoteMeta.found) return false;
+          const remoteTs = remoteMeta.updatedAt ? Date.parse(remoteMeta.updatedAt) : NaN;
+          const localTs = localCat.remoteUpdatedAt ? Date.parse(localCat.remoteUpdatedAt) : NaN;
+          if (!localCat.remoteUpdatedAt) return true;
+          if (isFinite(remoteTs) && isFinite(localTs)) {
+            if (remoteTs > localTs) return true;
+            if (remoteTs === localTs && remoteMeta.size != null && localCat.remoteSize != null && remoteMeta.size !== localCat.remoteSize) {
+              return true;
+            }
+            return false;
+          }
+          return Boolean(remoteMeta.updatedAt && remoteMeta.updatedAt !== localCat.remoteUpdatedAt);
+        }
+
+        function updateFindProgressDom(pct, text) {
+          findState.progressPct = pct;
+          findState.progressText = text;
+          const lbl = document.getElementById("find-progress-label");
+          const pctEl = document.getElementById("find-progress-pct");
+          const fillEl = document.getElementById("find-progress-fill");
+          if (lbl) lbl.textContent = text;
+          if (pctEl) pctEl.textContent = pct + "%";
+          if (fillEl) fillEl.style.width = pct + "%";
+        }
+
+        function parseAndStoreFindBuffer(arrayBuffer, fileName, remoteMeta, expectedUserId) {
+          return QSExisting.readXlsxRows(arrayBuffer, function (pct, text) {
+            updateFindProgressDom(pct, text);
+          }).then(function (parsed) {
+            if (!findState.user || findState.user.id !== expectedUserId) {
+              return null;
+            }
+            const cat = window.QSFindCodeReader.processRows(parsed.headers, parsed.rows, fileName || "list.xlsx");
+            cat.remoteUpdatedAt = (remoteMeta && remoteMeta.updatedAt) ? remoteMeta.updatedAt : "";
+            cat.remoteSize = (remoteMeta && remoteMeta.size != null) ? remoteMeta.size : null;
+            cat.source = "supabase";
+            return window.QSFindCodeReader.saveCatalog(cat).then(function (saveRes) {
+              if (!findState.user || findState.user.id !== expectedUserId) {
+                return window.QSFindCodeReader.clearCatalog().then(function () { return null; });
+              }
+              findState.catalog = cat;
+              findState.loaded = true;
+              if (!saveRes.savedToIndexedDB) {
+                findState.storageNote = "Browser blocked IndexedDB storage; list is kept only until you close this page.";
+              }
+              return cat;
+            });
+          });
+        }
+
+        function syncFindCatalogFromSupabase(force) {
+          const auth = window.QSFindCodeAuth;
+          if (!auth || !auth.isConfigured() || !findState.user || !window.QSFindCodeReader) return;
+          if (findState.syncing || findState.uploading) return;
+          const uid = findState.user.id;
+          if (!force && findState.lastSyncCheckUserId === uid) return;
+
+          findState.lastSyncCheckUserId = uid;
+          findState.syncing = true;
+          findState.error = "";
+          findState.syncNote = "Checking online list...";
+          if (currentPage === "find") renderFindPage();
+
+          auth.getRemoteFileMeta().then(function (meta) {
+            if (!findState.user || findState.user.id !== uid) return;
+            if (!meta.found && !findState.catalog) {
+              /* No metadata returned from list(): try direct download once */
+              findState.progressPct = 5;
+              findState.progressText = "Downloading Excel list...";
+              if (currentPage === "find") renderFindPage();
+              return auth.downloadListFile().then(function (buf) {
+                return parseAndStoreFindBuffer(buf, meta.name || "list.xlsx", meta, uid).then(function (saved) {
+                  if (saved) findState.syncNote = "Downloaded online list.";
+                });
+              });
+            }
+            if (!meta.found && findState.catalog) {
+              findState.syncNote = "Using saved device copy.";
+              return;
+            }
+            if (!force && !isRemoteFileNewer(findState.catalog, meta)) {
+              findState.syncNote = "List is up to date on this device.";
+              return;
+            }
+            findState.progressPct = 5;
+            findState.progressText = "Downloading newer Excel list...";
+            if (currentPage === "find") renderFindPage();
+            return auth.downloadListFile().then(function (buf) {
+              return parseAndStoreFindBuffer(buf, meta.name || "list.xlsx", meta, uid).then(function (saved) {
+                if (saved) findState.syncNote = "Updated from online list.";
+              });
+            });
+          }).catch(function (err) {
+            if (!findState.user || findState.user.id !== uid) return;
+            if (findState.catalog) {
+              findState.syncNote = "Could not check online list; using saved device copy.";
+            } else {
+              findState.syncNote = "";
+              findState.error = "Could not load the online list: " + (err && err.message ? err.message : "Download failed.");
+            }
+          }).finally(function () {
+            findState.syncing = false;
+            if (currentPage === "find") {
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            }
           });
         }
 
@@ -7349,7 +7595,7 @@
           }
 
           if (!findState.catalog || !Array.isArray(findState.catalog.items)) {
-            resultsEl.innerHTML = '<div class="find-not-found">Upload the SAP Excel (.xlsx) list above to search existing codes.</div>';
+            resultsEl.innerHTML = '<div class="find-not-found">The SAP Excel list is not loaded yet. Wait for the download to finish or ask the admin to upload it.</div>';
             return;
           }
 
@@ -7436,78 +7682,132 @@
         }
 
         function handleFindExcelFile(file) {
-          if (!file || !window.QSFindCodeReader) return;
+          const auth = window.QSFindCodeAuth;
+          if (!file || !window.QSFindCodeReader || !auth || !auth.canUpload(findState.user)) return;
+          const uid = findState.user.id;
           findState.uploading = true;
           findState.error = "";
           findState.storageNote = "";
+          findState.syncNote = "";
           findState.progressPct = 5;
-          findState.progressText = "Opening Excel file...";
+          findState.progressText = "Checking Excel file...";
           renderFindPage();
 
-          const reader = new FileReader();
-          reader.onload = function (ev) {
-            QSExisting.readXlsxRows(ev.target.result, function (pct, text) {
-              findState.progressPct = pct;
-              findState.progressText = text;
-              const lbl = document.getElementById("find-progress-label");
-              const pctEl = document.getElementById("find-progress-pct");
-              const fillEl = document.getElementById("find-progress-fill");
-              if (lbl) lbl.textContent = text;
-              if (pctEl) pctEl.textContent = pct + "%";
-              if (fillEl) fillEl.style.width = pct + "%";
-            }).then(function (parsed) {
-              const cat = window.QSFindCodeReader.processRows(parsed.headers, parsed.rows, file.name);
-              return window.QSFindCodeReader.saveCatalog(cat).then(function (saveRes) {
-                findState.catalog = cat;
-                findState.loaded = true;
-                findState.uploading = false;
-                findState.progressPct = 100;
-                findState.progressText = "Done";
-                if (!saveRes.savedToIndexedDB) {
-                  findState.storageNote = "Browser blocked IndexedDB storage; list is kept only until you close this page.";
-                }
-                renderFindPage();
-                attachCardTouchLift(pageRoot);
-              });
-            }).catch(function (err) {
-              findState.uploading = false;
-              findState.error = "Could not read file: " + (err && err.message ? err.message : "Invalid .xlsx file");
-              renderFindPage();
+          let validatedCat = null;
+          file.arrayBuffer().then(function (buf) {
+            return QSExisting.readXlsxRows(buf, function (pct, text) {
+              updateFindProgressDom(Math.min(75, Math.round(pct * 0.75)), text);
             });
-          };
-          reader.onerror = function () {
+          }).then(function (parsed) {
+            if (!findState.user || findState.user.id !== uid) return null;
+            const cat = window.QSFindCodeReader.processRows(parsed.headers, parsed.rows, file.name);
+            if (cat.uniqueCount < 1000) {
+              throw new Error(
+                "File has only " + cat.uniqueCount.toLocaleString() +
+                " unique codes. At least 1,000 codes are required; file was not uploaded."
+              );
+            }
+            validatedCat = cat;
+            updateFindProgressDom(85, "Uploading Excel file...");
+            return auth.uploadListFile(file);
+          }).then(function (meta) {
+            if (!meta || !validatedCat) return null;
+            if (!findState.user || findState.user.id !== uid) return null;
+            validatedCat.fileName = meta.name || file.name;
+            validatedCat.remoteUpdatedAt = meta.updatedAt || "";
+            validatedCat.remoteSize = meta.size != null ? meta.size : null;
+            validatedCat.source = "supabase";
+            return window.QSFindCodeReader.saveCatalog(validatedCat).then(function (saveRes) {
+              if (!findState.user || findState.user.id !== uid) {
+                return window.QSFindCodeReader.clearCatalog().then(function () { return null; });
+              }
+              findState.catalog = validatedCat;
+              findState.loaded = true;
+              if (!saveRes.savedToIndexedDB) {
+                findState.storageNote = "Browser blocked IndexedDB storage; list is kept only until you close this page.";
+              }
+              return validatedCat;
+            });
+          }).then(function (saved) {
+            if (saved) {
+              findState.uploading = false;
+              findState.progressPct = 100;
+              findState.progressText = "Done";
+              findState.syncNote = "Uploaded online and updated on this device.";
+            }
+            if (currentPage === "find") {
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            }
+          }).catch(function (err) {
             findState.uploading = false;
-            findState.error = "Could not read file from device.";
-            renderFindPage();
-          };
-          reader.readAsArrayBuffer(file);
+            findState.error = "Could not upload file: " + (err && err.message ? err.message : "Invalid .xlsx file");
+            if (currentPage === "find") {
+              renderFindPage();
+              attachCardTouchLift(pageRoot);
+            }
+          });
+        }
+
+        function renderFindLoginCardHtml(missingKeys) {
+          const errMsg = missingKeys
+            ? "Supabase keys are missing. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to use Find a code login."
+            : findState.authError;
+          return (
+            '<section class="card find-login-card card-stagger" style="--card-index: 0;">' +
+              '<h1 class="placeholder-title">Find a code <span class="beta-badge">Beta</span></h1>' +
+              '<p class="find-beta-note">Beta: check the code in SAP before using it.</p>' +
+              '<p class="placeholder-text">Log in with your email and password to open Find a code.</p>' +
+              (errMsg ? '<p class="find-login-error" id="find-login-error">' + escHtml(errMsg) + '</p>' : '') +
+              '<form class="find-login-form" id="find-login-form" autocomplete="on">' +
+                '<div class="field-group">' +
+                  '<label class="field-label" for="find-login-email">Email</label>' +
+                  '<input type="email" id="find-login-email" class="field-control" autocomplete="username" required' + (missingKeys || findState.authBusy ? ' disabled' : '') + ' />' +
+                '</div>' +
+                '<div class="field-group">' +
+                  '<label class="field-label" for="find-login-password">Password</label>' +
+                  '<input type="password" id="find-login-password" class="field-control" autocomplete="current-password" required' + (missingKeys || findState.authBusy ? ' disabled' : '') + ' />' +
+                '</div>' +
+                '<button type="submit" class="primary-orange-btn" id="find-login-submit"' + (missingKeys || findState.authBusy ? ' disabled' : '') + '>' + (findState.authBusy ? 'Logging in...' : 'Log in') + '</button>' +
+              '</form>' +
+            '</section>'
+          );
         }
 
         function renderFindHeaderCardHtml() {
+          const auth = window.QSFindCodeAuth;
           const cat = findState.catalog;
+          const showUpload = Boolean(auth && auth.canUpload(findState.user));
           const updatedLine = cat
-            ? '<p class="find-meta-line" id="find-updated-line">List updated: ' + escHtml(formatUpdatedDate(cat.updatedAt)) + '</p>' +
+            ? '<p class="find-meta-line" id="find-updated-line">List updated: ' + escHtml(formatUpdatedDate(cat.remoteUpdatedAt || cat.updatedAt)) + '</p>' +
               '<p class="find-sub-meta">File: ' + escHtml(cat.fileName) + ' · ' + cat.uniqueCount.toLocaleString() + ' unique codes (' + cat.rowCount.toLocaleString() + ' rows read' + (cat.duplicateRowsMerged > 0 ? ', ' + cat.duplicateRowsMerged.toLocaleString() + ' duplicate rows merged' : '') + ')</p>'
-            : '<p class="find-meta-line" id="find-updated-line">No SAP list uploaded yet.</p>';
+            : '<p class="find-meta-line" id="find-updated-line">' + (findState.syncing ? 'Downloading SAP list...' : 'No SAP list loaded yet.') + '</p>';
 
           return (
             '<section class="card card-stagger" style="--card-index: 0;">' +
               '<h1 class="placeholder-title">Find a code <span class="beta-badge">Beta</span></h1>' +
               '<p class="find-beta-note">Beta: check the code in SAP before using it.</p>' +
-              '<p class="placeholder-text">Checks your SAP Excel list offline on this device (IndexedDB). Nothing leaves your phone.</p>' +
+              '<div class="find-auth-row">' +
+                '<span class="find-auth-email">' + escHtml(findState.user ? (findState.user.email || findState.user.id) : '') + '</span>' +
+                '<button type="button" class="btn-secondary" id="find-logout-btn"' + (findState.authBusy ? ' disabled' : '') + '>Log out</button>' +
+              '</div>' +
               updatedLine +
+              (findState.syncNote ? '<p class="find-sync-line" id="find-sync-line">' + escHtml(findState.syncNote) + '</p>' : '') +
               '<div class="find-header-actions">' +
-                '<button type="button" class="existing-upload-btn" id="find-upload-btn">' + (cat ? 'Replace SAP Excel (.xlsx)' : 'Upload SAP Excel (.xlsx)') + '</button>' +
-                '<input type="file" id="find-file-input" class="existing-file-input" accept=".xlsx" />' +
+                (showUpload
+                  ? '<button type="button" class="existing-upload-btn" id="find-upload-btn"' + (findState.uploading || findState.syncing ? ' disabled' : '') + '>' + (cat ? 'Replace SAP Excel (.xlsx)' : 'Upload SAP Excel (.xlsx)') + '</button>' +
+                    '<input type="file" id="find-file-input" class="existing-file-input" accept=".xlsx" />'
+                  : '') +
                 (cat ? '<button type="button" class="btn-secondary" id="find-report-btn">Reading report</button>' : '') +
+                (!cat && !findState.syncing && !findState.uploading ? '<button type="button" class="btn-secondary" id="find-retry-sync-btn">Retry download</button>' : '') +
               '</div>' +
               (findState.storageNote ? '<p class="existing-error-note">' + escHtml(findState.storageNote) + '</p>' : '') +
               (findState.error ? '<p class="existing-error-note" id="find-error-note">' + escHtml(findState.error) + '</p>' : '') +
             '</section>' +
-            (findState.uploading
+            ((findState.uploading || findState.syncing)
               ? '<section class="card">' +
                   '<div class="progress-header">' +
-                    '<h2 class="card-label" id="find-progress-label">' + escHtml(findState.progressText) + '</h2>' +
+                    '<h2 class="card-label" id="find-progress-label">' + escHtml(findState.progressText || 'Checking online list...') + '</h2>' +
                     '<span class="progress-percent" id="find-progress-pct">' + findState.progressPct + '%</span>' +
                   '</div>' +
                   '<div class="progress-track">' +
@@ -7539,6 +7839,31 @@
               attachCardTouchLift(pageRoot);
             });
           }
+          const retryBtn = document.getElementById("find-retry-sync-btn");
+          if (retryBtn) {
+            retryBtn.addEventListener("click", function () {
+              syncFindCatalogFromSupabase(true);
+            });
+          }
+          const logoutBtn = document.getElementById("find-logout-btn");
+          if (logoutBtn) {
+            logoutBtn.addEventListener("click", function () {
+              const auth = window.QSFindCodeAuth;
+              findState.authBusy = true;
+              findState.authError = "";
+              logoutBtn.disabled = true;
+              const clearP = clearFindSessionLocalData();
+              const outP = auth ? auth.signOut().catch(function () {}) : Promise.resolve();
+              Promise.all([clearP, outP]).then(function () {
+                findState.user = null;
+                findState.authBusy = false;
+                if (currentPage === "find") {
+                  renderFindPage();
+                  attachCardTouchLift(pageRoot);
+                }
+              });
+            });
+          }
         }
 
         function renderFindPage() {
@@ -7548,13 +7873,70 @@
             return;
           }
 
+          bindFindAuth();
+          const auth = window.QSFindCodeAuth;
+          if (!auth) {
+            pageRoot.innerHTML = '<section class="card find-login-card"><p class="placeholder-text">Loading login...</p></section>';
+            return;
+          }
+
+          if (!auth.isConfigured()) {
+            pageRoot.innerHTML = renderFindLoginCardHtml(true);
+            return;
+          }
+
+          if (!findState.authReady) {
+            pageRoot.innerHTML = '<section class="card find-login-card"><p class="placeholder-text">Checking session...</p></section>';
+            return;
+          }
+
+          if (!findState.user) {
+            pageRoot.innerHTML = renderFindLoginCardHtml(false);
+            const form = document.getElementById("find-login-form");
+            if (form) {
+              form.addEventListener("submit", function (e) {
+                e.preventDefault();
+                if (findState.authBusy) return;
+                const emailEl = document.getElementById("find-login-email");
+                const passEl = document.getElementById("find-login-password");
+                const email = emailEl ? emailEl.value : "";
+                const password = passEl ? passEl.value : "";
+                findState.authBusy = true;
+                findState.authError = "";
+                renderFindPage();
+                auth.signIn(email, password).then(function (u) {
+                  findState.user = u;
+                  findState.authBusy = false;
+                  findState.authError = "";
+                  findState.loaded = false;
+                  findState.lastSyncCheckUserId = "";
+                  if (currentPage === "find") {
+                    renderFindPage();
+                    attachCardTouchLift(pageRoot);
+                  }
+                }).catch(function (err) {
+                  findState.authBusy = false;
+                  findState.authError = (err && err.message) ? err.message : "Could not log in.";
+                  if (currentPage === "find") {
+                    renderFindPage();
+                    attachCardTouchLift(pageRoot);
+                  }
+                });
+              });
+            }
+            return;
+          }
+
           if (!findState.loaded && !findState.loadingDb) {
             ensureFindCatalogLoaded(function () {
-              if (currentPage === "find") {
+              if (currentPage === "find" && findState.user) {
                 renderFindPage();
                 attachCardTouchLift(pageRoot);
+                syncFindCatalogFromSupabase(false);
               }
             });
+          } else if (findState.loaded && !findState.syncing && !findState.uploading && findState.lastSyncCheckUserId !== findState.user.id) {
+            syncFindCatalogFromSupabase(false);
           }
 
           const reader = window.QSFindCodeReader;

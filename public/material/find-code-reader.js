@@ -589,6 +589,27 @@
     });
   }
 
+  function clearCatalog() {
+    memoryCatalog = null;
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const store = tx.objectStore(STORE_NAME);
+        store.delete(RECORD_KEY);
+        tx.oncomplete = function () {
+          db.close();
+          resolve({ clearedFromIndexedDB: true });
+        };
+        tx.onerror = function () {
+          db.close();
+          reject(tx.error || new Error("IndexedDB delete failed"));
+        };
+      });
+    }).catch(function () {
+      return { clearedFromIndexedDB: false };
+    });
+  }
+
   /* ----- Normalization helpers for matching ----- */
   function normGrade(v) {
     return String(v || "").trim().toUpperCase().replace(/\s+/g, "").replace(/^G(?=\d)/, "");
@@ -1139,6 +1160,7 @@
     processRows: processRows,
     saveCatalog: saveCatalog,
     loadCatalog: loadCatalog,
+    clearCatalog: clearCatalog,
     matchStructured: matchStructured,
     searchByText: searchByText,
     normSize: normSize,
