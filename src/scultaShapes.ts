@@ -185,12 +185,210 @@ nut = _nut_hex | cut(_nut_bore) | ${mat}`;
   return { code };
 }
 
+function sleeveMaterial(materialCode?: string): string {
+  return steelMaterial(materialCode)
+    .replace(`mat("steel"`, `mat("sleeve"`)
+    .replace(/\)$/, `, opacity=0.38)`);
+}
+
+function translateFoundationBolt(
+  d: number,
+  L: number,
+  P: number,
+  threadMode: BoltThreadMode,
+  mat: string,
+  shapeRaw: any,
+  withNut: boolean,
+  materialCode?: string
+) {
+  const shape = String(shapeRaw || "").trim().toUpperCase();
+  if (!shape) {
+    return { error: "shape missing: please select a shape (J, L, STRAIGHT, or SLEEVE)" };
+  }
+  if (shape !== "J" && shape !== "L" && shape !== "STRAIGHT" && shape !== "SLEEVE") {
+    return { error: "shape unsupported: " + shape };
+  }
+
+  const r = d / 2;
+  const coreR = Math.max(0.2, r - 0.55 * P);
+  const ch = Math.min(0.5 * P, r * 0.45, L * 0.05);
+
+  const isPlateShape = shape === "STRAIGHT" || shape === "SLEEVE";
+  const plateH = isPlateShape ? Math.min(0.5 * d, Math.max(2, d * 0.5)) : 0;
+  const plateW = isPlateShape ? Math.max(d * 3.5, d + 20) : 0;
+
+  // Centerline bend radius strictly larger than rod diameter d for smooth miter-free sweeps
+  const bendR = shape === "J"
+    ? 1.6 * d
+    : shape === "L"
+      ? 1.5 * d
+      : 0;
+  const rodStartZ = isPlateShape ? plateH : (r + bendR);
+
+  // Reject lengths too short to fit the bend/plate plus a usable top shaft/thread
+  const minRodLen = Math.max(1.5 * d, 3 * P + ch);
+  const minLen = rodStartZ + minRodLen;
+  if (L < minLen) {
+    return {
+      error: "length too short for " + shape + " foundation bolt M" + d + " (minimum " + Math.ceil(minLen) + " mm)"
+    };
+  }
+
+  const nutH = Math.min(0.8 * d, Math.max(1.2, (L - rodStartZ) * 0.35));
+  const washThk = Math.min(0.15 * d, Math.max(0.5, (L - rodStartZ) * 0.08));
+  const stickOut = Math.min(0.5 * d, Math.max(0.8, (L - rodStartZ) * 0.1));
+  const nutZ0 = Math.max(rodStartZ + washThk + 0.2, L - stickOut - nutH);
+  const washZ0 = Math.max(rodStartZ + 0.1, nutZ0 - washThk);
+
+  const availRod = Math.max(2 * P, L - ch - rodStartZ);
+  let targetThreadLen = Math.min(availRod, Math.max(3.5 * d, Math.min(60 * P, L * 0.22)));
+  if (threadMode === "qtr") {
+    targetThreadLen = Math.min(availRod, Math.max(2 * P, L * 0.22));
+  } else if (threadMode === "half") {
+    targetThreadLen = Math.min(availRod, Math.max(2 * P, L * 0.45));
+  }
+  if (withNut) {
+    const minForNut = (L - ch) - (washZ0 - Math.max(0.5 * d, P * 2));
+    targetThreadLen = Math.min(availRod, Math.max(targetThreadLen, minForNut));
+  }
+
+  const maxTurns = Math.min(60, Math.max(2, Math.floor(availRod / P)));
+  const turns = Math.min(maxTurns, Math.max(2, Math.floor(targetThreadLen / P)));
+  const T = turns * P;
+  const threadZ1 = L - ch;
+  const threadZ0 = Math.max(rodStartZ + 0.1, threadZ1 - T);
+  const plainTop = Math.min(L - ch, threadZ0 + Math.min(0.25, P * 0.2));
+  const topCapZ0 = Math.max(threadZ0, threadZ1 - Math.min(0.2, P * 0.2));
+
+  // Deduplicate any consecutive near-identical points before formatting for sweep()
+  const formatPath = (rawPts: [number, number, number][]): string => {
+    const clean: [number, number, number][] = [];
+    for (const p of rawPts) {
+      if (clean.length === 0) {
+        clean.push(p);
+      } else {
+        const prev = clean[clean.length - 1];
+        const dist = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
+        if (dist > 1e-3) {
+          clean.push(p);
+        }
+      }
+    }
+    return clean.map(([x, y, z]) => `(${f(x)},${f(y)},${f(z)})`).join(", ");
+  };
+
+  const lines: string[] = [`units("mm")`];
+  const mergeParts: string[] = [];
+  let needSeparatePlain = isPlateShape;
+
+  if (shape === "J") {
+    const bendCenterZ = rodStartZ;
+    const nArc = 20;
+    const rawPts: [number, number, number][] = [];
+    const straightRise = plainTop - bendCenterZ;
+    const includeVertical = straightRise >= 0.75 * d;
+
+    if (includeVertical) {
+      // Single long vertical segment meeting the arc tangentially (no extra transition point)
+      rawPts.push([0, 0, plainTop]);
+      for (let i = 0; i <= nArc; i++) {
+        const a = Math.PI + (Math.PI * i) / nArc;
+        rawPts.push([bendR + bendR * Math.cos(a), 0, bendCenterZ + bendR * Math.sin(a)]);
+      }
+    } else {
+      needSeparatePlain = true;
+      for (let i = 0; i <= nArc; i++) {
+        const a = Math.PI + (Math.PI * i) / nArc;
+        rawPts.push([bendR + bendR * Math.cos(a), 0, bendCenterZ + bendR * Math.sin(a)]);
+      }
+    }
+
+    const hookStraight = Math.min(threadZ0 - bendCenterZ - 0.5, Math.max(1.2 * d, bendR * 0.9));
+    if (hookStraight >= 0.8 * d) {
+      rawPts.push([2 * bendR, 0, bendCenterZ + hookStraight]);
+    }
+
+    lines.push(`def _f_ring(r, n=28) = [(r*cos(2*pi*i/n), r*sin(2*pi*i/n)) for i in range(n)]`);
+    lines.push(`_hook = sweep(_f_ring(${f(r)}), [${formatPath(rawPts)}])`);
+    mergeParts.push(`_hook`);
+  } else if (shape === "L") {
+    const bendCenterZ = rodStartZ;
+    const nArc = 12;
+    const rawPts: [number, number, number][] = [];
+    const straightRise = plainTop - bendCenterZ;
+    const includeVertical = straightRise >= 0.75 * d;
+
+    if (includeVertical) {
+      // Single long vertical segment meeting the 90-degree arc tangentially (no extra transition point)
+      rawPts.push([0, 0, plainTop]);
+      for (let i = 0; i <= nArc; i++) {
+        const a = Math.PI + (0.5 * Math.PI * i) / nArc;
+        rawPts.push([bendR + bendR * Math.cos(a), 0, bendCenterZ + bendR * Math.sin(a)]);
+      }
+    } else {
+      needSeparatePlain = true;
+      for (let i = 0; i <= nArc; i++) {
+        const a = Math.PI + (0.5 * Math.PI * i) / nArc;
+        rawPts.push([bendR + bendR * Math.cos(a), 0, bendCenterZ + bendR * Math.sin(a)]);
+      }
+    }
+
+    const legLen = Math.max(d, Math.min(Math.max(3.0 * d, L * 0.14), L * 0.35));
+    rawPts.push([bendR + legLen, 0, r]);
+
+    lines.push(`def _f_ring(r, n=28) = [(r*cos(2*pi*i/n), r*sin(2*pi*i/n)) for i in range(n)]`);
+    lines.push(`_bend = sweep(_f_ring(${f(r)}), [${formatPath(rawPts)}])`);
+    mergeParts.push(`_bend`);
+  } else {
+    lines.push(`_plate = box(${f(plateW)}, ${f(plateW)}, ${f(plateH)}, at=(0,0,${f(plateH / 2)}))`);
+    mergeParts.push(`_plate`);
+  }
+
+  if (needSeparatePlain) {
+    const plainZ0 = isPlateShape ? Math.max(0.1, plateH * 0.5) : rodStartZ;
+    const plainH = Math.max(0.25, plainTop - plainZ0);
+    lines.push(`_plain = cyl(${f(r)}, ${f(plainH)}, segs=48, z0=${f(plainZ0)})`);
+    mergeParts.push(`_plain`);
+  }
+
+  lines.push(`_thread = thread(${f(coreR)}, ${f(r)}, ${f(P)}, ${turns}, segs=36) | align_z0(${f(threadZ0)})`);
+  lines.push(`_top = revolve([(0,${f(topCapZ0)}), (${f(r)},${f(topCapZ0)}), (${f(r)},${f(L - ch)}), (${f(r - ch)},${f(L)}), (0,${f(L)})], segs=48)`);
+  mergeParts.push(`_thread`, `_top`);
+
+  const boltExpr = mergeParts.reduce((acc, part) => `${acc} | add(${part})`);
+  lines.push(`bolt = ${boltExpr} | ${mat}`);
+
+  if (shape === "SLEEVE") {
+    const sleeveRi = r * 1.45;
+    const sleeveRo = r * 1.85;
+    const sleeveZ0 = plateH;
+    const maxSleeveTop = withNut
+      ? Math.min(threadZ0 - Math.max(d * 0.4, L * 0.02), washZ0 - Math.max(d * 0.6, L * 0.04))
+      : Math.min(threadZ0 - Math.max(d * 0.4, L * 0.02), L * 0.72);
+    const sleeveH = Math.max(2, Math.min(L * 0.55, maxSleeveTop - sleeveZ0));
+    lines.push(`sleeve = pipe(${f(sleeveRo)}, ${f(sleeveRi)}, ${f(sleeveH)}, segs=48, z0=${f(sleeveZ0)}) | ${sleeveMaterial(materialCode)}`);
+  }
+
+  if (withNut) {
+    const s = WRENCH[d] || d * 1.5;
+    const nutR = s / Math.sqrt(3);
+    const washRo = 1.1 * d;
+    lines.push(`washer = pipe(${f(washRo)}, ${f(r)}, ${f(washThk)}, segs=64, z0=${f(washZ0)}) | ${mat}`);
+    lines.push(`_nut_round = revolve([(0,${f(nutZ0)}), (${f(s * 0.48)},${f(nutZ0)}), (${f(nutR + 0.05)},${f(nutZ0 + nutH * 0.14)}), (${f(nutR + 0.05)},${f(nutZ0 + nutH * 0.86)}), (${f(s * 0.48)},${f(nutZ0 + nutH)}), (0,${f(nutZ0 + nutH)})], segs=72)`);
+    lines.push(`_nut_hex = cyl(${f(nutR)}, ${f(nutH)}, segs=6, z0=${f(nutZ0)}) | intersect(_nut_round)`);
+    lines.push(`_nut_bore = cyl(${f(r)}, ${f(nutH + 0.4)}, segs=64, z0=${f(nutZ0 - 0.2)})`);
+    lines.push(`nut = _nut_hex | cut(_nut_bore) | ${mat}`);
+  }
+
+  return { code: lines.join("\n") };
+}
+
 export function translateBolt(values: any) {
   const rawType = String(values?.type || "HEX").trim().toUpperCase();
   if (rawType === "ANCHOR") {
     return { error: "3D for ANCHOR is coming soon" };
   }
-  if (rawType !== "HEX" && rawType !== "ALLEN" && rawType !== "STUD" && rawType !== "WEDGE ANCHOR") {
+  if (rawType !== "HEX" && rawType !== "ALLEN" && rawType !== "STUD" && rawType !== "WEDGE ANCHOR" && rawType !== "FOUNDATION") {
     return { error: "3D for " + rawType + " bolts is unsupported" };
   }
 
@@ -211,6 +409,10 @@ export function translateBolt(values: any) {
   }
   if (rawType === "WEDGE ANCHOR") {
     return translateWedgeAnchor(d, L, P, threadMode, mat);
+  }
+  if (rawType === "FOUNDATION") {
+    const withNut = String(values?.withNut || "").trim().toUpperCase() === "YES" || values?.withNut === true;
+    return translateFoundationBolt(d, L, P, threadMode, mat, values?.shape, withNut, values?.material);
   }
 
   const s = WRENCH[d] || d * 1.5, k = d * 0.65;
@@ -237,6 +439,60 @@ export function translateNut(values: any) {
   const mat = steelMaterial(values?.material);
   const rCore = d / 2 - 0.55 * P;
   const rOut = d / 2;
+
+  if (typeKey === "STAR KNOB") {
+    const holeType = String(values?.holeType || "").trim().toUpperCase();
+    if (holeType !== "BLIND" && holeType !== "THROUGH") {
+      return { error: "size missing: hole type" };
+    }
+    const isBlind = holeType === "BLIND";
+
+    // Classic 6-point rounded star knob dimensions (mm)
+    const knobR = Math.max(16, d * 2.1 + 4);
+    const lobeAmp = knobR * 0.145;
+    const rMean = knobR - lobeAmp;
+    const starH = Math.max(8, d * 0.95 + 2);
+    const hubR = Math.max(rOut + Math.max(4.5, d * 0.55), knobR * 0.44);
+    const hubH = Math.max(5, d * 0.55 + 1.5);
+    const totalH = starH + hubH;
+    const hubCh = Math.min(1.6, hubH * 0.25, (hubR - rOut) * 0.35);
+
+    // Metal threaded insert sized cleanly around metric thread
+    const insertOd = Math.min(hubR - Math.max(1.8, d * 0.18), rOut + Math.max(2.0, d * 0.24));
+    const bottomWall = Math.max(3.0, d * 0.35);
+    const zInsertBot = isBlind ? bottomWall : -0.05;
+    const zInsertTop = totalH + 0.05;
+    const insertH = zInsertTop - zInsertBot;
+    const zClearBot = isBlind ? bottomWall : -1.0;
+    const clearH = totalH - zClearBot + 1.0;
+
+    // Internal metric thread cutter
+    const zThdStart = isBlind ? (bottomWall + P * 0.35) : -P;
+    const thdSpan = totalH - zThdStart + P;
+    const turns = Math.max(3, Math.ceil(thdSpan / P) + 1);
+
+    // Smooth 6-point scalloped star contour (evenly spaced, zero duplicates, no sweep)
+    const nPts = 72;
+    const starPts: string[] = [];
+    for (let i = 0; i < nPts; i++) {
+      const ang = (2 * Math.PI * i) / nPts;
+      const rad = rMean + lobeAmp * Math.cos(6 * ang);
+      starPts.push(`(${f(rad * Math.cos(ang))},${f(rad * Math.sin(ang))})`);
+    }
+
+    const blackMat = `mat("knob_black", color=(0.10,0.11,0.12), metallic=0.06, roughness=0.58)`;
+    const metalMat = `mat("insert_metal", color=(0.78,0.81,0.84), metallic=0.92, roughness=0.26)`;
+
+    const code = `units("mm")
+_star = extrude2d([${starPts.join(", ")}], z0=0, z1=${f(starH)})
+_hub = revolve([(0,${f(starH - 0.1)}), (${f(hubR)},${f(starH - 0.1)}), (${f(hubR)},${f(totalH - hubCh)}), (${f(hubR - hubCh)},${f(totalH)}), (0,${f(totalH)})], segs=64)
+_pocket = cyl(${f(insertOd)}, ${f(clearH)}, segs=48, z0=${f(zClearBot)})
+knob = _star | add(_hub) | cut(_pocket) | ${blackMat}
+_ins_body = cyl(${f(insertOd - 0.02)}, ${f(insertH)}, segs=48, z0=${f(zInsertBot)})
+_thread = thread(${f(rCore)}, ${f(rOut)}, ${f(P)}, ${turns}, segs=32) | align_z0(${f(zThdStart)})
+insert = _ins_body | cut(_thread) | ${metalMat}`;
+    return { code };
+  }
 
   if (typeKey === "SLOTTED") {
     const h = d * 1.15;
@@ -2446,6 +2702,9 @@ function resolveClampFinishMat(values: any): string {
 export function translateUBolt(values: any): { code?: string; error?: string } {
   const kind = cleanStr(values?.kind).toUpperCase();
   if (!kind) return { error: "size missing: kind" };
+  if (kind === "EARTH CLAMP") {
+    return translateEarthClamp(values);
+  }
   const matCode = normalizeFittingMaterialCode(values?.material, values?.materialOther);
   if (!matCode) return { error: "size missing: material" };
 
@@ -6574,9 +6833,168 @@ export function translateTBoltClamp(values: any): { code?: string; error?: strin
   return { code: lines.join("\n") };
 }
 
+function translateEarthClamp(values: any) {
+  const rodDia = parseNum(values?.rodDia);
+  const legLen = parseNum(values?.legLength);
+  const boltDia = parseNum(values?.boltDiameter);
+  const wayMatch = String(values?.way || "").trim().toUpperCase().match(/^(\d+)/);
+  const wayCount = wayMatch ? parseInt(wayMatch[1], 10) : 0;
 
+  if (rodDia === null || rodDia <= 0) return { error: "size missing: rod diameter" };
+  if (legLen === null || legLen <= 0) return { error: "size missing: leg length" };
+  if (boltDia === null || boltDia <= 0) return { error: "size missing: bolt diameter" };
+  if (!wayCount || wayCount <= 0) return { error: "size missing: way count" };
 
+  const d = boltDia;
+  const r = d / 2;
+  const P = PITCH[d] || d * 0.15;
+  const coreR = Math.max(0.2, r - 0.55 * P);
+  const nutS = WRENCH[d] || d * 1.5;
 
+  // Dynamic width accommodates both the earth rod and all parallel cable grooves between legs
+  const grooveR = Math.max(3.2, Math.min(5.5, rodDia * 0.28));
+  const grooveGap = Math.max(3, d * 0.35);
+  const groovesSpan = wayCount * (2 * grooveR) + Math.max(0, wayCount - 1) * grooveGap;
+  const innerWidth = Math.max(
+    rodDia + Math.max(2, d * 0.3),
+    groovesSpan + Math.max(4, d * 0.5),
+    d * 1.6
+  );
+  const rMid = innerWidth / 2 + r; // strictly >= 1.3 * d (smooth miter-free sweep)
 
+  const plateT = Math.max(4, Math.min(10, d * 0.65));
+  const plateW = Math.max(2 * rMid + nutS + Math.max(4, d * 0.5), 2 * rMid + d * 2.2);
+  const plateD = Math.max(d * 2.4, nutS * 1.15, 18);
 
+  const saddleDepth = Math.min(plateT * 0.42, rodDia * 0.25);
+  const grooveGapPlate = Math.max(1.5, grooveR * 0.35);
+  const washH = Math.max(1.6, d * 0.24);
+  const nutH = Math.max(4, d * 0.8);
+  const minProtrusion = Math.max(2 * P, d * 0.4);
 
+  const uDrop = Math.max(r + rMid + Math.max(1.5, d * 0.2), d + rodDia - saddleDepth);
+  const minLen = uDrop + plateT + grooveGapPlate + plateT + washH + nutH + minProtrusion;
+  if (legLen < minLen) {
+    return {
+      error: "leg length too short for " + wayCount + "WAY earth clamp (rod " + rodDia + " mm, M" + d + "): minimum " + Math.ceil(minLen) + " mm"
+    };
+  }
+
+  // Exact vertical stack from outer top of U curve (z = legLen) down to bottom of threads (z = 0)
+  const zArchCenter = legLen - r - rMid;
+  const zRodCenter = legLen - d - rodDia / 2;
+  const zRodBottom = zRodCenter - rodDia / 2;
+  const zUpperTop = Math.min(zRodBottom + saddleDepth, zArchCenter - Math.max(1.5, d * 0.2));
+  const zUpperBot = zUpperTop - plateT;
+  const zLowerTop = zUpperBot - grooveGapPlate;
+  const zLowerBot = zLowerTop - plateT;
+  const zWashBot = zLowerBot - washH;
+  const zNutBot = zWashBot - nutH;
+
+  const zThreadTop = Math.min(zArchCenter - 1, Math.max(zLowerTop + 2 * P, zNutBot + (legLen - zNutBot) * 0.45));
+  const turns = Math.min(60, Math.max(2, Math.floor(zThreadTop / P)));
+  const T = turns * P;
+  const plainStartZ = Math.max(0.2, T - Math.min(0.25, P * 0.2));
+
+  const formatPath = (rawPts: [number, number, number][]): string => {
+    const clean: [number, number, number][] = [];
+    for (const p of rawPts) {
+      if (clean.length === 0) {
+        clean.push(p);
+      } else {
+        const prev = clean[clean.length - 1];
+        if (Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]) > 1e-3) {
+          clean.push(p);
+        }
+      }
+    }
+    return clean.map(([x, y, z]) => `(${f(x)},${f(y)},${f(z)})`).join(", ");
+  };
+
+  const cuMat = `mat("copper", color=(0.82,0.44,0.25), metallic=0.92, roughness=0.28)`;
+  const brassMat = `mat("brass", color=(0.83,0.67,0.28), metallic=0.88, roughness=0.32)`;
+  const washMat = `mat("washer", color=(0.76,0.78,0.80), metallic=0.90, roughness=0.30)`;
+  const rodMat = `mat("earth_rod", color=(0.68,0.42,0.28), metallic=0.85, roughness=0.35, opacity=0.38)`;
+
+  const lines: string[] = [`units("mm")`];
+  lines.push(`def _ec_ring(r, n=24) = [(r*cos(2*pi*i/n), r*sin(2*pi*i/n)) for i in range(n)]`);
+
+  // Smooth U-bolt arch path with no short or duplicate segments
+  const nArc = 20;
+  const uPts: [number, number, number][] = [];
+  const straightRise = zArchCenter - plainStartZ;
+  const includeLegs = straightRise >= 0.75 * d;
+  if (includeLegs) {
+    uPts.push([-rMid, 0, plainStartZ]);
+  }
+  for (let i = 0; i <= nArc; i++) {
+    const a = Math.PI - (Math.PI * i) / nArc;
+    uPts.push([rMid * Math.cos(a), 0, zArchCenter + rMid * Math.sin(a)]);
+  }
+  if (includeLegs) {
+    uPts.push([rMid, 0, plainStartZ]);
+  }
+
+  lines.push(`_u_arch = sweep(_ec_ring(${f(r)}), [${formatPath(uPts)}])`);
+  lines.push(`_thd_base = thread(${f(coreR)}, ${f(r)}, ${f(P)}, ${turns}, segs=28) | align_z0(0)`);
+  lines.push(`_thd_l = _thd_base | move(${f(-rMid)},0,0)`);
+  lines.push(`_thd_r = _thd_base | move(${f(rMid)},0,0)`);
+
+  if (!includeLegs) {
+    const legH = Math.max(0.25, zArchCenter - plainStartZ);
+    lines.push(`_leg_l = cyl(${f(r)}, ${f(legH)}, segs=32, at=(${f(-rMid)},0,${f(plainStartZ + legH / 2)}))`);
+    lines.push(`_leg_r = cyl(${f(r)}, ${f(legH)}, segs=32, at=(${f(rMid)},0,${f(plainStartZ + legH / 2)}))`);
+    lines.push(`ubolt = _u_arch | add(_leg_l) | add(_leg_r) | add(_thd_l) | add(_thd_r) | ${cuMat}`);
+  } else {
+    lines.push(`ubolt = _u_arch | add(_thd_l) | add(_thd_r) | ${cuMat}`);
+  }
+
+  // Two brass clamping plates with through-holes for U-bolt legs, top saddle for earth rod, and cable grooves between plates
+  const holeR = r + 0.35;
+  const groovePitch = 2 * grooveR + grooveGap;
+  const grooveCenterZ = (zUpperBot + zLowerTop) / 2;
+  const cutterLen = plateD + 4;
+
+  const upperMidZ = (zUpperTop + zUpperBot) / 2;
+  const lowerMidZ = (zLowerTop + zLowerBot) / 2;
+
+  lines.push(`_up_raw = box(${f(plateW)}, ${f(plateD)}, ${f(plateT)}, at=(0,0,${f(upperMidZ)}))`);
+  lines.push(`_lo_raw = box(${f(plateW)}, ${f(plateD)}, ${f(plateT)}, at=(0,0,${f(lowerMidZ)}))`);
+  lines.push(`_hole_l = cyl(${f(holeR)}, ${f(plateT * 2 + grooveGapPlate + 6)}, segs=24, at=(${f(-rMid)},0,${f((zUpperTop + zLowerBot) / 2)}))`);
+  lines.push(`_hole_r = cyl(${f(holeR)}, ${f(plateT * 2 + grooveGapPlate + 6)}, segs=24, at=(${f(rMid)},0,${f((zUpperTop + zLowerBot) / 2)}))`);
+  lines.push(`_saddle = cyl(${f(rodDia / 2 + 0.25)}, ${f(cutterLen)}, segs=32) | rot(90,0,0) | move(0,0,${f(zRodCenter)})`);
+
+  let upperExpr = `_up_raw | cut(_hole_l) | cut(_hole_r) | cut(_saddle)`;
+  let lowerExpr = `_lo_raw | cut(_hole_l) | cut(_hole_r)`;
+
+  for (let i = 0; i < wayCount; i++) {
+    const gx = (i - (wayCount - 1) / 2) * groovePitch;
+    lines.push(`_grv_${i} = cyl(${f(grooveR)}, ${f(cutterLen)}, segs=24) | rot(90,0,0) | move(${f(gx)},0,${f(grooveCenterZ)})`);
+    upperExpr += ` | cut(_grv_${i})`;
+    lowerExpr += ` | cut(_grv_${i})`;
+  }
+
+  lines.push(`upper_plate = ${upperExpr} | ${brassMat}`);
+  lines.push(`lower_plate = ${lowerExpr} | ${brassMat}`);
+
+  // Translucent reference earth rod sitting inside the U and curved saddle
+  const refRodLen = plateD + Math.max(12, rodDia * 0.9);
+  lines.push(`earth_rod = cyl(${f(rodDia / 2)}, ${f(refRodLen)}, segs=32) | rot(90,0,0) | move(0,0,${f(zRodCenter)}) | ${rodMat}`);
+
+  // Lock washer and copper hex nut on each leg under lower plate
+  const washRo = d * 0.92;
+  const washRi = r + 0.25;
+  const nutR = nutS / Math.sqrt(3);
+  const slitW = Math.max(0.8, d * 0.14);
+
+  for (const [side, sx] of [["l", -rMid], ["r", rMid]] as [string, number][]) {
+    lines.push(`_wslit_${side} = box(${f(washRo + 1)}, ${f(slitW)}, ${f(washH + 1)}, at=(${f(sx + washRo * 0.6)},0,${f(zWashBot + washH / 2)}))`);
+    lines.push(`washer_${side} = pipe(${f(washRo)}, ${f(washRi)}, ${f(washH)}, segs=32, at=(${f(sx)},0,${f(zWashBot + washH / 2)})) | cut(_wslit_${side}) | ${washMat}`);
+    lines.push(`_nround_${side} = revolve([(0,${f(zNutBot)}), (${f(nutS * 0.48)},${f(zNutBot)}), (${f(nutR + 0.05)},${f(zNutBot + nutH * 0.14)}), (${f(nutR + 0.05)},${f(zNutBot + nutH * 0.86)}), (${f(nutS * 0.48)},${f(zWashBot)}), (0,${f(zWashBot)})], segs=48) | move(${f(sx)},0,0)`);
+    lines.push(`_nhex_${side} = cyl(${f(nutR)}, ${f(nutH)}, segs=6, at=(${f(sx)},0,${f(zNutBot + nutH / 2)})) | intersect(_nround_${side})`);
+    lines.push(`_nbore_${side} = cyl(${f(r + 0.1)}, ${f(nutH + 0.6)}, segs=24, at=(${f(sx)},0,${f(zNutBot + nutH / 2)}))`);
+    lines.push(`nut_${side} = _nhex_${side} | cut(_nbore_${side}) | ${cuMat}`);
+  }
+
+  return { code: lines.join("\n") };
+}

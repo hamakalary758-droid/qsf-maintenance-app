@@ -2,7 +2,7 @@
 window.QS_MODULES.push({
   id: "nut",
   name: "Nut",
-  searchWords: ["nut", "nuts", "nyloc", "lock"],
+  searchWords: ["nut", "nuts", "nyloc", "lock", "star knob", "star knob nut", "knob nut", "hand knob", "clamping knob", "lobe knob"],
   tileBg: "#C4EFE0",
   tileColor: "#0A2E25",
   iconSvg:
@@ -21,8 +21,10 @@ window.QS_MODULES.push({
   /* Easy-to-edit Nut dropdown lists */
   lists: {
     material: ["MS", "SS", "GI", "HT", "COPPER"],
-    type: ["HEX", "NYLOC", "SELF LOCKING", "THIN", "JAM", "COUPLING", "SLOTTED", "CASTLE", "FLANGE", "CAP", "WING", "SQUARE", "HEAVY HEX", "NYLOC JAM", "K-LOCK", "SERRATED FLANGE", "MACHINE", "KNURLED", "TEE", "BARREL", "CROSS BARREL", "CAGE", "G", "J", "U", "T-SLOT", "THREADED INSERT", "LEVELLING", "SPLIT"],
+    type: ["HEX", "NYLOC", "SELF LOCKING", "THIN", "JAM", "COUPLING", "SLOTTED", "CASTLE", "FLANGE", "CAP", "WING", "SQUARE", "HEAVY HEX", "NYLOC JAM", "K-LOCK", "SERRATED FLANGE", "MACHINE", "KNURLED", "TEE", "BARREL", "CROSS BARREL", "CAGE", "G", "J", "U", "T-SLOT", "THREADED INSERT", "LEVELLING", "SPLIT", "STAR KNOB"],
     diameter: ["M6", "M8", "M10", "M12", "M14", "M16", "M18", "M20", "M22", "M24", "M27", "M30"],
+    starKnobDiameter: ["M6", "M8", "M10", "M12", "M16"],
+    holeType: ["BLIND", "THROUGH"],
     grade: ["G8.8", "G10.9", "G12.9", "A2-70"]
   },
 
@@ -73,7 +75,8 @@ window.QS_MODULES.push({
       "T-SLOT": "nut that slides inside a T shaped slot",
       "THREADED INSERT": "threaded sleeve screwed into wood or soft material",
       "LEVELLING": "nut with a rounded seat for levelling",
-      "SPLIT": "nut in two halves that clamps around a thread"
+      "SPLIT": "nut in two halves that clamps around a thread",
+      "STAR KNOB": "star-shaped hand knob nut"
     },
     grade: {
       "G8.8": "material grade 8.8",
@@ -139,14 +142,80 @@ window.QS_MODULES.push({
     ]
   },
 
+  /* Hand-written How to read explainer for STAR KNOB type */
+  buildStarKnobExplainer: function (holeTypeVal, diameterVal) {
+    const hole = String(holeTypeVal || "").trim().toUpperCase() === "THROUGH" ? "THROUGH" : "BLIND";
+    const dia = String(diameterVal || "").trim().toUpperCase();
+    const sampleDia = (dia === "M6" || dia === "M8" || dia === "M10" || dia === "M12" || dia === "M16") ? dia : "M12";
+    return {
+      sample: { type: "STAR KNOB", diameter: sampleDia, holeType: hole },
+      steps: [
+        {
+          code: "STAR KNOB",
+          title: "Type: STAR KNOB",
+          text: "A black hand knob with 6 rounded star points and a round raised hub, so you can tighten or loosen it by hand without a spanner.",
+          pills: [["STAR KNOB", "6-point hand grip knob"]],
+          parts: ["star-knob"]
+        },
+        {
+          code: "NUT",
+          title: "The word NUT",
+          text: "Always written so anyone can see it is a female threaded nut that screws onto a bolt or stud.",
+          pills: [["NUT", "always written"]],
+          parts: ["nut-all"]
+        },
+        {
+          code: sampleDia,
+          title: "Thread size: " + sampleDia,
+          text: "The internal metric thread size inside the metal insert. The letter M stands for metric, and the number is the diameter in mm.",
+          pills: [["M6", "6 mm"], ["M8", "8 mm"], ["M10", "10 mm"], ["M12", "12 mm"], ["M16", "16 mm"]],
+          parts: ["diameter"]
+        },
+        {
+          code: hole,
+          title: "Hole type: " + hole,
+          text: hole === "BLIND"
+            ? "BLIND means the threaded hole stops inside the knob. The opposite face is solid and closed, hiding the bolt end."
+            : "THROUGH means the threaded hole goes all the way through the knob, open on both sides so a long bolt can pass through.",
+          pills: [["BLIND", "closed back face (non-through)"], ["THROUGH", "open all the way through"]],
+          parts: ["hole-type"]
+        },
+        {
+          code: "THD",
+          title: "Threaded: THD",
+          text: "Short for threaded. It tells you there is a metal threaded insert fitted inside the black star knob.",
+          pills: [["THD", "metal internal thread insert"]],
+          parts: ["thread"]
+        }
+      ]
+    };
+  },
+
+  /* Return STAR KNOB explainer when selected, otherwise keep normal HEX nut explainer */
+  getExplainer: function () {
+    const typeEl = (typeof document !== "undefined") ? document.getElementById("nut-type") : null;
+    if (typeEl && String(typeEl.value || "").trim().toUpperCase() === "STAR KNOB") {
+      const holeEl = document.getElementById("nut-hole-type");
+      const diaEl = document.getElementById("nut-sk-diameter");
+      return this.buildStarKnobExplainer(holeEl ? holeEl.value : "BLIND", diaEl ? diaEl.value : "M12");
+    }
+    return this.explainer;
+  },
+
   /* Build SAP Short Text (max 40 chars) from current values */
   buildShortText: function (values) {
     const clean = function (v) {
       return String(v || "").trim().replace(/\s+/g, " ").toUpperCase();
     };
 
-    const material = clean(values.material);
     const type = clean(values.type);
+    if (type === "STAR KNOB") {
+      const skDia = clean(values.diameter);
+      const holeType = clean(values.holeType);
+      return ["STAR KNOB", "NUT", skDia, holeType, "THD"].filter(Boolean).join(" ");
+    }
+
+    const material = clean(values.material);
     const diameter = clean(values.diameter);
     const pitch = clean(values.pitch);
     const grade = clean(values.grade);
@@ -179,8 +248,33 @@ window.QS_MODULES.push({
       return clean(v).toUpperCase();
     };
 
-    const matCode = upper(values.material);
     const typeCode = upper(values.type);
+    if (typeCode === "STAR KNOB") {
+      const skDia = upper(values.diameter);
+      const holeCode = upper(values.holeType);
+      if (!skDia && !holeCode) return "";
+      const diaText = skDia || "?";
+      if (holeCode === "BLIND") {
+        return [
+          "Star-shaped hand knob nut with " + diaText + " internal metric thread and blind threaded hole (non-through type).",
+          "Thread size: " + diaText,
+          "Hole type: Blind threaded hole."
+        ].join("\n");
+      }
+      if (holeCode === "THROUGH") {
+        return [
+          "Star-shaped hand knob nut with " + diaText + " internal metric thread and through threaded hole.",
+          "Thread size: " + diaText,
+          "Hole type: Through threaded hole."
+        ].join("\n");
+      }
+      return [
+        "Star-shaped hand knob nut with " + diaText + " internal metric thread.",
+        "Thread size: " + diaText
+      ].join("\n");
+    }
+
+    const matCode = upper(values.material);
     const diaCode = upper(values.diameter);
     const pitchVal = clean(values.pitch);
     const gradeCode = upper(values.grade);
@@ -230,7 +324,13 @@ window.QS_MODULES.push({
   /* Find which Required fields are still empty */
   getMissingRequired: function (values) {
     const missing = [];
-    if (!String(values.type || "").trim()) missing.push("Type");
+    const typeVal = String(values.type || "").trim().toUpperCase();
+    if (!typeVal) missing.push("Type");
+    if (typeVal === "STAR KNOB") {
+      if (!String(values.diameter || "").trim()) missing.push("Thread size");
+      if (!String(values.holeType || "").trim()) missing.push("Hole type");
+      return missing;
+    }
     if (!String(values.diameter || "").trim()) missing.push("Diameter");
     if (!String(values.grade || "").trim()) missing.push("Grade");
     return missing;
@@ -291,8 +391,204 @@ window.QS_MODULES.push({
       return pts.join(" ");
     };
 
-    const material = upper(values.material);
     const type = upper(values.type);
+    if (type === "STAR KNOB") {
+      const skDia = upper(values.diameter);
+      const holeType = upper(values.holeType);
+      const isThrough = holeType === "THROUGH";
+      const isBlind = holeType === "BLIND" || !isThrough;
+
+      const dMatch = skDia.match(/^M(\d+(?:\.\d+)?)$/);
+      const dParsed = dMatch ? parseFloat(dMatch[1]) : NaN;
+      const dNum = (!isNaN(dParsed) && dParsed > 0) ? dParsed : 12;
+
+      mod._svgUid = (mod._svgUid || 0) + 1;
+      const skUid = "sk-g" + mod._svgUid + "-" + Math.random().toString(36).slice(2, 6);
+
+      const skTopText = clean(shortNameText);
+      const skTopLines = skTopText ? wrapLines(skTopText, 38) : ["STAR KNOB NUT"];
+      const skTopIsPlaceholder = !skTopText;
+      const skTopShift = Math.max(0, skTopLines.length - 1) * 15;
+      const skTopSvg = skTopLines.map(function (line, i) {
+        const y = 22 + i * 15;
+        return (
+          '<text x="190" y="' + y + '" text-anchor="middle" font-size="12.5" font-weight="700" fill="' + (skTopIsPlaceholder ? "#64748B" : "#10302A") + '">' +
+            esc(line) +
+          '</text>'
+        );
+      }).join("");
+
+      const skDefs =
+        "<defs>" +
+          '<radialGradient id="' + skUid + '-knob" cx="38%" cy="32%" r="68%">' +
+            '<stop offset="0%" stop-color="#4B5563" />' +
+            '<stop offset="38%" stop-color="#1F2937" />' +
+            '<stop offset="85%" stop-color="#0F172A" />' +
+            '<stop offset="100%" stop-color="#020617" />' +
+          "</radialGradient>" +
+          '<radialGradient id="' + skUid + '-hub" cx="38%" cy="30%" r="65%">' +
+            '<stop offset="0%" stop-color="#6B7280" />' +
+            '<stop offset="48%" stop-color="#1F2937" />' +
+            '<stop offset="100%" stop-color="#0B0F14" />' +
+          "</radialGradient>" +
+          '<linearGradient id="' + skUid + '-metal" x1="0%" y1="0%" x2="100%" y2="0%">' +
+            '<stop offset="0%" stop-color="#94A3B8" />' +
+            '<stop offset="30%" stop-color="#F1F5F9" />' +
+            '<stop offset="65%" stop-color="#CBD5E1" />' +
+            '<stop offset="100%" stop-color="#64748B" />' +
+          "</linearGradient>" +
+          '<pattern id="' + skUid + '-hatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">' +
+            '<rect width="6" height="6" fill="#1F2937" />' +
+            '<line x1="0" y1="0" x2="0" y2="6" stroke="#64748B" stroke-width="1.2" />' +
+          "</pattern>" +
+        "</defs>";
+
+      /* Proportions matching 3D */
+      const fCx = 104;
+      const viewCy = 136 + skTopShift;
+      const knobRpx = 58;
+      const ampPx = knobRpx * 0.145;
+      const meanRpx = knobRpx - ampPx;
+      const hubRpx = knobRpx * 0.45;
+      const sizeRatio = Math.max(0.75, Math.min(1.22, 0.72 + (dNum / 16) * 0.48));
+      const insertRpx = Math.min(hubRpx - 5, Math.max(12, 16 * sizeRatio));
+      const boreRpx = Math.max(7, insertRpx * 0.68);
+      const minorRpx = Math.max(5.5, boreRpx - 2);
+
+      /* Smooth 6-point rounded star contour */
+      const pts = [];
+      const nSeg = 72;
+      for (let i = 0; i < nSeg; i++) {
+        const ang = (2 * Math.PI * i) / nSeg;
+        const rad = meanRpx + ampPx * Math.cos(6 * ang);
+        pts.push(f2(fCx + rad * Math.cos(ang)) + "," + f2(viewCy + rad * Math.sin(ang)));
+      }
+      const starPoly = "M " + pts.join(" L ") + " Z";
+
+      const frontViewSvg =
+        '<text x="' + fCx + '" y="' + (62 + skTopShift) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569">FRONT VIEW</text>' +
+        '<path data-part="nut-all star-knob" d="' + starPoly + '" fill="url(#' + skUid + '-knob)" stroke="#020617" stroke-width="1.6" stroke-linejoin="round" />' +
+        '<circle data-part="nut-all star-knob" cx="' + fCx + '" cy="' + viewCy + '" r="' + f2(hubRpx) + '" fill="url(#' + skUid + '-hub)" stroke="#475569" stroke-width="1.3" />' +
+        '<circle data-part="nut-all thread" cx="' + fCx + '" cy="' + viewCy + '" r="' + f2(insertRpx) + '" fill="url(#' + skUid + '-metal)" stroke="#334155" stroke-width="1.2" />' +
+        '<circle data-part="nut-all thread diameter ' + (isThrough ? "hole-type" : "") + '" cx="' + fCx + '" cy="' + viewCy + '" r="' + f2(boreRpx) + '" fill="' + (isThrough ? "#FFFFFF" : "#1E293B") + '" stroke="#334155" stroke-width="1.1" />' +
+        '<circle data-part="nut-all thread diameter" cx="' + fCx + '" cy="' + viewCy + '" r="' + f2(minorRpx) + '" fill="none" stroke="' + (isThrough ? "#475569" : "#94A3B8") + '" stroke-width="1" stroke-dasharray="2.5 2" />' +
+        '<text x="' + fCx + '" y="' + (viewCy + knobRpx + 20) + '" text-anchor="middle" font-size="10.5" font-weight="600" fill="#475569">6-point black star · raised hub</text>';
+
+      /* Side section view on right */
+      const sCx = 276;
+      const starW = 104;
+      const hubW = 54;
+      const starHpx = 28;
+      const hubHpx = 20;
+      const totHpx = starHpx + hubHpx;
+      const sTop = viewCy - totHpx / 2 + 4;
+      const sHubBot = sTop + hubHpx;
+      const sBot = sTop + totHpx;
+      const insW = Math.min(hubW - 10, Math.max(24, 30 * sizeRatio));
+      const boreW = Math.max(14, insW * 0.66);
+      const bottomWallPx = 11;
+      const cavBot = isThrough ? sBot : (sBot - bottomWallPx);
+      const insL = sCx - insW / 2;
+      const insR = sCx + insW / 2;
+      const boreL = sCx - boreW / 2;
+      const boreR = sCx + boreW / 2;
+      const ch = 4;
+
+      /* Outer cross-section silhouette (left and right walls hatched) */
+      const leftWallPath =
+        "M " + f2(sCx - hubW / 2 + ch) + " " + f2(sTop) +
+        " H " + f2(insL) +
+        " V " + f2(cavBot) +
+        (isThrough
+          ? (" H " + f2(sCx - starW / 2) + " V " + f2(sHubBot) + " H " + f2(sCx - hubW / 2) + " V " + f2(sTop + ch) + " Z")
+          : (" H " + f2(sCx) + " V " + f2(sBot) + " H " + f2(sCx - starW / 2) + " V " + f2(sHubBot) + " H " + f2(sCx - hubW / 2) + " V " + f2(sTop + ch) + " Z"));
+
+      const rightWallPath =
+        "M " + f2(sCx + hubW / 2 - ch) + " " + f2(sTop) +
+        " H " + f2(insR) +
+        " V " + f2(cavBot) +
+        (isThrough
+          ? (" H " + f2(sCx + starW / 2) + " V " + f2(sHubBot) + " H " + f2(sCx + hubW / 2) + " V " + f2(sTop + ch) + " Z")
+          : (" H " + f2(sCx) + " V " + f2(sBot) + " H " + f2(sCx + starW / 2) + " V " + f2(sHubBot) + " H " + f2(sCx + hubW / 2) + " V " + f2(sTop + ch) + " Z"));
+
+      /* Metal insert walls */
+      const insWallH = cavBot - sTop;
+      const insWallW = (insW - boreW) / 2;
+      const insSvg =
+        '<rect data-part="nut-all thread" x="' + f2(insL) + '" y="' + f2(sTop) + '" width="' + f2(insWallW) + '" height="' + f2(insWallH) + '" fill="url(#' + skUid + '-metal)" stroke="#334155" stroke-width="1" />' +
+        '<rect data-part="nut-all thread" x="' + f2(boreR) + '" y="' + f2(sTop) + '" width="' + f2(insWallW) + '" height="' + f2(insWallH) + '" fill="url(#' + skUid + '-metal)" stroke="#334155" stroke-width="1" />';
+
+      /* Internal thread ticks inside the bore */
+      const thTicks = [];
+      const tickStep = Math.max(4, Math.min(6, insWallH / 7));
+      for (let ty = sTop + 4; ty <= cavBot - 3; ty += tickStep) {
+        thTicks.push(
+          '<line data-part="nut-all thread" x1="' + f2(boreL) + '" y1="' + f2(ty) + '" x2="' + f2(boreL + 2.4) + '" y2="' + f2(ty + 1.4) + '" stroke="#334155" stroke-width="1" />' +
+          '<line data-part="nut-all thread" x1="' + f2(boreR) + '" y1="' + f2(ty) + '" x2="' + f2(boreR - 2.4) + '" y2="' + f2(ty + 1.4) + '" stroke="#334155" stroke-width="1" />'
+        );
+      }
+
+      /* Bore cavity & hole type indicator */
+      const boreFillSvg =
+        '<rect data-part="nut-all hole-type" x="' + f2(boreL) + '" y="' + f2(sTop) + '" width="' + f2(boreW) + '" height="' + f2(cavBot - sTop) + '" fill="#FFFFFF" stroke="none" />';
+
+      const centerAxisSvg =
+        '<line x1="' + sCx + '" y1="' + f2(sTop - 10) + '" x2="' + sCx + '" y2="' + f2(sBot + 10) + '" stroke="#94A3B8" stroke-width="0.9" stroke-dasharray="4 3" />';
+
+      const closedBottomHighlight = isBlind
+        ? ('<rect data-part="nut-all hole-type" x="' + f2(insL) + '" y="' + f2(cavBot) + '" width="' + f2(insW) + '" height="' + f2(bottomWallPx) + '" fill="url(#' + skUid + '-hatch)" stroke="#020617" stroke-width="1.2" />' +
+           '<line data-part="hole-type" x1="' + f2(insL - 4) + '" y1="' + f2(sBot) + '" x2="' + f2(insR + 4) + '" y2="' + f2(sBot) + '" stroke="#B91C1C" stroke-width="2" />')
+        : ('<line data-part="hole-type" x1="' + f2(boreL) + '" y1="' + f2(sTop) + '" x2="' + f2(boreL) + '" y2="' + f2(sBot) + '" stroke="#0D9488" stroke-width="1.4" stroke-dasharray="3 2" />' +
+           '<line data-part="hole-type" x1="' + f2(boreR) + '" y1="' + f2(sTop) + '" x2="' + f2(boreR) + '" y2="' + f2(sBot) + '" stroke="#0D9488" stroke-width="1.4" stroke-dasharray="3 2" />');
+
+      /* Thread diameter dimension above section */
+      const dimY = sTop - 18;
+      const diaLabel = skDia || "M?";
+      const diaDimSvg =
+        '<line data-part="diameter" x1="' + f2(boreL) + '" y1="' + f2(dimY - 2) + '" x2="' + f2(boreL) + '" y2="' + f2(sTop - 2) + '" stroke="#94A3B8" stroke-width="0.9" stroke-dasharray="2 2" />' +
+        '<line data-part="diameter" x1="' + f2(boreR) + '" y1="' + f2(dimY - 2) + '" x2="' + f2(boreR) + '" y2="' + f2(sTop - 2) + '" stroke="#94A3B8" stroke-width="0.9" stroke-dasharray="2 2" />' +
+        '<line data-part="diameter" x1="' + f2(boreL + 2) + '" y1="' + f2(dimY) + '" x2="' + f2(boreR - 2) + '" y2="' + f2(dimY) + '" stroke="#10302A" stroke-width="1.2" />' +
+        '<polygon data-part="diameter" points="' + f2(boreL) + "," + f2(dimY) + " " + f2(boreL + 5) + "," + f2(dimY - 2.6) + " " + f2(boreL + 5) + "," + f2(dimY + 2.6) + '" fill="#10302A" />' +
+        '<polygon data-part="diameter" points="' + f2(boreR) + "," + f2(dimY) + " " + f2(boreR - 5) + "," + f2(dimY - 2.6) + " " + f2(boreR - 5) + "," + f2(dimY + 2.6) + '" fill="#10302A" />' +
+        '<text data-part="diameter" x="' + sCx + '" y="' + f2(dimY - 6) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + (skDia ? "#10302A" : "#64748B") + '">' + esc(diaLabel) + '</text>';
+
+      const holeBadgeColor = isBlind ? "#B91C1C" : "#0F766E";
+      const holeBadgeText = holeType
+        ? (isBlind ? "BLIND (closed back face)" : "THROUGH (open both ends)")
+        : "Hole type: ?";
+
+      const sectionSvg =
+        '<text x="' + sCx + '" y="' + (62 + skTopShift) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569">SIDE SECTION</text>' +
+        centerAxisSvg +
+        boreFillSvg +
+        '<path data-part="nut-all star-knob" d="' + leftWallPath + '" fill="url(#' + skUid + '-hatch)" stroke="#020617" stroke-width="1.3" stroke-linejoin="round" />' +
+        '<path data-part="nut-all star-knob" d="' + rightWallPath + '" fill="url(#' + skUid + '-hatch)" stroke="#020617" stroke-width="1.3" stroke-linejoin="round" />' +
+        closedBottomHighlight +
+        insSvg +
+        thTicks.join("") +
+        diaDimSvg +
+        '<text data-part="hole-type" x="' + sCx + '" y="' + (sBot + 24) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="' + (holeType ? holeBadgeColor : "#64748B") + '">' + esc(holeBadgeText) + '</text>';
+
+      const noteY = viewCy + knobRpx + 42;
+      const skHeight = Math.round(noteY + 14);
+      const dividerX = 190;
+
+      return (
+        '<svg viewBox="0 0 380 ' + skHeight + '" shape-rendering="geometricPrecision" role="img" aria-label="Star knob nut technical drawing">' +
+          skDefs +
+          '<rect x="0" y="0" width="380" height="' + skHeight + '" fill="#FFFFFF" />' +
+          skTopSvg +
+          '<line x1="' + dividerX + '" y1="' + (52 + skTopShift) + '" x2="' + dividerX + '" y2="' + (skHeight - 26) + '" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3 3" />' +
+          '<g class="bolt-shape-animate">' +
+            frontViewSvg +
+            sectionSvg +
+          '</g>' +
+          '<text x="190" y="' + f2(noteY) + '" text-anchor="middle" font-size="10" font-weight="600" fill="#476B62">Black knob · 6 star points · metal threaded insert (' + esc(diaLabel) + ')</text>' +
+        '</svg>'
+      );
+    }
+
+    const material = upper(values.material);
     const diameter = upper(values.diameter);
     const pitch = clean(values.pitch);
     const grade = upper(values.grade);
@@ -2076,7 +2372,7 @@ window.QS_MODULES.push({
 
       '<section class="card card-stagger" style="--card-index: 5;">' +
         '<div class="fields-grid">' +
-          '<div class="field-group">' +
+          '<div class="field-group" data-nut-normal="1">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="nut-material">Material</label>' +
               '<span class="field-tag is-optional">Optional</span>' +
@@ -2096,7 +2392,7 @@ window.QS_MODULES.push({
             '</select>' +
           '</div>' +
 
-          '<div class="field-group">' +
+          '<div class="field-group" data-nut-normal="1">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="nut-diameter">Diameter</label>' +
               '<span class="field-tag is-required">Required</span>' +
@@ -2106,7 +2402,7 @@ window.QS_MODULES.push({
             '</select>' +
           '</div>' +
 
-          '<div class="field-group">' +
+          '<div class="field-group" data-nut-normal="1">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="nut-pitch">Pitch</label>' +
               '<span class="field-tag is-optional">Optional</span>' +
@@ -2114,7 +2410,7 @@ window.QS_MODULES.push({
             '<input id="nut-pitch" type="text" inputmode="decimal" class="field-control" placeholder="e.g. 4" />' +
           '</div>' +
 
-          '<div class="field-group">' +
+          '<div class="field-group" data-nut-normal="1">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="nut-grade">Grade</label>' +
               '<span class="field-tag is-required">Required</span>' +
@@ -2124,12 +2420,33 @@ window.QS_MODULES.push({
             '</select>' +
           '</div>' +
 
-          '<div class="field-group">' +
+          '<div class="field-group" data-nut-normal="1">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="nut-machine">For machine</label>' +
               '<span class="field-tag is-optional">Optional</span>' +
             '</div>' +
             '<input id="nut-machine" type="text" class="field-control" placeholder="e.g. ROLLING MILL" />' +
+          '</div>' +
+
+          /* STAR KNOB SPECIFIC FIELDS */
+          '<div class="field-group" data-nut-starknob="1" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="nut-sk-diameter">Thread size</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<select id="nut-sk-diameter" class="field-control">' +
+              makeOptionsHtml(mod.lists.starKnobDiameter, "Select thread size") +
+            '</select>' +
+          '</div>' +
+
+          '<div class="field-group" data-nut-starknob="1" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="nut-hole-type">Hole type</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<select id="nut-hole-type" class="field-control">' +
+              makeOptionsHtml(mod.lists.holeType, "Select hole type") +
+            '</select>' +
           '</div>' +
         '</div>' +
       '</section>';
@@ -2153,10 +2470,28 @@ window.QS_MODULES.push({
       diameter: document.getElementById("nut-diameter"),
       pitch: document.getElementById("nut-pitch"),
       grade: document.getElementById("nut-grade"),
-      machine: document.getElementById("nut-machine")
+      machine: document.getElementById("nut-machine"),
+      skDiameter: document.getElementById("nut-sk-diameter"),
+      holeType: document.getElementById("nut-hole-type")
     };
 
+    const normalGroups = Array.from(container.querySelectorAll('[data-nut-normal="1"]'));
+    const starKnobGroups = Array.from(container.querySelectorAll('[data-nut-starknob="1"]'));
+
+    function syncConditionalControls() {
+      const isStarKnob = String(inputs.type.value || "").trim().toUpperCase() === "STAR KNOB";
+      normalGroups.forEach(function (el) { el.style.display = isStarKnob ? "none" : ""; });
+      starKnobGroups.forEach(function (el) { el.style.display = isStarKnob ? "" : "none"; });
+    }
+
     function readFieldValues() {
+      if (String(inputs.type.value || "").trim().toUpperCase() === "STAR KNOB") {
+        return {
+          type: "STAR KNOB",
+          diameter: inputs.skDiameter.value,
+          holeType: inputs.holeType.value
+        };
+      }
       return {
         material: inputs.material.value,
         type: inputs.type.value,
@@ -2207,6 +2542,7 @@ window.QS_MODULES.push({
     }
 
     function rebuildShortFromFields() {
+      syncConditionalControls();
       nameBox.value = mod.buildShortText(readFieldValues());
       updateStatusDisplay();
       updateDrawing();
@@ -2214,6 +2550,7 @@ window.QS_MODULES.push({
     }
 
     function rebuildLongFromFields() {
+      syncConditionalControls();
       longBox.value = mod.buildLongText(readFieldValues());
     }
 
@@ -2298,19 +2635,28 @@ window.QS_MODULES.push({
         return;
       }
 
+      const isStarKnob = String(values.type || "").trim().toUpperCase() === "STAR KNOB";
+      const exportFields = isStarKnob
+        ? {
+            type: "STAR KNOB",
+            diameter: String(values.diameter || "").trim(),
+            holeType: String(values.holeType || "").trim()
+          }
+        : {
+            material: String(values.material || "").trim(),
+            type: String(values.type || "").trim(),
+            diameter: String(values.diameter || "").trim(),
+            pitch: String(values.pitch || "").trim(),
+            grade: String(values.grade || "").trim(),
+            machine: String(values.machine || "").trim()
+          };
+
       const newCount = QSExport.add({
         moduleId: mod.id,
         moduleName: mod.name,
         shortName: shortName,
         longText: longText,
-        fields: {
-          material: String(values.material || "").trim(),
-          type: String(values.type || "").trim(),
-          diameter: String(values.diameter || "").trim(),
-          pitch: String(values.pitch || "").trim(),
-          grade: String(values.grade || "").trim(),
-          machine: String(values.machine || "").trim()
-        },
+        fields: exportFields,
         sapDefaults: {
           materialType: mod.exportDefaults.materialType,
           baseUnit: mod.exportDefaults.baseUnit,

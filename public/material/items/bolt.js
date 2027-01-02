@@ -22,7 +22,8 @@ window.QS_MODULES.push({
   /* Easy-to-edit Bolt dropdown lists */
   lists: {
     material: ["MS", "SS", "GI", "HT", "COPPER"],
-    type: ["HEX", "ALLEN", "ANCHOR", "STUD", "WEDGE ANCHOR"],
+    type: ["HEX", "ALLEN", "ANCHOR", "STUD", "WEDGE ANCHOR", "FOUNDATION"],
+    shape: ["J", "L", "STRAIGHT", "SLEEVE"],
     diameter: ["M6", "M8", "M10", "M12", "M14", "M16", "M18", "M20", "M22", "M24", "M27", "M30"],
     thread: ["FULL THD", "HALF THD", "QTR THD"],
     grade: ["G8.8", "G10.9", "G12.9", "A2-70"],
@@ -52,7 +53,14 @@ window.QS_MODULES.push({
       "ALLEN": "socket head bolt (Allen key)",
       "ANCHOR": "anchor bolt",
       "STUD": "stud bolt (threaded rod)",
-      "WEDGE ANCHOR": "wedge anchor bolt"
+      "WEDGE ANCHOR": "wedge anchor bolt",
+      "FOUNDATION": "foundation bolt"
+    },
+    shape: {
+      "J": "J shape (hooked end)",
+      "L": "L shape (bent end)",
+      "STRAIGHT": "straight type with end plate",
+      "SLEEVE": "straight type with sleeve and end plate"
     },
     thread: {
       "FULL THD": "fully threaded",
@@ -76,7 +84,7 @@ window.QS_MODULES.push({
         parts: ["bolt-all","material"] },
       { code: "HEX", title: "Type: HEX",
         text: "The shape of the head. HEX means six sides. You turn it with a spanner.",
-        pills: [["HEX","six sided head"],["ALLEN","socket head, Allen key"],["ANCHOR","anchor bolt"],["STUD","threaded rod"],["WEDGE ANCHOR","wedge anchor bolt"]],
+        pills: [["HEX","six sided head"],["ALLEN","socket head, Allen key"],["ANCHOR","anchor bolt"],["STUD","threaded rod"],["WEDGE ANCHOR","wedge anchor bolt"],["FOUNDATION","foundation bolt"]],
         parts: ["type"] },
       { code: "BOLT", title: "The word BOLT",
         text: "Always written, so anyone can see what the item is. It never changes.",
@@ -95,6 +103,45 @@ window.QS_MODULES.push({
         pills: [["G8.8","strong"],["G10.9","stronger"],["G12.9","strongest"],["A2-70","stainless steel A2"]],
         parts: ["grade"] }
     ]
+  },
+
+  explainerFoundation: {
+    sample: { material: "MS", type: "FOUNDATION", shape: "J", diameter: "M20", length: "800", grade: "G8.8", machine: "", withNut: "No" },
+    steps: [
+      { code: "MS", title: "Material: MS",
+        text: "What the bolt is made of. MS means mild steel, which is normal steel.",
+        pills: [["MS","mild steel"],["SS","stainless steel"],["GI","galvanized iron"],["HT","high tensile steel"],["COPPER","copper"]],
+        parts: ["bolt-all","material"] },
+      { code: "FOUNDATION", title: "Type: FOUNDATION",
+        text: "A long bolt cast into concrete to hold machines or steel frames in place.",
+        pills: [["FOUNDATION","foundation bolt"],["HEX","six sided head"],["ALLEN","socket head, Allen key"],["ANCHOR","anchor bolt"],["STUD","threaded rod"],["WEDGE ANCHOR","wedge anchor bolt"]],
+        parts: ["type"] },
+      { code: "BOLT", title: "The word BOLT",
+        text: "Always written, so anyone can see what the item is. It never changes.",
+        pills: [["BOLT","always written"],["WITH NUT","added after BOLT only when it comes with a nut"]],
+        parts: ["bolt-all"] },
+      { code: "M20X800", title: "Size: M20 X 800",
+        text: "Two numbers, always in this order: width (diameter) 20 mm, then length 800 mm.",
+        pills: [["M20","width (diameter) 20 mm"],["800","length 800 mm"]],
+        parts: ["diameter","length"] },
+      { code: "G8.8", title: "Material grade: G8.8",
+        text: "How strong the steel is. A bigger number means stronger.",
+        pills: [["G8.8","strong"],["G10.9","stronger"],["G12.9","strongest"],["A2-70","stainless steel A2"]],
+        parts: ["grade"] },
+      { code: "J SHAPE", title: "Shape: J SHAPE",
+        text: "The bottom end that holds inside the concrete. J bends into a hook, L bends at 90 degrees, STRAIGHT has an end plate, and SLEEVE has a hollow sleeve with an end plate.",
+        pills: [["J","hooked end (no plate)"],["L","90 degree bent end (no plate)"],["STRAIGHT","straight rod with end plate"],["SLEEVE","hollow sleeve and end plate"]],
+        parts: ["shape"] }
+    ]
+  },
+
+  getExplainer: function () {
+    const typeEl = typeof document !== "undefined" ? document.getElementById("bolt-type") : null;
+    const typeVal = typeEl ? String(typeEl.value || "").trim().toUpperCase() : "";
+    if (typeVal === "FOUNDATION") {
+      return this.explainerFoundation;
+    }
+    return this.explainer;
   },
 
   /* Build SAP Short Text (max 40 chars) from current values */
@@ -126,11 +173,13 @@ window.QS_MODULES.push({
     const typePart = type || "?";
     const withNutPart = withNut ? "WITH NUT" : "";
     const gradePart = grade || "?";
+    const shapeRaw = (type === "FOUNDATION") ? clean(values.shape) : "";
+    const shapePart = (shapeRaw === "J" || shapeRaw === "L") ? (shapeRaw + " SHAPE") : shapeRaw;
     const forMachine = machine
       ? (/^FOR(?:\s|$)/.test(machine) ? machine : ("FOR " + machine))
       : "";
 
-    return [material, typePart, "BOLT", withNutPart, size, thread, gradePart, forMachine]
+    return [material, typePart, "BOLT", withNutPart, size, thread, gradePart, shapePart, forMachine]
       .filter(Boolean)
       .join(" ");
   },
@@ -201,6 +250,14 @@ window.QS_MODULES.push({
       parts.push(gradeText);
     }
 
+    if (typeCode === "FOUNDATION") {
+      const shapeCode = upper(values.shape);
+      const shapeText = (mod.meanings.shape && mod.meanings.shape[shapeCode]) || "";
+      if (shapeText) {
+        parts.push(shapeText);
+      }
+    }
+
     let sentence = "";
     if (parts.length > 0) {
       const joined = parts.join(", ");
@@ -222,6 +279,9 @@ window.QS_MODULES.push({
     if (!String(values.diameter || "").trim()) missing.push("Diameter");
     if (!String(values.length || "").trim()) missing.push("Length");
     if (!String(values.grade || "").trim()) missing.push("Grade");
+    if (String(values.type || "").trim().toUpperCase() === "FOUNDATION" && !String(values.shape || "").trim()) {
+      missing.push("Shape");
+    }
     return missing;
   },
 
@@ -285,6 +345,8 @@ window.QS_MODULES.push({
     const thread = upper(values.thread);
     const grade = upper(values.grade);
     const machine = clean(values.machine);
+    const shape = (type === "FOUNDATION") ? upper(values.shape) : "";
+    const withNut = upper(values.withNut) === "YES" || values.withNut === true;
 
     /* Palette (c1 light, c2 mid, c3 dark, cs outline) */
     const defaultPal = { c1: "#F1F5F9", c2: "#D5DCE3", c3: "#94A3B8", cs: "#64748B" };
@@ -397,6 +459,11 @@ window.QS_MODULES.push({
     let yShankTop = dimTopY + headH;
     let yTipEnd = yShankTop + shankLen;
     let yTip = yTipEnd - chamfer;
+    let refXL = xL;
+    let refXR = xR;
+    let matTargetXOverride = null;
+    let matTargetYOverride = null;
+    let gradeTargetYOverride = null;
     let shapeSvg = "";
     let typeTargetX = cx + headW * 0.42;
     let typeTargetY = dimTopY + headH * 0.5;
@@ -579,6 +646,148 @@ window.QS_MODULES.push({
         '<rect data-part="bolt-all type" x="' + f2(cx - clipW / 2) + '" y="' + f2(yClipTop) + '" width="' + f2(clipW) + '" height="' + f2(clipH) + '" rx="1.5" fill="url(#' + gHeadL + ')" stroke="' + cs + '" stroke-width="1" />' +
         '<line data-part="bolt-all type" x1="' + f2(cx - clipW * 0.25) + '" y1="' + f2(yClipTop + 3) + '" x2="' + f2(cx - clipW * 0.25) + '" y2="' + f2(yClipBot - 3) + '" stroke="' + cs + '" stroke-width="0.9" />' +
         '<line data-part="bolt-all type" x1="' + f2(cx + clipW * 0.25) + '" y1="' + f2(yClipTop + 3) + '" x2="' + f2(cx + clipW * 0.25) + '" y2="' + f2(yClipBot - 3) + '" stroke="' + cs + '" stroke-width="0.9" />';
+    } else if (type === "FOUNDATION") {
+      dimTopY = 58 + yOffset;
+      const fHalfW = Math.max(5.5, Math.min(11, halfW));
+      const fShankW = fHalfW * 2;
+      const fxL = cx - fHalfW;
+      const fxR = cx + fHalfW;
+      const fChamfer = Math.max(1.8, Math.min(4, fShankW * 0.16));
+      const fVisualLen = Math.max(132, Math.min(196, shankLen));
+      refXL = fxL;
+      refXR = fxR;
+      yShankTop = dimTopY;
+      yTipEnd = dimTopY + fVisualLen;
+      yTip = yTipEnd - fChamfer;
+
+      const fPlateH = 8;
+      const fPlateW = Math.max(44, fShankW + 30);
+      const hookR = Math.max(14, fHalfW + 8);
+      const bendR = Math.max(12, fHalfW + 7);
+      const isPlateShape = (shape === "STRAIGHT" || shape === "SLEEVE");
+      let yRodBot = yTip;
+      if (shape === "J") {
+        yRodBot = yTipEnd - fHalfW - hookR;
+      } else if (shape === "L") {
+        yRodBot = yTipEnd - fHalfW - bendR;
+      } else if (isPlateShape) {
+        yRodBot = yTipEnd - fPlateH;
+      }
+
+      const fStep = Math.max(4.5, Math.min(7, threadStep));
+      const drawFondThreads = function (yStart, yEnd) {
+        const yMin = Math.min(yStart, yEnd);
+        const yMax = Math.max(yStart, yEnd);
+        if (yMax - yMin < 2) return "";
+        const dip = Math.max(1.3, Math.min(2.6, fShankW * 0.08));
+        const slope = Math.max(0.8, Math.min(1.8, fStep * 0.28));
+        const tx1 = f2(fxL + 0.7);
+        const tx2 = f2(fxR - 0.7);
+        const parts = [];
+        for (let y = yMin; y <= yMax - 1; y += fStep) {
+          const ya = f2(y);
+          const yb = f2(y + slope);
+          const yCtrl = f2((ya + yb) * 0.5 + dip);
+          parts.push(
+            '<path data-part="bolt-all thread" d="M ' + tx1 + ' ' + ya + ' Q ' + cx + ' ' + yCtrl + ' ' + tx2 + ' ' + yb + '" fill="none" stroke="' + c3 + '" stroke-width="1.5" stroke-linecap="round" opacity="0.82" />' +
+            '<path data-part="bolt-all thread" d="M ' + tx1 + ' ' + f2(ya + 1) + ' Q ' + cx + ' ' + f2(yCtrl + 1) + ' ' + tx2 + ' ' + f2(yb + 1) + '" fill="none" stroke="#FFFFFF" stroke-width="0.8" stroke-linecap="round" opacity="0.45" />'
+          );
+        }
+        return parts.join("");
+      };
+
+      const yTop = dimTopY + fChamfer;
+      const availRod = Math.max(24, yRodBot - yTop);
+      const yThStart = yTop + 2;
+      let yThEnd = yThStart + Math.max(28, availRod * 0.28);
+      if (thread === "FULL THD") yThEnd = yRodBot - 2;
+      else if (thread === "HALF THD") yThEnd = yThStart + availRod * 0.45;
+      else if (thread === "QTR THD") yThEnd = yThStart + Math.max(24, availRod * 0.25);
+      yThEnd = Math.min(yRodBot - 2, yThEnd);
+
+      const nutH = 12;
+      const washH = 4;
+      const nutW = Math.min(100, fShankW + 14);
+      const washW = Math.min(108, nutW + 8);
+      const yNutTop = dimTopY + fChamfer + 8;
+      const yNutBot = yNutTop + nutH;
+      const yWashTop = yNutBot;
+      const yWashBot = yWashTop + washH;
+
+      let bottomSvg = "";
+      let rodSvg = "";
+      const fHighlightX = f2(fxL + Math.max(1.8, fShankW * 0.22));
+      const fHighlightSvg = (yRodBot - yTop > 8)
+        ? '<line data-part="bolt-all" x1="' + fHighlightX + '" y1="' + f2(yTop + 2) + '" x2="' + fHighlightX + '" y2="' + f2(yRodBot - 2) + '" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" opacity="0.5" />'
+        : "";
+
+      if (shape === "J") {
+        const arcEndX = cx + hookR * 2;
+        const yHookTip = yRodBot - Math.round(hookR * 0.55);
+        const jPath =
+          "M " + cx + " " + f2(yRodBot) +
+          " A " + f2(hookR) + " " + f2(hookR) + " 0 0 0 " + f2(arcEndX) + " " + f2(yRodBot) +
+          " V " + f2(yHookTip);
+        rodSvg =
+          '<path data-part="bolt-all" d="M ' + f2(fxL + fChamfer) + ' ' + f2(dimTopY) + ' H ' + f2(fxR - fChamfer) + ' L ' + f2(fxR) + ' ' + f2(yTop) + ' V ' + f2(yRodBot + 1) + ' H ' + f2(fxL) + ' V ' + f2(yTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />';
+        bottomSvg =
+          '<path data-part="bolt-all type shape" d="' + jPath + '" fill="none" stroke="' + cs + '" stroke-width="' + f2(fShankW + 2) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
+          '<path data-part="bolt-all type shape" d="' + jPath + '" fill="none" stroke="url(#' + gHeadV + ')" stroke-width="' + f2(fShankW) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
+          '<line data-part="bolt-all type shape" x1="' + f2(arcEndX - fHalfW) + '" y1="' + f2(yHookTip) + '" x2="' + f2(arcEndX + fHalfW) + '" y2="' + f2(yHookTip) + '" stroke="' + cs + '" stroke-width="1.1" />';
+      } else if (shape === "L") {
+        const yBendCy = yTipEnd - fHalfW;
+        const legEndX = Math.min(cx + 48, 214);
+        const lPath =
+          "M " + cx + " " + f2(yRodBot) +
+          " Q " + cx + " " + f2(yBendCy) + " " + f2(cx + bendR) + " " + f2(yBendCy) +
+          " H " + f2(legEndX);
+        rodSvg =
+          '<path data-part="bolt-all" d="M ' + f2(fxL + fChamfer) + ' ' + f2(dimTopY) + ' H ' + f2(fxR - fChamfer) + ' L ' + f2(fxR) + ' ' + f2(yTop) + ' V ' + f2(yRodBot + 1) + ' H ' + f2(fxL) + ' V ' + f2(yTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />';
+        bottomSvg =
+          '<path data-part="bolt-all type shape" d="' + lPath + '" fill="none" stroke="' + cs + '" stroke-width="' + f2(fShankW + 2) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
+          '<path data-part="bolt-all type shape" d="' + lPath + '" fill="none" stroke="url(#' + gHeadV + ')" stroke-width="' + f2(fShankW) + '" stroke-linecap="butt" stroke-linejoin="round" />' +
+          '<line data-part="bolt-all type shape" x1="' + f2(legEndX) + '" y1="' + f2(yBendCy - fHalfW) + '" x2="' + f2(legEndX) + '" y2="' + f2(yBendCy + fHalfW) + '" stroke="' + cs + '" stroke-width="1.1" />';
+      } else if (isPlateShape) {
+        const yPlateTop = yTipEnd - fPlateH;
+        rodSvg =
+          '<path data-part="bolt-all" d="M ' + f2(fxL + fChamfer) + ' ' + f2(dimTopY) + ' H ' + f2(fxR - fChamfer) + ' L ' + f2(fxR) + ' ' + f2(yTop) + ' V ' + f2(yPlateTop) + ' H ' + f2(fxL) + ' V ' + f2(yTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />';
+        let sleeveSvg = "";
+        if (shape === "SLEEVE") {
+          const sleeveW = fShankW + 14;
+          const ySleeveTop = Math.min(yPlateTop - 24, Math.max(yWashBot + 10, dimTopY + 54));
+          const sleeveH = Math.max(18, yPlateTop - ySleeveTop);
+          sleeveSvg =
+            '<rect data-part="bolt-all type shape" x="' + f2(cx - sleeveW / 2) + '" y="' + f2(ySleeveTop) + '" width="' + f2(sleeveW) + '" height="' + f2(sleeveH) + '" rx="1.5" fill="' + c1 + '" fill-opacity="0.22" stroke="' + cs + '" stroke-width="1.4" stroke-dasharray="5 3" />';
+        }
+        bottomSvg =
+          sleeveSvg +
+          '<rect data-part="bolt-all type shape" x="' + f2(cx - fPlateW / 2) + '" y="' + f2(yPlateTop) + '" width="' + f2(fPlateW) + '" height="' + f2(fPlateH) + '" rx="1" fill="url(#' + gHeadC + ')" stroke="' + cs + '" stroke-width="1.1" />';
+      } else {
+        rodSvg =
+          '<path data-part="bolt-all" d="M ' + f2(fxL + fChamfer) + ' ' + f2(dimTopY) + ' H ' + f2(fxR - fChamfer) + ' L ' + f2(fxR) + ' ' + f2(yTop) + ' V ' + f2(yTip) + ' L ' + f2(fxR - fChamfer) + ' ' + f2(yTipEnd) + ' H ' + f2(fxL + fChamfer) + ' L ' + f2(fxL) + ' ' + f2(yTip) + ' V ' + f2(yTop) + ' Z" fill="url(#' + gShank + ')" stroke="' + cs + '" stroke-width="1" stroke-linejoin="round" />';
+      }
+
+      const nutWasherSvg = withNut
+        ? '<rect data-part="bolt-all type" x="' + f2(cx - nutW / 2) + '" y="' + f2(yNutTop) + '" width="' + f2(nutW) + '" height="' + f2(nutH) + '" rx="1.5" fill="url(#' + gHeadC + ')" stroke="' + cs + '" stroke-width="1" />' +
+          '<line data-part="bolt-all type" x1="' + f2(cx - nutW / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(cx - nutW / 4) + '" y2="' + f2(yNutBot) + '" stroke="' + cs + '" stroke-width="0.9" />' +
+          '<line data-part="bolt-all type" x1="' + f2(cx + nutW / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(cx + nutW / 4) + '" y2="' + f2(yNutBot) + '" stroke="' + cs + '" stroke-width="0.9" />' +
+          '<rect data-part="bolt-all type" x="' + f2(cx - washW / 2) + '" y="' + f2(yWashTop) + '" width="' + f2(washW) + '" height="' + f2(washH) + '" rx="1" fill="url(#' + gWash + ')" stroke="' + cs + '" stroke-width="0.9" />'
+        : "";
+
+      typeTargetX = fxR;
+      typeTargetY = dimTopY + 14;
+      matTargetXOverride = fxR;
+      matTargetYOverride = Math.min(yRodBot - 8, dimTopY + 38);
+      gradeTargetYOverride = Math.min(yRodBot - 8, dimTopY + 66);
+      thTargetY = Math.min(yThEnd, (yThStart + yThEnd) * 0.5);
+
+      shapeSvg =
+        tipShadow(yTipEnd) +
+        bottomSvg +
+        rodSvg +
+        fHighlightSvg +
+        drawFondThreads(yThStart, yThEnd) +
+        nutWasherSvg;
     } else {
       /* HEX or No Type chosen yet */
       dimTopY = 58 + yOffset;
@@ -677,9 +886,9 @@ window.QS_MODULES.push({
     const diaLabel = diameter ? ("Diameter: " + diameter) : "Diameter: ?";
     const diaColor = diameter ? reqColor : missingColor;
     const diaSvg =
-      '<line data-part="diameter" x1="' + (xLeftText + 4) + '" y1="' + f2(yDia) + '" x2="' + f2(xR) + '" y2="' + f2(yDia) + '" stroke="' + diaColor + '" stroke-width="1" />' +
-      '<polygon data-part="diameter" points="' + f2(xL) + "," + f2(yDia) + " " + f2(xL - 5) + "," + f2(yDia - 3) + " " + f2(xL - 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
-      '<polygon data-part="diameter" points="' + f2(xR) + "," + f2(yDia) + " " + f2(xR + 5) + "," + f2(yDia - 3) + " " + f2(xR + 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
+      '<line data-part="diameter" x1="' + (xLeftText + 4) + '" y1="' + f2(yDia) + '" x2="' + f2(refXR) + '" y2="' + f2(yDia) + '" stroke="' + diaColor + '" stroke-width="1" />' +
+      '<polygon data-part="diameter" points="' + f2(refXL) + "," + f2(yDia) + " " + f2(refXL - 5) + "," + f2(yDia - 3) + " " + f2(refXL - 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
+      '<polygon data-part="diameter" points="' + f2(refXR) + "," + f2(yDia) + " " + f2(refXR + 5) + "," + f2(yDia - 3) + " " + f2(refXR + 5) + "," + f2(yDia + 3) + '" fill="' + diaColor + '" />' +
       '<text data-part="diameter" x="' + xLeftText + '" y="' + f2(yDia - 3) + '" text-anchor="end" font-size="11.5" font-weight="700" fill="' + diaColor + '">' + esc(diaLabel) + "</text>";
 
     const lenLabel = length ? ("Length: " + length + " mm") : "Length: ?";
@@ -726,8 +935,8 @@ window.QS_MODULES.push({
       const yMat = 94 + yOffset;
       const matText = "Material: " + material;
       const matFs = matText.length > 14 ? "11" : "11.5";
-      const matTargetX = (type === "ANCHOR") ? cx + halfW : xR;
-      const matTargetY = Math.min(yTip - 6, yShankTop + 12);
+      const matTargetX = matTargetXOverride !== null ? matTargetXOverride : ((type === "ANCHOR") ? cx + halfW : refXR);
+      const matTargetY = matTargetYOverride !== null ? matTargetYOverride : Math.min(yTip - 6, yShankTop + 12);
       materialSvg =
         '<polyline data-part="material" points="' + f2(matTargetX) + "," + f2(matTargetY) + " " + (xLabelCol - 10) + "," + yMat + " " + (xLabelCol - 4) + "," + yMat + '" fill="none" stroke="' + optColor + '" stroke-width="1" />' +
         '<circle data-part="material" cx="' + f2(matTargetX) + '" cy="' + f2(matTargetY) + '" r="2" fill="' + optColor + '" />' +
@@ -739,16 +948,16 @@ window.QS_MODULES.push({
     let threadSvg = "";
     if (type === "WEDGE ANCHOR") {
       if (thread) {
-        threadSvg = rightPointer(122 + yOffset, thTargetY, xR, "Thread: " + thread, optColor, "thread");
+        threadSvg = rightPointer(122 + yOffset, thTargetY, refXR, "Thread: " + thread, optColor, "thread");
       }
       const gradeLabel = grade ? ("Grade: " + grade) : "Grade: ?";
-      gradeSvg = rightPointer(150 + yOffset, Math.min(yTip - 4, yShankTop + shankLen * 0.52), xR, gradeLabel, grade ? reqColor : missingColor, "grade");
+      gradeSvg = rightPointer(150 + yOffset, Math.min(yTip - 4, yShankTop + shankLen * 0.52), refXR, gradeLabel, grade ? reqColor : missingColor, "grade");
     } else {
       const gradeLabel = grade ? ("Grade: " + grade) : "Grade: ?";
-      const gradeTargetY = Math.min(yTip - 6, yShankTop + Math.max(10, shankLen * 0.25));
-      gradeSvg = rightPointer(122 + yOffset, gradeTargetY, xR, gradeLabel, grade ? reqColor : missingColor, "grade");
+      const gradeTargetY = gradeTargetYOverride !== null ? gradeTargetYOverride : Math.min(yTip - 6, yShankTop + Math.max(10, shankLen * 0.25));
+      gradeSvg = rightPointer(122 + yOffset, gradeTargetY, refXR, gradeLabel, grade ? reqColor : missingColor, "grade");
       if (thread) {
-        threadSvg = rightPointer(150 + yOffset, thTargetY, xR, "Thread: " + thread, optColor, "thread");
+        threadSvg = rightPointer(150 + yOffset, thTargetY, refXR, "Thread: " + thread, optColor, "thread");
       }
     }
 
@@ -920,6 +1129,16 @@ window.QS_MODULES.push({
             '</select>' +
           '</div>' +
 
+          '<div class="field-group" id="bolt-shape-group" style="display:none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="bolt-shape">Shape</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<select id="bolt-shape" class="field-control">' +
+              makeOptionsHtml(mod.lists.shape, "Select shape") +
+            '</select>' +
+          '</div>' +
+
           '<div class="field-group">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="bolt-diameter">Diameter</label>' +
@@ -1000,9 +1219,11 @@ window.QS_MODULES.push({
     const addExportBtn = document.getElementById("bolt-add-export-btn");
     const exportFeedback = document.getElementById("bolt-export-feedback");
 
+    const shapeGroup = document.getElementById("bolt-shape-group");
     const inputs = {
       material: document.getElementById("bolt-material"),
       type: document.getElementById("bolt-type"),
+      shape: document.getElementById("bolt-shape"),
       diameter: document.getElementById("bolt-diameter"),
       length: document.getElementById("bolt-length"),
       pitch: document.getElementById("bolt-pitch"),
@@ -1012,10 +1233,19 @@ window.QS_MODULES.push({
       withNut: document.getElementById("bolt-with-nut")
     };
 
+    function updateShapeVisibility() {
+      if (shapeGroup) {
+        const isFoundation = String(inputs.type.value || "").trim().toUpperCase() === "FOUNDATION";
+        shapeGroup.style.display = isFoundation ? "" : "none";
+      }
+    }
+
     function readFieldValues() {
+      const isFoundation = String(inputs.type.value || "").trim().toUpperCase() === "FOUNDATION";
       return {
         material: inputs.material.value,
         type: inputs.type.value,
+        shape: isFoundation ? inputs.shape.value : "",
         diameter: inputs.diameter.value,
         length: inputs.length.value,
         pitch: inputs.pitch.value,
@@ -1077,6 +1307,7 @@ window.QS_MODULES.push({
     }
 
     function rebuildAllFromFields() {
+      updateShapeVisibility();
       rebuildShortFromFields();
       rebuildLongFromFields();
     }
@@ -1165,6 +1396,7 @@ window.QS_MODULES.push({
         fields: {
           material: String(values.material || "").trim(),
           type: String(values.type || "").trim(),
+          shape: String(values.shape || "").trim(),
           diameter: String(values.diameter || "").trim(),
           length: String(values.length || "").trim(),
           pitch: String(values.pitch || "").trim(),

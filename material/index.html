@@ -4096,6 +4096,15 @@
 
           for (let u = 0; u < list.length; u++) {
             const uEntry = list[u];
+            if (uEntry.mod.id === "ubolt") {
+              if (/(^|[^a-z0-9])(earth(?:ing)?\s*(?:rod\s*)?clamp|ground(?:ing)?\s*(?:rod\s*)?clamp|u[\s-]*bolt\s*earth)($|[^a-z0-9])/i.test(text)) {
+                return "ubolt";
+              }
+            }
+          }
+
+          for (let u = 0; u < list.length; u++) {
+            const uEntry = list[u];
             if (uEntry.mod.id !== "ubolt") continue;
             const uExcluded = uEntry.excludeRegexes && uEntry.excludeRegexes.some(function (rx) {
               return rx.test(text);
@@ -4305,6 +4314,22 @@
             }
           }
 
+          /* Safe STAR KNOB nut pre-fill */
+          if (mod.id === "nut" && values.type === "STAR KNOB") {
+            if (/\b(THROUGH|THRU)\b/.test(text) && !/\bNON[\s-]*THROUGH\b/.test(text)) {
+              values.holeType = "THROUGH";
+            } else if (/\bBLIND\b|\bNON[\s-]*THROUGH\b/.test(text)) {
+              values.holeType = "BLIND";
+            }
+            if (values.diameter && Array.isArray(lists.starKnobDiameter) && lists.starKnobDiameter.indexOf(values.diameter) === -1) {
+              delete values.diameter;
+            }
+            delete values.material;
+            delete values.pitch;
+            delete values.grade;
+            delete values.machine;
+          }
+
           /* Safe Bolt "With nut" match */
           if (mod.id === "bolt") {
             if (hasUpperWord(text, "WITH NUT")) {
@@ -4417,6 +4442,19 @@
                 }
               }
             }
+          }
+
+          /* Safe U-bolt earth clamp pre-fill (inside ubolt module) */
+          if (mod.id === "ubolt" && /(^|[^A-Z0-9])(EARTH(?:ING)?\s*(?:ROD\s*)?CLAMP|GROUND(?:ING)?\s*(?:ROD\s*)?CLAMP|U[\s-]*BOLT\s*EARTH)(?![A-Z0-9])/.test(text)) {
+            values.kind = "EARTH CLAMP";
+            const rMatch = text.match(/(?:^|[^A-Z0-9])(\d+(?:\.\d+)?)\s*MM(?![A-Z0-9])/);
+            if (rMatch) values.rodDia = rMatch[1];
+            const lMatch = text.match(/(?:^|[^A-Z0-9])L\s*(\d+(?:\.\d+)?)(?![A-Z0-9])/);
+            if (lMatch) values.legLength = lMatch[1];
+            const bMatch = text.match(/(?:^|[^A-Z0-9])(M(?:6|8|10|12|16))(?![A-Z0-9])/);
+            if (bMatch) values.boltDiameter = bMatch[1];
+            const wMatch = text.match(/(?:^|[^A-Z0-9])(\d+)\s*WAY(?![A-Z0-9])/);
+            if (wMatch) values.way = wMatch[1] + "WAY";
           }
 
           /* Safe Hose pre-fill */
@@ -4542,7 +4580,7 @@
           }
 
           /* Safe Pipe / Fitting thread code pre-fill (supports new G/R/Rc/Rp/RXRc/NPT and old BSPP/BSPT) */
-          if (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer" || mod.id === "nipple" || mod.id === "union" || mod.id === "ubolt" || mod.id === "hosejoint") {
+          if (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer" || mod.id === "nipple" || mod.id === "union" || (mod.id === "ubolt" && values.kind !== "EARTH CLAMP") || mod.id === "hosejoint") {
             const targetKey = (mod.id === "ubolt" || mod.id === "hosejoint") ? "threadType" : "thread";
             const endsArr = mod.id === "hosejoint"
               ? [values.end1Letter, values.end2Letter, values.shape === "Tee" ? values.end3Letter : ""].map(function (x) { return String(x || "").trim().toUpperCase(); })
@@ -4840,6 +4878,7 @@
             return [
               { key: "material", label: "Material", type: "select", required: false, options: mod.lists.material, placeholder: "Select material" },
               { key: "type", label: "Type", type: "select", required: true, options: mod.lists.type, placeholder: "Select type" },
+              { key: "shape", label: "Shape", type: "select", required: true, options: mod.lists.shape, placeholder: "Select shape" },
               { key: "diameter", label: "Diameter", type: "select", required: true, options: mod.lists.diameter, placeholder: "Select diameter" },
               { key: "length", label: "Length in mm", type: "number", required: true, placeholder: "e.g. 65" },
               { key: "pitch", label: "Pitch, the third number", type: "text", required: false, placeholder: "e.g. 1.5" },
@@ -4909,6 +4948,7 @@
               { key: "material", label: "Material", type: "select", required: false, options: mod.lists.material, placeholder: "Select material" },
               { key: "type", label: "Type", type: "select", required: true, options: mod.lists.type, placeholder: "Select type" },
               { key: "diameter", label: "Diameter", type: "select", required: true, options: mod.lists.diameter, placeholder: "Select diameter" },
+              { key: "holeType", label: "Hole type (for STAR KNOB)", type: "select", required: false, options: mod.lists.holeType, placeholder: "Select hole type" },
               { key: "pitch", label: "Pitch", type: "text", required: false, placeholder: "e.g. 4" },
               { key: "grade", label: "Grade", type: "select", required: true, options: mod.lists.grade, placeholder: "Select grade" },
               { key: "machine", label: "For machine", type: "text", required: false, placeholder: "e.g. ROLLING MILL" }
@@ -6267,6 +6307,13 @@
                 setReqTag("sizeMax", !isVBandRev);
                 setReqTag("vbandSize", isVBandRev);
               }
+              if (mod.id === "bolt" && fieldInputs.shape) {
+                const isFoundationRev = String(revValues.type || "").trim().toUpperCase() === "FOUNDATION";
+                const shapeGrp = fieldInputs.shape.closest ? fieldInputs.shape.closest(".field-group") : null;
+                if (shapeGrp) {
+                  shapeGrp.style.display = isFoundationRev ? "" : "none";
+                }
+              }
               const missing = mod.getMissingRequired(revValues);
               if (missing.length > 0) {
                 missingNote.textContent = "Missing: " + missing.join(", ");
@@ -7396,6 +7443,14 @@
             };
           }
           if (mod.id === "nut") {
+            const findUpper = String(findState.searchText || "").toUpperCase();
+            if (/\bSTAR\s+KNOB\b/.test(findUpper)) {
+              const skDia = (vals.dia && Array.isArray(lists.starKnobDiameter) && lists.starKnobDiameter.indexOf(vals.dia) !== -1) ? vals.dia : "";
+              const holeType = (/\b(THROUGH|THRU)\b/.test(findUpper) && !/\bNON[\s-]*THROUGH\b/.test(findUpper))
+                ? "THROUGH"
+                : (/\bBLIND\b|\bNON[\s-]*THROUGH\b/.test(findUpper) ? "BLIND" : "");
+              return { type: "STAR KNOB", diameter: skDia, holeType: holeType };
+            }
             return { material: vals.material || "", type: "HEX", diameter: vals.dia || "" };
           }
           if (mod.id === "washer") {
@@ -7456,6 +7511,19 @@
             return { unit: vals.clampUnit || "MM", sizeMin: vals.clampMin || "", sizeMax: vals.clampMax || "" };
           }
           if (mod.id === "ubolt") {
+            const findUpper = String(findState.searchText || "").toUpperCase();
+            if (/(^|[^A-Z0-9])(EARTH(?:ING)?\s*(?:ROD\s*)?CLAMP|GROUND(?:ING)?\s*(?:ROD\s*)?CLAMP|U[\s-]*BOLT\s*EARTH)(?![A-Z0-9])/.test(findUpper)) {
+              const outEc = { kind: "EARTH CLAMP" };
+              const rM = findUpper.match(/(?:^|[^A-Z0-9])(\d+(?:\.\d+)?)\s*MM(?![A-Z0-9])/);
+              if (rM) outEc.rodDia = rM[1];
+              const lM = findUpper.match(/(?:^|[^A-Z0-9])L\s*(\d+(?:\.\d+)?)(?![A-Z0-9])/);
+              if (lM) outEc.legLength = lM[1];
+              const bM = findUpper.match(/(?:^|[^A-Z0-9])(M(?:6|8|10|12|16))(?![A-Z0-9])/);
+              if (bM) outEc.boltDiameter = bM[1];
+              const wM = findUpper.match(/(?:^|[^A-Z0-9])(\d+)\s*WAY(?![A-Z0-9])/);
+              if (wM) outEc.way = wM[1] + "WAY";
+              return outEc;
+            }
             const out = { kind: "U-BOLT" };
             if (cleanInch) {
               if (inList(lists.inchSize, cleanInch)) out.boltPipeSize = cleanInch;

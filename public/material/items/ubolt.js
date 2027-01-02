@@ -6,7 +6,16 @@ window.QS_MODULES.push({
     "U-BOLT",
     "U BOLT",
     "U-CLAMP",
-    "U CLAMP"
+    "U CLAMP",
+    "EARTH CLAMP",
+    "U-BOLT EARTH CLAMP",
+    "UBOLT EARTH CLAMP",
+    "GROUND ROD CLAMP",
+    "EARTH ROD CLAMP",
+    "EARTHING CLAMP",
+    "GROUNDING CLAMP",
+    "COPPER EARTH CLAMP",
+    "CU EARTH CLAMP"
   ],
   searchRegexPatterns: [
     /(^|[^a-z0-9])pipe[\s,]*od\b[\s\S]*?\bu[\s-]*clamp($|[^a-z0-9])/i
@@ -36,7 +45,7 @@ window.QS_MODULES.push({
 
   /* Easy-to-edit U bolt / U clamp dropdown lists */
   lists: {
-    kind: ["U-BOLT", "U-CLAMP"],
+    kind: ["U-BOLT", "U-CLAMP", "EARTH CLAMP"],
     material: ["MS", "CS", "SS", "GI"],
     uBoltType: [
       { code: "RND", label: "RND (round bend)" },
@@ -61,7 +70,9 @@ window.QS_MODULES.push({
     finish: [
       { code: "HDG", label: "HDG (hot-dip galvanized)" },
       { code: "ZP", label: "ZP (zinc-plated)" }
-    ]
+    ],
+    /* Easy-to-extend earth clamp way counts (add e.g. "5WAY", "6WAY") */
+    way: ["1WAY", "2WAY", "3WAY", "4WAY"]
   },
 
   /* Easy-to-edit material colors for the drawing */
@@ -98,7 +109,110 @@ window.QS_MODULES.push({
       "Rp": "Rp thread (BSPT system parallel female, takes an R male)",
       "RXRc": "R male and Rc female threads (BSPT taper)",
       "NPT": "NPT thread (taper)"
+    },
+    way: {
+      "1WAY": "holds 1 cable",
+      "2WAY": "holds 2 cables",
+      "3WAY": "holds 3 cables",
+      "4WAY": "holds 4 cables"
     }
+  },
+
+  /* Hand-written How to read explainer for EARTH CLAMP kind */
+  explainerEarthClamp: {
+    sample: { kind: "EARTH CLAMP", rodDia: "16", legLength: "80", boltDiameter: "M10", way: "1WAY" },
+    steps: [
+      {
+        code: "CU",
+        title: "Material: CU",
+        text: "The clamp material is always copper (CU), with brass-coloured clamping plates for earthing.",
+        pills: [["CU", "copper (always)"]],
+        parts: ["ubolt", "nuts"]
+      },
+      {
+        code: "U-BOLT EARTH CLAMP",
+        title: "Item: U-BOLT EARTH CLAMP",
+        text: "A U-shaped copper clamp that presses earth cables firmly onto an earth rod using two brass plates, lock washers, and copper nuts.",
+        pills: [["U-BOLT EARTH CLAMP", "earth rod to cable clamp"]],
+        parts: ["clamp-all"]
+      },
+      {
+        code: "16MM",
+        title: "Rod diameter: 16MM",
+        text: "The diameter of the earth rod sitting inside the U curve in the curved saddle on top of the upper plate.",
+        pills: [["16MM", "16 mm earth rod diameter"]],
+        parts: ["rod"]
+      },
+      {
+        code: "L80",
+        title: "Leg length: L80",
+        text: "The total clamp height in mm, measured from the outer top of the U curve straight down to the bottom end of the threaded legs.",
+        pills: [["L80", "80 mm overall height"]],
+        parts: ["leg"]
+      },
+      {
+        code: "M10",
+        title: "Bolt diameter: M10",
+        text: "The thread size of the copper U-bolt legs, lock washers, and copper nuts.",
+        pills: [["M6", "6 mm"], ["M8", "8 mm"], ["M10", "10 mm"], ["M12", "12 mm"], ["M16", "16 mm"]],
+        parts: ["bolt"]
+      },
+      {
+        code: "1WAY",
+        title: "Way count: 1WAY",
+        text: "How many cables sit parallel to the rod in the grooves between the two brass plates.",
+        pills: [["1WAY", "1 cable"], ["2WAY", "2 cables"], ["3WAY", "3 cables"], ["4WAY", "4 cables"]],
+        parts: ["way"]
+      }
+    ]
+  },
+
+  /* Return EARTH CLAMP explainer when selected, otherwise normal U-bolt auto-explainer */
+  getExplainer: function () {
+    const kindEl = (typeof document !== "undefined") ? document.getElementById("ubolt-kind") : null;
+    if (kindEl && String(kindEl.value || "").trim().toUpperCase() === "EARTH CLAMP") {
+      return this.explainerEarthClamp;
+    }
+    return this.explainer || null;
+  },
+
+  /* Parse leading positive integer from a way code like "2WAY" */
+  parseWayCount: function (wayVal) {
+    const m = String(wayVal || "").trim().toUpperCase().match(/^(\d+)/);
+    const n = m ? parseInt(m[1], 10) : 0;
+    return (!isNaN(n) && n > 0) ? n : 0;
+  },
+
+  /* Compute minimum overall leg length for EARTH CLAMP (matches src/scultaShapes.ts) */
+  getMinLegLength: function (values) {
+    const rodNum = parseFloat(String((values && values.rodDia) || "").trim());
+    const boltMatch = String((values && values.boltDiameter) || "").trim().toUpperCase().match(/^M?(\d+(?:\.\d+)?)$/);
+    const d = boltMatch ? parseFloat(boltMatch[1]) : NaN;
+    const wayCount = this.parseWayCount(values && values.way);
+    if (isNaN(rodNum) || rodNum <= 0 || isNaN(d) || d <= 0 || wayCount <= 0) {
+      return null;
+    }
+
+    const PITCH = { 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 16: 2 };
+    const P = PITCH[d] || d * 0.15;
+    const r = d / 2;
+    const grooveR = Math.max(3.2, Math.min(5.5, rodNum * 0.28));
+    const grooveGap = Math.max(3, d * 0.35);
+    const groovesSpan = wayCount * (2 * grooveR) + Math.max(0, wayCount - 1) * grooveGap;
+    const innerWidth = Math.max(
+      rodNum + Math.max(2, d * 0.3),
+      groovesSpan + Math.max(4, d * 0.5),
+      d * 1.6
+    );
+    const rMid = innerWidth / 2 + r;
+    const plateT = Math.max(4, Math.min(10, d * 0.65));
+    const saddleDepth = Math.min(plateT * 0.42, rodNum * 0.25);
+    const grooveGapPlate = Math.max(1.5, grooveR * 0.35);
+    const washH = Math.max(1.6, d * 0.24);
+    const nutH = Math.max(4, d * 0.8);
+    const minProtrusion = Math.max(2 * P, d * 0.4);
+    const uDrop = Math.max(r + rMid + Math.max(1.5, d * 0.2), d + rodNum - saddleDepth);
+    return uDrop + plateT + grooveGapPlate + plateT + washH + nutH + minProtrusion;
   },
 
   /* Build SAP Short Text (max 40 chars, never auto-cut) */
@@ -149,6 +263,24 @@ window.QS_MODULES.push({
     };
 
     const kind = upper(values.kind);
+    if (kind === "EARTH CLAMP") {
+      const rodRaw = upper(values.rodDia).replace(/MM$/i, "").trim();
+      const legRaw = upper(values.legLength).replace(/^L/i, "").replace(/MM$/i, "").trim();
+      const boltRaw = upper(values.boltDiameter);
+      const wayRaw = upper(values.way);
+
+      if (!rodRaw && !legRaw && !boltRaw && !wayRaw) {
+        return "";
+      }
+
+      const rodPart = rodRaw ? (rodRaw + "MM") : "?MM";
+      const legPart = legRaw ? ("L" + legRaw) : "L?";
+      const boltPart = boltRaw || "?";
+      const wayPart = wayRaw || "?";
+
+      return ["CU", "U-BOLT", "EARTH", "CLAMP", rodPart, legPart, boltPart, wayPart].join(" ");
+    }
+
     const material = normalizeMaterial(values.material, values.materialOther);
     const finish = resolveChoiceUpper(values.finish, values.finishOther);
 
@@ -231,6 +363,33 @@ window.QS_MODULES.push({
     };
 
     const kind = upper(values.kind);
+    if (kind === "EARTH CLAMP") {
+      const rodRaw = clean(values.rodDia).replace(/MM$/i, "").trim();
+      const legRaw = clean(values.legLength).replace(/^L/i, "").replace(/MM$/i, "").trim();
+      const boltRaw = clean(values.boltDiameter).toUpperCase();
+      const wayRaw = clean(values.way).toUpperCase();
+
+      if (!rodRaw && !legRaw && !boltRaw && !wayRaw) {
+        return "";
+      }
+
+      const parts = ["Copper U-bolt earth clamp"];
+      if (rodRaw) parts.push("rod diameter " + rodRaw + " mm");
+      if (legRaw) parts.push("overall leg length " + legRaw + " mm from top of U to end of thread");
+      if (boltRaw) parts.push("bolt " + boltRaw);
+      if (wayRaw) {
+        const custom = mod.meanings && mod.meanings.way && mod.meanings.way[wayRaw];
+        if (custom) {
+          parts.push(custom);
+        } else {
+          const n = mod.parseWayCount(wayRaw);
+          if (n > 0) parts.push("holds " + n + (n === 1 ? " cable" : " cables"));
+        }
+      }
+
+      return parts.join(", ") + ".";
+    }
+
     const matRaw = normalizeMaterial(values.material, values.materialOther);
     const matCode = upper(matRaw);
     const finishRaw = resolveChoiceClean(values.finish, values.finishOther);
@@ -348,7 +507,8 @@ window.QS_MODULES.push({
   getWarnings: function (values) {
     const clean = function (v) { return String(v || "").trim().replace(/\s+/g, " "); };
     const upper = function (v) { return clean(v).toUpperCase(); };
-    if (upper(values && values.kind) === "U-CLAMP") return [];
+    const kindWarn = upper(values && values.kind);
+    if (kindWarn === "U-CLAMP" || kindWarn === "EARTH CLAMP") return [];
     const rawThread = (values && values.threadType === "__OTHER__") ? clean(values.threadTypeOther) : clean(values && values.threadType);
     if (upper(rawThread) === "RP") {
       return ["Warning: Rp is female only and cannot be used on U-bolt male threads. The old value \"Rp\" was kept—please choose G, R, or NPT."];
@@ -369,6 +529,15 @@ window.QS_MODULES.push({
     const missing = [];
     const kind = clean(values.kind).toUpperCase();
     if (!kind) missing.push("Kind");
+    if (kind === "EARTH CLAMP") {
+      const rodNum = parseFloat(String(values.rodDia || "").trim());
+      const legNum = parseFloat(String(values.legLength || "").trim());
+      if (!String(values.rodDia || "").trim() || isNaN(rodNum) || rodNum <= 0) missing.push("Rod diameter");
+      if (!String(values.legLength || "").trim() || isNaN(legNum) || legNum <= 0) missing.push("Leg length");
+      if (!String(values.boltDiameter || "").trim()) missing.push("Bolt diameter");
+      if (!String(values.way || "").trim()) missing.push("Way count");
+      return missing;
+    }
     if (!resolveChoice(values.material, values.materialOther)) missing.push("Material");
 
     if (kind === "U-CLAMP") {
@@ -447,6 +616,262 @@ window.QS_MODULES.push({
     };
 
     const kind = upper(values.kind);
+    if (kind === "EARTH CLAMP") {
+      const f2 = function (n) { return Number(n.toFixed(2)); };
+      const rodRaw = clean(values.rodDia).replace(/MM$/i, "").trim();
+      const legRaw = clean(values.legLength).replace(/^L/i, "").replace(/MM$/i, "").trim();
+      const boltRaw = upper(values.boltDiameter);
+      const wayRaw = upper(values.way);
+
+      const rodNum = parseFloat(rodRaw);
+      const legNum = parseFloat(legRaw);
+      const boltMatch = boltRaw.match(/^M?(\d+(?:\.\d+)?)$/);
+      const boltNum = boltMatch ? parseFloat(boltMatch[1]) : NaN;
+      const wayParsed = mod.parseWayCount(wayRaw);
+
+      const dRod = (!isNaN(rodNum) && rodNum > 0) ? rodNum : 16;
+      const dBolt = (!isNaN(boltNum) && boltNum > 0) ? boltNum : 10;
+      const wayCount = wayParsed > 0 ? wayParsed : 1;
+
+      const minLeg = mod.getMinLegLength({
+        rodDia: String(dRod),
+        boltDiameter: "M" + dBolt,
+        way: wayCount + "WAY"
+      });
+      const isTooShort = (!isNaN(legNum) && legNum > 0 && minLeg !== null && legNum < minLeg);
+      const legMm = (!isNaN(legNum) && legNum > 0) ? legNum : Math.max(80, Math.ceil((minLeg || 55) + 20));
+
+      const ecTopText = clean(shortNameText);
+      const ecTopLines = ecTopText ? wrapLines(ecTopText, 38) : ["CU U-BOLT EARTH CLAMP"];
+      const ecTopIsPlaceholder = !ecTopText;
+      const ecTopShift = Math.max(0, ecTopLines.length - 1) * 15;
+      const ecTopSvg = ecTopLines.map(function (line, i) {
+        const y = 22 + i * 15;
+        return (
+          '<text x="190" y="' + y + '" text-anchor="middle" font-size="12.5" font-weight="700" fill="' + (ecTopIsPlaceholder ? "#64748B" : "#10302A") + '">' +
+            esc(line) +
+          '</text>'
+        );
+      }).join("");
+
+      if (isTooShort) {
+        const warnY = 70 + ecTopShift;
+        const msg = "Leg length (" + legRaw + " mm) is too short for " + wayCount + "WAY, rod " + dRod + " mm, M" + dBolt + ".";
+        const msg2 = "Minimum leg length: " + Math.ceil(minLeg) + " mm.";
+        const h = warnY + 120;
+        return (
+          '<svg viewBox="0 0 380 ' + h + '" shape-rendering="geometricPrecision" role="img" aria-label="U-bolt earth clamp drawing warning">' +
+            '<rect x="0" y="0" width="380" height="' + h + '" fill="#FFFFFF" />' +
+            ecTopSvg +
+            '<rect x="24" y="' + warnY + '" width="332" height="84" rx="10" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.4" />' +
+            '<text x="190" y="' + (warnY + 34) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#B91C1C">' + esc(msg) + '</text>' +
+            '<text x="190" y="' + (warnY + 58) + '" text-anchor="middle" font-size="12" font-weight="700" fill="#7F1D1D">' + esc(msg2) + '</text>' +
+          '</svg>'
+        );
+      }
+
+      const WRENCH = { 6: 10, 8: 13, 10: 16, 12: 18, 16: 24 };
+      const PITCH = { 6: 1, 8: 1.25, 10: 1.5, 12: 1.75, 16: 2 };
+      const P = PITCH[dBolt] || dBolt * 0.15;
+      const r = dBolt / 2;
+      const nutS = WRENCH[dBolt] || dBolt * 1.5;
+      const grooveR = Math.max(3.2, Math.min(5.5, dRod * 0.28));
+      const grooveGap = Math.max(3, dBolt * 0.35);
+      const groovesSpan = wayCount * (2 * grooveR) + Math.max(0, wayCount - 1) * grooveGap;
+      const innerWidth = Math.max(
+        dRod + Math.max(2, dBolt * 0.3),
+        groovesSpan + Math.max(4, dBolt * 0.5),
+        dBolt * 1.6
+      );
+      const rMid = innerWidth / 2 + r;
+      const plateT = Math.max(4, Math.min(10, dBolt * 0.65));
+      const plateW = Math.max(2 * rMid + nutS + Math.max(4, dBolt * 0.5), 2 * rMid + dBolt * 2.2);
+      const saddleDepth = Math.min(plateT * 0.42, dRod * 0.25);
+      const grooveGapPlate = Math.max(1.5, grooveR * 0.35);
+      const washH = Math.max(1.6, dBolt * 0.24);
+      const nutH = Math.max(4, dBolt * 0.8);
+
+      const zTop = legMm;
+      const zArchCenter = legMm - r - rMid;
+      const zRodCenter = legMm - dBolt - dRod / 2;
+      const zRodBottom = zRodCenter - dRod / 2;
+      const zUpperTop = Math.min(zRodBottom + saddleDepth, zArchCenter - Math.max(1.5, dBolt * 0.2));
+      const zUpperBot = zUpperTop - plateT;
+      const zLowerTop = zUpperBot - grooveGapPlate;
+      const zLowerBot = zLowerTop - plateT;
+      const zWashBot = zLowerBot - washH;
+      const zNutBot = zWashBot - nutH;
+      const zThreadTop = Math.min(zArchCenter - 1, Math.max(zLowerTop + 2 * P, zNutBot + (legMm - zNutBot) * 0.45));
+
+      const availH = 190;
+      const availW = 160;
+      const sc = Math.min(availH / legMm, availW / plateW, 3.2);
+      const ecCx = 176;
+      const yTopSvg = 56 + ecTopShift;
+      const toX = function (xMm) { return ecCx + xMm * sc; };
+      const toY = function (zMm) { return yTopSvg + (zTop - zMm) * sc; };
+
+      mod._svgUid = (mod._svgUid || 0) + 1;
+      const ecUid = "ec-g" + mod._svgUid + "-" + Math.random().toString(36).slice(2, 6);
+      const ecDefsSvg =
+        "<defs>" +
+          '<linearGradient id="' + ecUid + '-cu" x1="0%" y1="0%" x2="100%" y2="0%">' +
+            '<stop offset="0%" stop-color="#9A4520" />' +
+            '<stop offset="30%" stop-color="#F29E6E" />' +
+            '<stop offset="65%" stop-color="#C86636" />' +
+            '<stop offset="100%" stop-color="#7C3416" />' +
+          "</linearGradient>" +
+          '<linearGradient id="' + ecUid + '-br" x1="0%" y1="0%" x2="0%" y2="100%">' +
+            '<stop offset="0%" stop-color="#F5DC89" />' +
+            '<stop offset="50%" stop-color="#D4AE45" />' +
+            '<stop offset="100%" stop-color="#9C7A22" />' +
+          "</linearGradient>" +
+          '<linearGradient id="' + ecUid + '-rod" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#E5E7EB" />' +
+            '<stop offset="100%" stop-color="#9CA3AF" />' +
+          "</linearGradient>" +
+        "</defs>";
+
+      const boltWpx = Math.max(4, dBolt * sc);
+      const xL = toX(-rMid);
+      const xR = toX(rMid);
+      const rMidPx = rMid * sc;
+      const yArchSvg = toY(zArchCenter);
+      const yBotSvg = toY(0);
+
+      const uPath =
+        "M " + f2(xL) + " " + f2(yBotSvg) +
+        " V " + f2(yArchSvg) +
+        " A " + f2(rMidPx) + " " + f2(rMidPx) + " 0 0 1 " + f2(xR) + " " + f2(yArchSvg) +
+        " V " + f2(yBotSvg);
+
+      const uBoltSvg =
+        '<path data-part="clamp-all ubolt bolt" d="' + uPath + '" fill="none" stroke="#6E2E14" stroke-width="' + f2(boltWpx + 1.8) + '" stroke-linecap="butt" />' +
+        '<path data-part="clamp-all ubolt bolt" d="' + uPath + '" fill="none" stroke="url(#' + ecUid + '-cu)" stroke-width="' + f2(boltWpx) + '" stroke-linecap="butt" />';
+
+      const yThTopSvg = toY(zThreadTop);
+      const thStep = Math.max(3.2, P * sc * 1.4);
+      const threadLines = [];
+      for (let yt = yThTopSvg + 2; yt <= yBotSvg - 1.5; yt += thStep) {
+        threadLines.push(
+          '<line data-part="clamp-all ubolt bolt" x1="' + f2(xL - boltWpx / 2 + 0.5) + '" y1="' + f2(yt) + '" x2="' + f2(xL + boltWpx / 2 - 0.5) + '" y2="' + f2(yt + 1) + '" stroke="#5C240E" stroke-width="0.9" opacity="0.75" />' +
+          '<line data-part="clamp-all ubolt bolt" x1="' + f2(xR - boltWpx / 2 + 0.5) + '" y1="' + f2(yt) + '" x2="' + f2(xR + boltWpx / 2 - 0.5) + '" y2="' + f2(yt + 1) + '" stroke="#5C240E" stroke-width="0.9" opacity="0.75" />'
+        );
+      }
+
+      const rodRpx = Math.max(5, (dRod / 2) * sc);
+      const yRodSvg = toY(zRodCenter);
+      const rodSvg =
+        '<circle data-part="clamp-all rod" cx="' + f2(ecCx) + '" cy="' + f2(yRodSvg) + '" r="' + f2(rodRpx) + '" fill="url(#' + ecUid + '-rod)" stroke="#475569" stroke-width="1.2" fill-opacity="0.78" />' +
+        '<line data-part="clamp-all rod" x1="' + f2(ecCx - rodRpx * 0.45) + '" y1="' + f2(yRodSvg) + '" x2="' + f2(ecCx + rodRpx * 0.45) + '" y2="' + f2(yRodSvg) + '" stroke="#334155" stroke-width="0.9" stroke-dasharray="2 2" />' +
+        '<line data-part="clamp-all rod" x1="' + f2(ecCx) + '" y1="' + f2(yRodSvg - rodRpx * 0.45) + '" x2="' + f2(ecCx) + '" y2="' + f2(yRodSvg + rodRpx * 0.45) + '" stroke="#334155" stroke-width="0.9" stroke-dasharray="2 2" />';
+
+      const pLeft = toX(-plateW / 2);
+      const pWidth = plateW * sc;
+      const pTopY = toY(zUpperTop);
+      const pBotY = toY(zUpperBot);
+      const pH = Math.max(6, pBotY - pTopY);
+      const lTopY = toY(zLowerTop);
+      const lBotY = toY(zLowerBot);
+      const lH = Math.max(6, lBotY - lTopY);
+
+      const saddleWpx = Math.min(pWidth * 0.65, rodRpx * 2.02);
+      const saddleDepthPx = Math.min(pH * 0.55, Math.max(3, saddleDepth * sc + 1));
+      const upperPlatePath =
+        "M " + f2(pLeft) + " " + f2(pTopY) +
+        " H " + f2(ecCx - saddleWpx / 2) +
+        " Q " + f2(ecCx) + " " + f2(pTopY + saddleDepthPx * 1.6) + " " + f2(ecCx + saddleWpx / 2) + " " + f2(pTopY) +
+        " H " + f2(pLeft + pWidth) +
+        " V " + f2(pBotY) +
+        " H " + f2(pLeft) +
+        " Z";
+
+      const platesSvg =
+        '<path data-part="clamp-all" d="' + upperPlatePath + '" fill="url(#' + ecUid + '-br)" stroke="#6B5212" stroke-width="1.2" stroke-linejoin="round" />' +
+        '<rect data-part="clamp-all" x="' + f2(pLeft) + '" y="' + f2(lTopY) + '" width="' + f2(pWidth) + '" height="' + f2(lH) + '" rx="1.2" fill="url(#' + ecUid + '-br)" stroke="#6B5212" stroke-width="1.2" />';
+
+      const grooveRpx = Math.max(3, grooveR * sc);
+      const groovePitchMm = 2 * grooveR + grooveGap;
+      const grooveMidY = (pBotY + lTopY) / 2;
+      const groovesSvgParts = [];
+      for (let i = 0; i < wayCount; i++) {
+        const gxMm = (i - (wayCount - 1) / 2) * groovePitchMm;
+        const gxPx = toX(gxMm);
+        groovesSvgParts.push(
+          '<circle data-part="clamp-all way" cx="' + f2(gxPx) + '" cy="' + f2(grooveMidY) + '" r="' + f2(grooveRpx) + '" fill="#FFFFFF" stroke="#6B5212" stroke-width="1.1" />' +
+          '<circle data-part="clamp-all way" cx="' + f2(gxPx) + '" cy="' + f2(grooveMidY) + '" r="' + f2(Math.max(1.5, grooveRpx * 0.62)) + '" fill="#D97706" fill-opacity="0.28" stroke="#92400E" stroke-width="0.9" stroke-dasharray="2 1.5" />'
+        );
+      }
+      const groovesSvg = groovesSvgParts.join("");
+
+      const washWpx = Math.max(boltWpx + 6, dBolt * 1.85 * sc);
+      const washHpx = Math.max(3, washH * sc);
+      const yWashTop = toY(zLowerBot);
+      const nutWpx = Math.max(boltWpx + 5, nutS * sc);
+      const nutHpx = Math.max(5.5, nutH * sc);
+      const yNutTop = yWashTop + washHpx;
+
+      const hardwareSvg = [xL, xR].map(function (lx) {
+        return (
+          '<rect data-part="clamp-all bolt" x="' + f2(lx - washWpx / 2) + '" y="' + f2(yWashTop) + '" width="' + f2(washWpx) + '" height="' + f2(washHpx) + '" rx="0.8" fill="#CBD5E1" stroke="#475569" stroke-width="0.9" />' +
+          '<line data-part="clamp-all bolt" x1="' + f2(lx - 1.5) + '" y1="' + f2(yWashTop) + '" x2="' + f2(lx + 1.5) + '" y2="' + f2(yWashTop + washHpx) + '" stroke="#475569" stroke-width="0.9" />' +
+          '<rect data-part="clamp-all ubolt nuts bolt" x="' + f2(lx - nutWpx / 2) + '" y="' + f2(yNutTop) + '" width="' + f2(nutWpx) + '" height="' + f2(nutHpx) + '" rx="1.2" fill="url(#' + ecUid + '-cu)" stroke="#6E2E14" stroke-width="1" />' +
+          '<line data-part="clamp-all ubolt nuts bolt" x1="' + f2(lx - nutWpx / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(lx - nutWpx / 4) + '" y2="' + f2(yNutTop + nutHpx) + '" stroke="#6E2E14" stroke-width="0.8" />' +
+          '<line data-part="clamp-all ubolt nuts bolt" x1="' + f2(lx + nutWpx / 4) + '" y1="' + f2(yNutTop) + '" x2="' + f2(lx + nutWpx / 4) + '" y2="' + f2(yNutTop + nutHpx) + '" stroke="#6E2E14" stroke-width="0.8" />'
+        );
+      }).join("");
+
+      const dimX = Math.max(46, pLeft - 22);
+      const legLabel = legRaw ? ("L" + legRaw + " mm") : "Leg: ?";
+      const legMidY = (yTopSvg + yBotSvg) / 2;
+      const legDimColor = legRaw ? "#B91C1C" : "#64748B";
+      const legDimSvg =
+        '<line data-part="leg" x1="' + f2(dimX) + '" y1="' + f2(yTopSvg) + '" x2="' + f2(ecCx) + '" y2="' + f2(yTopSvg) + '" stroke="#94A3B8" stroke-width="0.9" stroke-dasharray="2 2" />' +
+        '<line data-part="leg" x1="' + f2(dimX) + '" y1="' + f2(yBotSvg) + '" x2="' + f2(xL - boltWpx / 2) + '" y2="' + f2(yBotSvg) + '" stroke="#94A3B8" stroke-width="0.9" stroke-dasharray="2 2" />' +
+        '<line data-part="leg" x1="' + f2(dimX) + '" y1="' + f2(yTopSvg + 3) + '" x2="' + f2(dimX) + '" y2="' + f2(yBotSvg - 3) + '" stroke="' + legDimColor + '" stroke-width="1.4" />' +
+        '<polygon data-part="leg" points="' + f2(dimX) + "," + f2(yTopSvg) + " " + f2(dimX - 3.2) + "," + f2(yTopSvg + 6) + " " + f2(dimX + 3.2) + "," + f2(yTopSvg + 6) + '" fill="' + legDimColor + '" />' +
+        '<polygon data-part="leg" points="' + f2(dimX) + "," + f2(yBotSvg) + " " + f2(dimX - 3.2) + "," + f2(yBotSvg - 6) + " " + f2(dimX + 3.2) + "," + f2(yBotSvg - 6) + '" fill="' + legDimColor + '" />' +
+        '<text data-part="leg" x="' + f2(dimX - 6) + '" y="' + f2(legMidY + 4) + '" text-anchor="end" font-size="11" font-weight="700" fill="' + legDimColor + '">' + esc(legLabel) + '</text>';
+
+      const rxCol = 276;
+      const rightLabel = function (yLbl, yTgt, xTgt, text, color, part) {
+        return (
+          '<polyline data-part="' + part + '" points="' + f2(xTgt) + "," + f2(yTgt) + " " + (rxCol - 10) + "," + f2(yLbl) + " " + (rxCol - 4) + "," + f2(yLbl) + '" fill="none" stroke="' + color + '" stroke-width="1" />' +
+          '<circle data-part="' + part + '" cx="' + f2(xTgt) + '" cy="' + f2(yTgt) + '" r="2" fill="' + color + '" />' +
+          '<text data-part="' + part + '" x="' + rxCol + '" y="' + f2(yLbl + 4) + '" text-anchor="start" font-size="11" font-weight="700" fill="' + color + '">' + esc(text) + '</text>'
+        );
+      };
+
+      const labelsSvg =
+        rightLabel(yTopSvg + 14, yTopSvg + 4, ecCx + rMidPx * 0.45, "Mat: CU", "#9A4520", "ubolt") +
+        rightLabel(yTopSvg + 42, yRodSvg, ecCx + rodRpx, "Rod: " + (rodRaw ? (rodRaw + " mm") : "?"), rodRaw ? "#10302A" : "#64748B", "rod") +
+        rightLabel(yTopSvg + 72, grooveMidY, pLeft + pWidth, "Way: " + (wayRaw || "?"), wayRaw ? "#92400E" : "#64748B", "way") +
+        rightLabel(yTopSvg + 104, (yWashTop + yBotSvg) / 2, xR + boltWpx / 2, "Bolt: " + (boltRaw || "?"), boltRaw ? "#10302A" : "#64748B", "bolt");
+
+      const noteY = Math.max(yBotSvg + 26, yTopSvg + 132);
+      const noteText = wayCount + (wayCount === 1 ? " cable groove" : " cable grooves") + " between brass plates · lock washer + CU nut";
+      const ecTotalHeight = Math.round(noteY + 20);
+
+      return (
+        '<svg viewBox="0 0 380 ' + ecTotalHeight + '" shape-rendering="geometricPrecision" role="img" aria-label="U-bolt earth clamp technical drawing">' +
+          ecDefsSvg +
+          '<rect x="0" y="0" width="380" height="' + ecTotalHeight + '" fill="#FFFFFF" />' +
+          ecTopSvg +
+          '<g class="bolt-shape-animate">' +
+            uBoltSvg +
+            threadLines.join("") +
+            platesSvg +
+            groovesSvg +
+            rodSvg +
+            hardwareSvg +
+          '</g>' +
+          legDimSvg +
+          labelsSvg +
+          '<text x="190" y="' + f2(noteY) + '" text-anchor="middle" font-size="10.5" font-weight="600" fill="#476B62">' + esc(noteText) + '</text>' +
+        '</svg>'
+      );
+    }
+
     const isClamp = kind === "U-CLAMP";
     const material = normalizeMaterial(values.material, values.materialOther);
     const finish = resolveChoiceUpper(values.finish, values.finishOther);
@@ -1053,11 +1478,13 @@ window.QS_MODULES.push({
               '<span class="field-tag is-required">Required</span>' +
             '</div>' +
             '<select id="ubolt-kind" class="field-control">' +
-              makeOptionsHtml(mod.lists.kind, "Select kind", false) +
+              mod.lists.kind.map(function (k) {
+                return '<option value="' + k + '"' + (k === "U-BOLT" ? ' selected' : '') + '>' + k + '</option>';
+              }).join("") +
             '</select>' +
           '</div>' +
 
-          '<div class="field-group">' +
+          '<div class="field-group" data-shared-mat-group="1">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="ubolt-material">Material</label>' +
               '<span class="field-tag is-required">Required</span>' +
@@ -1186,8 +1613,45 @@ window.QS_MODULES.push({
             '<input id="ubolt-clamp-thread-hole-other" type="text" class="field-control" style="display: none;" placeholder="e.g. M8 or 10MM HOLE" />' +
           '</div>' +
 
+          /* EARTH CLAMP SPECIFIC FIELDS (Material is always CU) */
+          '<div class="field-group" data-earthclamp-group="1" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="ubolt-ec-rod-dia">Rod diameter in mm</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<input id="ubolt-ec-rod-dia" type="number" inputmode="decimal" min="1" step="any" class="field-control" placeholder="e.g. 16" />' +
+          '</div>' +
+
+          '<div class="field-group" data-earthclamp-group="1" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="ubolt-ec-leg-length">Leg length in mm (top of U to end of thread)</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<input id="ubolt-ec-leg-length" type="number" inputmode="decimal" min="1" step="any" class="field-control" placeholder="e.g. 80" />' +
+          '</div>' +
+
+          '<div class="field-group" data-earthclamp-group="1" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="ubolt-ec-bolt-dia">Bolt diameter</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<select id="ubolt-ec-bolt-dia" class="field-control">' +
+              makeOptionsHtml(mod.lists.threadSize, "Select bolt diameter", false) +
+            '</select>' +
+          '</div>' +
+
+          '<div class="field-group" data-earthclamp-group="1" style="display: none;">' +
+            '<div class="field-label-row">' +
+              '<label class="field-label" for="ubolt-ec-way">Way count</label>' +
+              '<span class="field-tag is-required">Required</span>' +
+            '</div>' +
+            '<select id="ubolt-ec-way" class="field-control">' +
+              makeOptionsHtml(mod.lists.way, "Select way count", false) +
+            '</select>' +
+          '</div>' +
+
           /* SHARED OPTIONAL FINISH */
-          '<div class="field-group">' +
+          '<div class="field-group" data-shared-mat-group="1">' +
             '<div class="field-label-row">' +
               '<label class="field-label" for="ubolt-finish">Finish</label>' +
               '<span class="field-tag is-optional">Optional</span>' +
@@ -1237,31 +1701,42 @@ window.QS_MODULES.push({
       clampThreadOrHole: document.getElementById("ubolt-clamp-thread-hole"),
       clampThreadOrHoleOther: document.getElementById("ubolt-clamp-thread-hole-other"),
       finish: document.getElementById("ubolt-finish"),
-      finishOther: document.getElementById("ubolt-finish-other")
+      finishOther: document.getElementById("ubolt-finish-other"),
+      ecRodDia: document.getElementById("ubolt-ec-rod-dia"),
+      ecLegLength: document.getElementById("ubolt-ec-leg-length"),
+      ecBoltDiameter: document.getElementById("ubolt-ec-bolt-dia"),
+      ecWay: document.getElementById("ubolt-ec-way")
     };
 
+    const sharedMatGroups = Array.from(container.querySelectorAll('[data-shared-mat-group="1"]'));
     const uBoltGroups = Array.from(container.querySelectorAll('[data-ubolt-group="1"]'));
     const uClampGroups = Array.from(container.querySelectorAll('[data-uclamp-group="1"]'));
     const uClampInchGroups = Array.from(container.querySelectorAll('[data-uclamp-inch-group="1"]'));
     const uClampMmGroups = Array.from(container.querySelectorAll('[data-uclamp-mm-group="1"]'));
+    const earthClampGroups = Array.from(container.querySelectorAll('[data-earthclamp-group="1"]'));
     const rpWarning = document.getElementById("ubolt-rp-warning");
 
     function syncConditionalControls() {
       const isClamp = inputs.kind.value === "U-CLAMP";
+      const isEarthClamp = inputs.kind.value === "EARTH CLAMP";
+      const isBolt = !isClamp && !isEarthClamp;
       const isClampMm = inputs.clampSizeUnit.value === "mm";
 
-      inputs.materialOther.style.display = inputs.material.value === "__OTHER__" ? "" : "none";
-      inputs.finishOther.style.display = inputs.finish.value === "__OTHER__" ? "" : "none";
+      sharedMatGroups.forEach(function (el) { el.style.display = isEarthClamp ? "none" : ""; });
+      earthClampGroups.forEach(function (el) { el.style.display = isEarthClamp ? "" : "none"; });
 
-      uBoltGroups.forEach(function (el) { el.style.display = isClamp ? "none" : ""; });
+      inputs.materialOther.style.display = (!isEarthClamp && inputs.material.value === "__OTHER__") ? "" : "none";
+      inputs.finishOther.style.display = (!isEarthClamp && inputs.finish.value === "__OTHER__") ? "" : "none";
+
+      uBoltGroups.forEach(function (el) { el.style.display = isBolt ? "" : "none"; });
       uClampGroups.forEach(function (el) { el.style.display = isClamp ? "" : "none"; });
       uClampInchGroups.forEach(function (el) { el.style.display = (isClamp && !isClampMm) ? "" : "none"; });
       uClampMmGroups.forEach(function (el) { el.style.display = (isClamp && isClampMm) ? "" : "none"; });
 
-      inputs.boltTypeOther.style.display = (!isClamp && inputs.boltType.value === "__OTHER__") ? "" : "none";
-      inputs.boltPipeSizeOther.style.display = (!isClamp && inputs.boltPipeSize.value === "__OTHER__") ? "" : "none";
-      inputs.threadSizeOther.style.display = (!isClamp && inputs.threadSize.value === "__OTHER__") ? "" : "none";
-      inputs.threadTypeOther.style.display = (!isClamp && inputs.threadType.value === "__OTHER__") ? "" : "none";
+      inputs.boltTypeOther.style.display = (isBolt && inputs.boltType.value === "__OTHER__") ? "" : "none";
+      inputs.boltPipeSizeOther.style.display = (isBolt && inputs.boltPipeSize.value === "__OTHER__") ? "" : "none";
+      inputs.threadSizeOther.style.display = (isBolt && inputs.threadSize.value === "__OTHER__") ? "" : "none";
+      inputs.threadTypeOther.style.display = (isBolt && inputs.threadType.value === "__OTHER__") ? "" : "none";
 
       inputs.clampTypeOther.style.display = (isClamp && inputs.clampType.value === "__OTHER__") ? "" : "none";
       inputs.clampInchSizeOther.style.display = (isClamp && !isClampMm && inputs.clampInchSize.value === "__OTHER__") ? "" : "none";
@@ -1285,8 +1760,18 @@ window.QS_MODULES.push({
     }
 
     function readFieldValues() {
+      if (inputs.kind.value === "EARTH CLAMP") {
+        return {
+          kind: "EARTH CLAMP",
+          rodDia: inputs.ecRodDia.value,
+          legLength: inputs.ecLegLength.value,
+          boltDiameter: inputs.ecBoltDiameter.value,
+          way: inputs.ecWay.value
+        };
+      }
       const out = {};
       Object.keys(inputs).forEach(function (k) {
+        if (k.indexOf("ec") === 0) return;
         out[k] = inputs[k].value;
       });
       return out;
@@ -1312,9 +1797,16 @@ window.QS_MODULES.push({
       charCounter.classList.toggle("is-over", isOver);
       charCounter.textContent = isOver ? ("Too long: " + len + " / 40") : (len + " / 40");
 
-      const missing = mod.getMissingRequired(readFieldValues());
+      const vals = readFieldValues();
+      const missing = mod.getMissingRequired(vals);
+      const isEarthClamp = vals.kind === "EARTH CLAMP";
+      const minLeg = isEarthClamp ? mod.getMinLegLength(vals) : null;
+      const legNum = isEarthClamp ? parseFloat(String(vals.legLength || "").trim()) : NaN;
       if (missing.length > 0) {
         missingNote.textContent = "Missing: " + missing.join(", ");
+        missingNote.classList.remove("is-hidden");
+      } else if (isEarthClamp && minLeg !== null && !isNaN(legNum) && legNum < minLeg) {
+        missingNote.textContent = "Leg length too short (minimum " + Math.ceil(minLeg) + " mm)";
         missingNote.classList.remove("is-hidden");
       } else {
         missingNote.textContent = "";
@@ -1409,10 +1901,15 @@ window.QS_MODULES.push({
       const shortName = String(nameBox.value || "").trim();
       const longText = String(longBox.value || "").trim();
       const missing = mod.getMissingRequired(values);
+      const isEarthClamp = values.kind === "EARTH CLAMP";
+      const minLeg = isEarthClamp ? mod.getMinLegLength(values) : null;
+      const legNum = isEarthClamp ? parseFloat(String(values.legLength || "").trim()) : NaN;
       const reasons = [];
 
       if (missing.length > 0) {
         reasons.push("Missing required: " + missing.join(", "));
+      } else if (isEarthClamp && minLeg !== null && !isNaN(legNum) && legNum < minLeg) {
+        reasons.push("Leg length is too short (minimum " + Math.ceil(minLeg) + " mm)");
       }
       if (!shortName) {
         reasons.push("Short name is empty");
@@ -1425,12 +1922,22 @@ window.QS_MODULES.push({
         return;
       }
 
+      const exportFields = isEarthClamp
+        ? {
+            kind: "EARTH CLAMP",
+            rodDia: String(values.rodDia || "").trim(),
+            legLength: String(values.legLength || "").trim(),
+            boltDiameter: String(values.boltDiameter || "").trim(),
+            way: String(values.way || "").trim()
+          }
+        : values;
+
       const newCount = QSExport.add({
         moduleId: mod.id,
         moduleName: mod.name,
         shortName: shortName,
         longText: longText,
-        fields: values,
+        fields: exportFields,
         sapDefaults: {
           materialType: mod.exportDefaults.materialType,
           baseUnit: mod.exportDefaults.baseUnit,

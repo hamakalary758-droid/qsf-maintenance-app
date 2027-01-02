@@ -275,7 +275,7 @@
   }
 
   function attachButton(pageRoot, mod) {
-    if (!mod || !mod.explainer) return;
+    if (!mod || (!mod.explainer && typeof mod.getExplainer !== 'function')) return;
     const header = pageRoot.querySelector('.item-header');
     if (!header) return;
     if (header.querySelector('#qs-explainer-btn')) return;
@@ -296,8 +296,9 @@
   }
 
   function openPopup(mod) {
-    if (!mod || !mod.explainer) return;
-    const explainer = mod.explainer;
+    if (!mod) return;
+    const explainer = (typeof mod.getExplainer === 'function' ? mod.getExplainer() : null) || mod.explainer;
+    if (!explainer) return;
     const steps = explainer.steps || [];
     if (steps.length === 0) return;
 
