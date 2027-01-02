@@ -4948,10 +4948,27 @@
               { key: "material", label: "Material", type: "select", required: false, options: mod.lists.material, placeholder: "Select material" },
               { key: "type", label: "Type", type: "select", required: true, options: mod.lists.type, placeholder: "Select type" },
               { key: "diameter", label: "Diameter", type: "select", required: true, options: mod.lists.diameter, placeholder: "Select diameter" },
-              { key: "holeType", label: "Hole type (for STAR KNOB)", type: "select", required: false, options: mod.lists.holeType, placeholder: "Select hole type" },
+              { key: "holeType", label: "Hole type", type: "select", required: false, options: mod.lists.holeType, placeholder: "Select hole type" },
               { key: "pitch", label: "Pitch", type: "text", required: false, placeholder: "e.g. 4" },
               { key: "grade", label: "Grade", type: "select", required: true, options: mod.lists.grade, placeholder: "Select grade" },
               { key: "machine", label: "For machine", type: "text", required: false, placeholder: "e.g. ROLLING MILL" }
+            ];
+          }
+          if (mod.id === "ubolt") {
+            return [
+              { key: "kind", label: "Kind", type: "select", required: false, options: mod.lists.kind, placeholder: "Select kind" },
+              { key: "material", label: "Material", type: "select", required: false, options: mod.lists.material, placeholder: "Select material" },
+              { key: "uBoltType", label: "UBoltType", type: "select", required: false, options: mod.lists.uBoltType, placeholder: "Select uBoltType" },
+              { key: "uClampType", label: "UClampType", type: "select", required: false, options: mod.lists.uClampType, placeholder: "Select uClampType" },
+              { key: "inchSize", label: "InchSize", type: "select", required: false, options: mod.lists.inchSize, placeholder: "Select inchSize" },
+              { key: "mmSize", label: "MmSize", type: "select", required: false, options: mod.lists.mmSize, placeholder: "Select mmSize" },
+              { key: "threadSize", label: "ThreadSize", type: "select", required: false, options: mod.lists.threadSize, placeholder: "Select threadSize" },
+              { key: "threadType", label: "ThreadType", type: "select", required: false, options: mod.lists.threadType, placeholder: "Select threadType" },
+              { key: "finish", label: "Finish", type: "select", required: false, options: mod.lists.finish, placeholder: "Select finish" },
+              { key: "rodDia", label: "Rod diameter in mm", type: "number", required: true, placeholder: "e.g. 16" },
+              { key: "legLength", label: "Leg length in mm (overall height)", type: "number", required: true, placeholder: "e.g. 80" },
+              { key: "boltDiameter", label: "Bolt diameter", type: "select", required: true, options: mod.lists.threadSize, placeholder: "Select bolt diameter" },
+              { key: "way", label: "Way count", type: "select", required: true, options: mod.lists.way, placeholder: "Select way count" }
             ];
           }
           if (mod.id === "screw") {
@@ -6071,6 +6088,12 @@
                 .replace(/>/g, "&gt;");
             }
 
+            const initIsEarthClamp = mod.id === "ubolt" && String(initialValues.kind || "").trim().toUpperCase() === "EARTH CLAMP";
+            const initIsStarKnob = mod.id === "nut" && String(initialValues.type || "").trim().toUpperCase() === "STAR KNOB";
+            const UBOLT_NORMAL_KEYS = ["material", "uBoltType", "uClampType", "inchSize", "mmSize", "threadSize", "threadType", "finish"];
+            const UBOLT_EC_KEYS = ["rodDia", "legLength", "boltDiameter", "way"];
+            const NUT_NORMAL_KEYS = ["material", "pitch", "grade", "machine"];
+
             const fieldsHtml = fieldsSpec.map(function (f) {
               if (f.sectionTitle) {
                 return '<p class="fields-subsection-title">' + escHtml(f.sectionTitle) + '</p>';
@@ -6078,14 +6101,37 @@
               const val = initialValues[f.key] != null
                 ? String(initialValues[f.key])
                 : (f.defaultValue != null ? String(f.defaultValue) : "");
-              const tagHtml = f.required
+              let isReqInit = Boolean(f.required);
+              let isHiddenInit = false;
+              let optList = f.options || [];
+              let placeholderTxt = f.placeholder || "Select";
+
+              if (mod.id === "ubolt") {
+                if (UBOLT_EC_KEYS.indexOf(f.key) !== -1) {
+                  isHiddenInit = !initIsEarthClamp;
+                  isReqInit = initIsEarthClamp;
+                } else if (UBOLT_NORMAL_KEYS.indexOf(f.key) !== -1) {
+                  isHiddenInit = initIsEarthClamp;
+                }
+              } else if (mod.id === "nut") {
+                if (f.key === "holeType") {
+                  isHiddenInit = !initIsStarKnob;
+                  isReqInit = initIsStarKnob;
+                } else if (NUT_NORMAL_KEYS.indexOf(f.key) !== -1) {
+                  isHiddenInit = initIsStarKnob;
+                } else if (f.key === "diameter" && initIsStarKnob && Array.isArray(mod.lists.starKnobDiameter)) {
+                  optList = mod.lists.starKnobDiameter;
+                  placeholderTxt = "Select thread size";
+                }
+              }
+
+              const tagHtml = isReqInit
                 ? '<span class="field-tag is-required">Required</span>'
                 : '<span class="field-tag is-optional">Optional</span>';
 
               let controlHtml = "";
               if (f.type === "select") {
-                const opts = f.noBlankOption ? [] : ['<option value="">' + escHtml(f.placeholder || "Select") + '</option>'];
-                let optList = f.options || [];
+                const opts = f.noBlankOption ? [] : ['<option value="">' + escHtml(placeholderTxt) + '</option>'];
                 if (mod.id === "nipple" && (f.key === "end1" || f.key === "end2")) {
                   const isExtRev = !/^(?:PIPE )?SOCKET$/.test(String(initialValues.kind || "").trim().toUpperCase()) &&
                     String(initialValues.type || "").trim().toUpperCase() === "EXTENSION";
@@ -6117,7 +6163,10 @@
                 if (!matchedVal && val === "Rp" && (mod.id === "elbow" || mod.id === "tee" || mod.id === "reducer" || mod.id === "nipple" || mod.id === "hosejoint" || mod.id === "ubolt")) {
                   opts.push('<option value="Rp" selected>Rp (warning: female only)</option>');
                 }
-                controlHtml = '<select id="rev-field-' + escAttrVal(f.key) + '" class="field-control">' + opts.join("") + '</select>';
+                const diaModeAttr = (mod.id === "nut" && f.key === "diameter")
+                  ? (' data-dia-mode="' + (initIsStarKnob ? "SK" : "ALL") + '"')
+                  : '';
+                controlHtml = '<select id="rev-field-' + escAttrVal(f.key) + '" class="field-control"' + diaModeAttr + '>' + opts.join("") + '</select>';
               } else if (f.type === "number") {
                 controlHtml = '<input id="rev-field-' + escAttrVal(f.key) + '" type="number" inputmode="decimal" step="any" class="field-control" value="' + escAttrVal(val) + '" placeholder="' + escAttrVal(f.placeholder || "") + '" />';
               } else {
@@ -6130,7 +6179,7 @@
                 : '';
 
               return (
-                '<div class="field-group">' +
+                '<div class="field-group"' + (isHiddenInit ? ' style="display: none;"' : '') + '>' +
                   '<div class="field-label-row">' +
                     '<label class="field-label" for="rev-field-' + escAttrVal(f.key) + '">' + escHtml(f.label) + '</label>' +
                     tagHtml +
@@ -6253,6 +6302,36 @@
               Object.keys(fieldInputs).forEach(function (k) {
                 if (fieldInputs[k]) out[k] = fieldInputs[k].value;
               });
+              if (mod.id === "ubolt") {
+                const isEc = String(out.kind || "").trim().toUpperCase() === "EARTH CLAMP";
+                if (isEc) {
+                  return {
+                    kind: out.kind,
+                    rodDia: out.rodDia,
+                    legLength: out.legLength,
+                    boltDiameter: out.boltDiameter,
+                    way: out.way
+                  };
+                }
+                delete out.rodDia;
+                delete out.boltDiameter;
+                delete out.way;
+                if (!initIsEarthClamp && item.fields && item.fields.legLength != null && String(item.fields.legLength).trim() !== "") {
+                  out.legLength = String(item.fields.legLength);
+                } else {
+                  delete out.legLength;
+                }
+              } else if (mod.id === "nut") {
+                const isSk = String(out.type || "").trim().toUpperCase() === "STAR KNOB";
+                if (isSk) {
+                  return {
+                    type: out.type,
+                    diameter: out.diameter,
+                    holeType: out.holeType
+                  };
+                }
+                delete out.holeType;
+              }
               return out;
             }
 
@@ -6281,6 +6360,42 @@
               );
             }
 
+            function setReviewFieldVisible(key, isVis) {
+              const inp = fieldInputs[key];
+              const grp = inp && inp.closest ? inp.closest(".field-group") : null;
+              if (grp) grp.style.display = isVis ? "" : "none";
+            }
+
+            function setReviewFieldReqTag(key, isReq) {
+              const inp = fieldInputs[key];
+              const grp = inp && inp.closest ? inp.closest(".field-group") : null;
+              const tag = grp ? grp.querySelector(".field-tag") : null;
+              if (tag) {
+                tag.textContent = isReq ? "Required" : "Optional";
+                tag.classList.toggle("is-required", isReq);
+                tag.classList.toggle("is-optional", !isReq);
+              }
+            }
+
+            function syncNutRevDiameterOptions() {
+              if (mod.id !== "nut" || !fieldInputs.diameter || !fieldInputs.type) return;
+              const isSkNow = String(fieldInputs.type.value || "").trim().toUpperCase() === "STAR KNOB";
+              const targetMode = isSkNow ? "SK" : "ALL";
+              const sel = fieldInputs.diameter;
+              if (sel.getAttribute("data-dia-mode") === targetMode) return;
+              const prev = sel.value;
+              const targetList = (isSkNow && Array.isArray(mod.lists.starKnobDiameter))
+                ? mod.lists.starKnobDiameter
+                : (mod.lists.diameter || []);
+              const opts = ['<option value="">' + (isSkNow ? "Select thread size" : "Select diameter") + '</option>'];
+              targetList.forEach(function (o) {
+                opts.push('<option value="' + escAttrVal(o) + '">' + escHtml(o) + '</option>');
+              });
+              sel.innerHTML = opts.join("");
+              sel.setAttribute("data-dia-mode", targetMode);
+              sel.value = targetList.indexOf(prev) !== -1 ? prev : "";
+            }
+
             function updateShortMeta() {
               const len = shortBox.value.length;
               const isOver = len > 40;
@@ -6293,31 +6408,46 @@
               const revValues = readReviewValues();
               if (mod.id === "tboltclamp") {
                 const isVBandRev = String(revValues.type || "").trim().toUpperCase() === "V-BAND";
-                const setReqTag = function (key, isReq) {
-                  const inp = fieldInputs[key];
-                  const grp = inp && inp.closest ? inp.closest(".field-group") : null;
-                  const tag = grp ? grp.querySelector(".field-tag") : null;
-                  if (tag) {
-                    tag.textContent = isReq ? "Required" : "Optional";
-                    tag.classList.toggle("is-required", isReq);
-                    tag.classList.toggle("is-optional", !isReq);
-                  }
-                };
-                setReqTag("sizeMin", !isVBandRev);
-                setReqTag("sizeMax", !isVBandRev);
-                setReqTag("vbandSize", isVBandRev);
+                setReviewFieldReqTag("sizeMin", !isVBandRev);
+                setReviewFieldReqTag("sizeMax", !isVBandRev);
+                setReviewFieldReqTag("vbandSize", isVBandRev);
               }
               if (mod.id === "bolt" && fieldInputs.shape) {
                 const isFoundationRev = String(revValues.type || "").trim().toUpperCase() === "FOUNDATION";
-                const shapeGrp = fieldInputs.shape.closest ? fieldInputs.shape.closest(".field-group") : null;
-                if (shapeGrp) {
-                  shapeGrp.style.display = isFoundationRev ? "" : "none";
-                }
+                setReviewFieldVisible("shape", isFoundationRev);
+              }
+              if (mod.id === "ubolt") {
+                const isEcRev = String((fieldInputs.kind && fieldInputs.kind.value) || "").trim().toUpperCase() === "EARTH CLAMP";
+                UBOLT_EC_KEYS.forEach(function (k) {
+                  setReviewFieldVisible(k, isEcRev);
+                  setReviewFieldReqTag(k, isEcRev);
+                });
+                UBOLT_NORMAL_KEYS.forEach(function (k) {
+                  setReviewFieldVisible(k, !isEcRev);
+                });
+              }
+              if (mod.id === "nut") {
+                const isSkRev = String((fieldInputs.type && fieldInputs.type.value) || "").trim().toUpperCase() === "STAR KNOB";
+                setReviewFieldVisible("holeType", isSkRev);
+                setReviewFieldReqTag("holeType", isSkRev);
+                NUT_NORMAL_KEYS.forEach(function (k) {
+                  setReviewFieldVisible(k, !isSkRev);
+                });
               }
               const missing = mod.getMissingRequired(revValues);
               if (missing.length > 0) {
                 missingNote.textContent = "Missing: " + missing.join(", ");
                 missingNote.classList.remove("is-hidden");
+              } else if (mod.id === "ubolt" && String(revValues.kind || "").trim().toUpperCase() === "EARTH CLAMP" && typeof mod.getMinLegLength === "function") {
+                const minLeg = mod.getMinLegLength(revValues);
+                const legNum = parseFloat(String(revValues.legLength || "").trim());
+                if (minLeg !== null && !isNaN(legNum) && legNum < minLeg) {
+                  missingNote.textContent = "Leg length too short (minimum " + Math.ceil(minLeg) + " mm)";
+                  missingNote.classList.remove("is-hidden");
+                } else {
+                  missingNote.textContent = "";
+                  missingNote.classList.add("is-hidden");
+                }
               } else {
                 missingNote.textContent = "";
                 missingNote.classList.add("is-hidden");
@@ -6506,6 +6636,7 @@
               syncNippleRevClassOptions();
               syncFittingRevRatingFields();
               syncReviewThreadOptions();
+              syncNutRevDiameterOptions();
               shortBox.value = mod.buildShortText(readReviewValues());
               updateShortMeta();
               updateReviewDrawing();
@@ -6572,6 +6703,7 @@
 
             /* Initialize boxes: keep saved edits if already saved, else build live from pre-filled fields */
             if (item.fields && item.shortName) {
+              syncNutRevDiameterOptions();
               shortBox.value = item.shortName;
               longBox.value = item.longText || mod.buildLongText(readReviewValues());
               updateShortMeta();
